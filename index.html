@@ -10,56 +10,8 @@
 <body class="bg-light">
 
     <!-- Navbar Bootstrap 5.3 -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
-        <div class="container">
-            <a class="navbar-brand fw-bold" href="index.html">Ocean & Graphics</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMenu" aria-controls="navbarMenu" aria-expanded="false" aria-label="Alternar navegação">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-
-            <div class="collapse navbar-collapse" id="navbarMenu">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                    <li class="nav-item">
-                        <a class="nav-link active" aria-current="page" href="index.html">Início</a>
-                    </li>
-
-                    <!-- Menu Oceanografia e Meteorologia -->
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Oceanografia & Meteorologia
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="geral.html">Geral</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="onda.html">Onda</a></li>
-                            <li><a class="dropdown-item" href="grade_onda.html">Grade de Onda</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="temperatura.html">Temperatura</a></li>
-                            <li><a class="dropdown-item" href="grade_temperatura.html">Grade de Temperatura</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="ondatemp.html">Onda e Temperatura</a></li>
-                        </ul>
-                    </li>
-
-                    <!-- Menu Matemática e Funções -->
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Matemática & Simuladores
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="delta.html">Delta</a></li>
-                            <li><a class="dropdown-item" href="grafico-funcao-afim.html">Gráfico Função Afim</a></li>
-                            <li><a class="dropdown-item" href="grafico-funcao-quadratica.html">Gráfico Função Quadrática</a></li>
-                            <li><a class="dropdown-item" href="produto_cartesiano_axb-v2.html">Produto Cartesiano (A x B)</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="simulador_funcao_quadratica.html">Simulador Função Quadrática (v1)</a></li>
-                            <li><a class="dropdown-item" href="simulador_funcao_quadratica-v3.html">Simulador Função Quadrática (v3)</a></li>
-                        </ul>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
+    
+    <div id="menu-container"></div>
 
     <!-- Conteúdo Principal -->
     <main class="container my-5">
@@ -74,5 +26,13 @@
     <!-- JS do Bootstrap 5.3 (Necessário para o funcionamento dos menus dropdown e botão mobile) -->
     <script src="js/bootstrap.min.js"></script>
     <script src="js/bootstrap.bundle.min.js"></script>    
+     <script>
+        fetch('menu.html')
+            .then(response => response.text())
+            .then(data => {
+                document.getElementById('menu-container').innerHTML = data;
+            })
+            .catch(error => console.error('Erro ao carregar o menu:', error));
+    </script>
 </body>
 </html>

@@ -103,6 +103,8 @@
 </head>
 <body>
 
+   <div id="menu-container"></div>
+
     <h2 id="tituloGrafico">Gráfico da função: f(x) = ax² + bx + c</h2>
 
     <div class="painel-equacao">
@@ -388,6 +390,14 @@
             iniciarChart();
             atualizarGrafico();
         });
+    </script>
+     <script>
+        fetch('menu.html')
+            .then(response => response.text())
+            .then(data => {
+                document.getElementById('menu-container').innerHTML = data;
+            })
+            .catch(error => console.error('Erro ao carregar o menu:', error));
     </script>
 </body>
 </html>
