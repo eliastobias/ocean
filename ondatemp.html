@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gráfico Interativo em Cruz — Funções Quadráticas</title>
+    <script src="js/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 900px; margin: 30px auto; padding: 20px; text-align: center; }
+        .seletor-funcao {
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        select {
+            padding: 8px 14px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            border: 2px solid #007bff;
+            background: #fff;
+            cursor: pointer;
+            margin-left: 8px;
+        }
+        .painel-superior {
+            margin-bottom: 20px; 
+            padding: 15px; 
+            background: #f4f4f9; 
+            border-radius: 8px; 
+        }
+        .controles { 
+            display: flex; 
+            justify-content: center; 
+            gap: 12px; 
+            flex-wrap: wrap;
+        }
+        .campo-x {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #fff;
+            padding: 10px 12px;
+            border-radius: 6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            min-width: 95px;
+        }
+        input[type="number"] { padding: 6px; font-size: 16px; width: 75px; margin: 5px 0; text-align: center; }
+        .res-individual { font-size: 14px; font-weight: bold; color: #007bff; }
+        .acoes { margin-top: 15px; }
+        .btn-limpar {
+            padding: 8px 18px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            transition: background 0.2s;
+        }
+        .btn-limpar:hover { background: #a71d2a; }
+    </style>
+</head>
+<body>
+
+    <h2 id="tituloGrafico">Gráfico em Cruz: f(x) = x² - 3x + 5</h2>
+
+    <div class="seletor-funcao">
+        <label for="funcaoSelect"><strong>Escolha a função:</strong></label>
+        <select id="funcaoSelect" onchange="trocarFuncao()">
+            <option value="mais5">f(x) = x² - 3x + 5</option>
+            <option value="menos5">f(x) = x² - 3x - 5</option>
+        </select>
+    </div>
+
+    <div class="painel-superior">
+        <div class="controles">
+            <div class="campo-x">
+                <label for="x1"><strong>x₁</strong></label>
+                <input type="number" id="x1" step="1" value="-1" oninput="atualizarGrafico()">
+                <span class="res-individual" id="res1">f(-1) = 9</span>
+            </div>
+            <div class="campo-x">
+                <label for="x2"><strong>x₂</strong></label>
+                <input type="number" id="x2" step="1" value="0" oninput="atualizarGrafico()">
+                <span class="res-individual" id="res2">f(0) = 5</span>
+            </div>
+            <div class="campo-x">
+                <label for="x3"><strong>x₃</strong></label>
+                <input type="number" id="x3" step="1" value="1.5" oninput="atualizarGrafico()">
+                <span class="res-individual" id="res3">f(1.5) = 2.75</span>
+            </div>
+            <div class="campo-x">
+                <label for="x4"><strong>x₄</strong></label>
+                <input type="number" id="x4" step="1" value="3" oninput="atualizarGrafico()">
+                <span class="res-individual" id="res4">f(3) = 5</span>
+            </div>
+            <div class="campo-x">
+                <label for="x5"><strong>x₅</strong></label>
+                <input type="number" id="x5" step="1" value="4" oninput="atualizarGrafico()">
+                <span class="res-individual" id="res5">f(4) = 9</span>
+            </div>
+        </div>
+        <div class="acoes">
+            <button class="btn-limpar" onclick="limparTudo()">Limpar tudo</button>
+        </div>
+    </div>
+
+    <canvas id="meuGrafico"></canvas>
+
+    <script>
+        const ctx = document.getElementById('meuGrafico').getContext('2d');
+
+        // Configurações visuais para cada função
+        const configsFuncoes = {
+            mais5: {
+                titulo: 'Gráfico em Cruz: f(x) = x² - 3x + 5',
+                label: 'f(x) = x² - 3x + 5',
+                cor: '#007bff',
+                calc: (x) => Math.pow(x, 2) - (3 * x) + 5
+            },
+            menos5: {
+                titulo: 'Gráfico em Cruz: f(x) = x² - 3x - 5',
+                label: 'f(x) = x² - 3x - 5',
+                cor: '#28a745',
+                calc: (x) => Math.pow(x, 2) - (3 * x) - 5
+            }
+        };
+
+        // Plugin 1: Desenha os eixos X e Y em formato de cruz na origem (0,0)
+        const planoCartesianoCruz = {
+            id: 'planoCartesianoCruz',
+            beforeDraw(chart) {
+                const { ctx, chartArea: { left, right, top, bottom }, scales: { x, y } } = chart;
+                ctx.save();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#333333';
+
+                const yZero = y.getPixelForValue(0);
+                if (yZero >= top && yZero <= bottom) {
+                    ctx.beginPath();
+                    ctx.moveTo(left, yZero);
+                    ctx.lineTo(right, yZero);
+                    ctx.stroke();
+                }
+
+                const xZero = x.getPixelForValue(0);
+                if (xZero >= left && xZero <= right) {
+                    ctx.beginPath();
+                    ctx.moveTo(xZero, top);
+                    ctx.lineTo(xZero, bottom);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        };
+
+        // Plugin 2: Exibe as coordenadas (x, y) ao lado de cada ponto
+        const rotulosCoordenadas = {
+            id: 'rotulosCoordenadas',
+            afterDatasetsDraw(chart) {
+                const { ctx } = chart;
+                const dataset = chart.data.datasets[0];
+                const meta = chart.getDatasetMeta(0);
+
+                ctx.save();
+                ctx.font = 'bold 12px Arial';
+                ctx.fillStyle = '#111111';
+                ctx.textBaseline = 'middle';
+
+                meta.data.forEach((elemento, index) => {
+                    const ponto = dataset.data[index];
+                    if (ponto) {
+                        const texto = `(${ponto.x}, ${ponto.y})`;
+                        const larguraTexto = ctx.measureText(texto).width;
+                        const deslocamentoX = (elemento.x + 10 + larguraTexto > chart.chartArea.right) 
+                            ? -larguraTexto - 10 
+                            : 10;
+
+                        ctx.fillText(texto, elemento.x + deslocamentoX, elemento.y - 8);
+                    }
+                });
+
+                ctx.restore();
+            }
+        };
+
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                datasets: [{
+                    label: configsFuncoes.mais5.label,
+                    data: [],
+                    borderColor: configsFuncoes.mais5.cor,
+                    backgroundColor: configsFuncoes.mais5.cor,
+                    borderWidth: 2.5,
+                    pointRadius: 6,
+                    tension: 0.3,
+                    fill: false
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    x: {
+                        type: 'linear',
+                        min: -10,
+                        max: 10,
+                        grid: { color: '#e0e0e0' },
+                        title: { display: true, text: 'Eixo X' }
+                    },
+                    y: {
+                        min: -15,
+                        max: 25,
+                        grid: { color: '#e0e0e0' },
+                        title: { display: true, text: 'Eixo Y — f(x)' }
+                    }
+                }
+            },
+            plugins: [planoCartesianoCruz, rotulosCoordenadas]
+        });
+
+        function trocarFuncao() {
+            const escolha = document.getElementById('funcaoSelect').value;
+            const cfg = configsFuncoes[escolha];
+
+            document.getElementById('tituloGrafico').innerText = cfg.titulo;
+            document.getElementById('funcaoSelect').style.borderColor = cfg.cor;
+
+            chart.data.datasets[0].label = cfg.label;
+            chart.data.datasets[0].borderColor = cfg.cor;
+            chart.data.datasets[0].backgroundColor = cfg.cor;
+
+            atualizarGrafico();
+        }
+
+        function atualizarGrafico() {
+            const escolha = document.getElementById('funcaoSelect').value;
+            const cfg = configsFuncoes[escolha];
+            const pontos = [];
+
+            for (let i = 1; i <= 5; i++) {
+                const val = document.getElementById(`x${i}`).value;
+                const span = document.getElementById(`res${i}`);
+                span.style.color = cfg.cor;
+
+                if (val !== '' && !isNaN(val)) {
+                    const x = parseFloat(val);
+                    const y = cfg.calc(x);
+                    span.innerText = `f(${x}) = ${y}`;
+                    pontos.push({ x: x, y: y });
+                } else {
+                    span.innerText = 'Aguardando x...';
+                }
+            }
+
+            pontos.sort((a, b) => a.x - b.x);
+
+            chart.data.datasets[0].data = pontos;
+            chart.update();
+        }
+
+        function limparTudo() {
+            for (let i = 1; i <= 5; i++) {
+                document.getElementById(`x${i}`).value = '';
+            }
+            atualizarGrafico();
+        }
+
+        atualizarGrafico();
+    </script>
+</body>
+</html>

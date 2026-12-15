@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Função Afim no Chart.js</title>
+  <script src="js/chart.js"></script>
+</head>
+<body>
+  <div style="width: 600px; margin: 40px auto;">
+    <canvas id="graficoFuncao"></canvas>
+  </div>
+
+  <script>
+    const valoresX = [-3, -2, -1, 0, 1, 2, 3];
+
+    const pontos = valoresX.map(x => ({
+      x: x,
+      y: 2 * x + 1
+    }));
+
+    const ctx = document.getElementById('graficoFuncao');
+    new Chart(ctx, {
+      type: 'scatter',
+      data: {
+        datasets: [{
+          label: 'f(x) = 2x + 1',
+          data: pontos,
+          showLine: true,
+          borderColor: '#2563eb',
+          backgroundColor: '#2563eb',
+          borderWidth: 2,
+          tension: 0
+        }]
+      },
+      options: {
+        scales: {
+          x: {
+            type: 'linear',
+            position: 'bottom',
+            title: { display: true, text: 'Eixo X' }
+          },
+          y: {
+            title: { display: true, text: 'Eixo Y' }
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>

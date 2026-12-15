@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Função Quadrática no Chart.js</title>
+  <script src="js/chart.js"></script>
+</head>
+<body>
+  <div style="width: 650px; margin: 40px auto;">
+    <canvas id="graficoQuadratico"></canvas>
+  </div>
+
+  <script>
+    // Gerando array de X de -2 até 5 com passos de 0.25 para formar uma parábola suave
+    const valoresX = [];
+    for (let x = -2; x <= 5; x += 0.25) {
+      valoresX.push(x);
+    }
+
+    // Calculando f(x) = x^2 - 3x + 5
+    const pontos = valoresX.map(x => ({
+      x: x,
+      y: (x * x) - (3 * x) + 5
+    }));
+
+    // Vértice da parábola: xv = -b / 2a = 3 / 2 = 1.5; yv = (1.5)^2 - 3(1.5) + 5 = 2.75
+    const vertice = [{ x: 1.5, y: 2.75 }];
+
+    const ctx = document.getElementById('graficoQuadratico');
+    new Chart(ctx, {
+      type: 'scatter',
+      data: {
+        datasets: [
+          {
+            label: 'f(x) = x² - 3x + 5',
+            data: pontos,
+            showLine: true,
+            borderColor: '#16a34a',
+            backgroundColor: 'rgba(22, 163, 74, 0.1)',
+            borderWidth: 2,
+            pointRadius: 2,
+            tension: 0.2
+          },
+          {
+            label: 'Vértice (1.5, 2.75)',
+            data: vertice,
+            showLine: false,
+            borderColor: '#dc2626',
+            backgroundColor: '#dc2626',
+            pointRadius: 6
+          }
+        ]
+      },
+      options: {
+        scales: {
+          x: {
+            type: 'linear',
+            position: 'bottom',
+            title: { display: true, text: 'Eixo X' }
+          },
+          y: {
+            beginAtZero: true,
+            title: { display: true, text: 'Eixo Y' }
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>

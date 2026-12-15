@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Produto Cartesiano — A × B</title>
+    <script src="js/chart.js"></script>
+    <script>
+        if (typeof Chart === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>');
+        }
+    </script>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 980px; margin: 25px auto; padding: 20px; text-align: center; }
+        .painel-conjuntos {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+        .box-conjunto {
+            background: #f4f4f9;
+            border: 2px solid #007bff;
+            border-radius: 8px;
+            padding: 15px 20px;
+            flex: 1;
+            min-width: 380px;
+        }
+        .box-conjunto.conjunto-b {
+            border-color: #28a745;
+        }
+        .box-conjunto h3 {
+            margin: 0 0 12px 0;
+            font-size: 17px;
+            color: #222;
+        }
+        .grid-speeds {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .campo-elem {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #fff;
+            padding: 8px 10px;
+            border-radius: 6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .campo-elem label {
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 4px;
+            color: #444;
+        }
+        .campo-elem input[type="number"] {
+            width: 60px;
+            padding: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .painel-propriedades {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+        .card-prop {
+            background: #fff;
+            border: 1px solid #d0d7de;
+            border-top: 4px solid #17a2b8;
+            border-radius: 6px;
+            padding: 10px 18px;
+            min-width: 220px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        .card-prop.largo {
+            flex: 1;
+            min-width: 300px;
+        }
+        .card-prop .titulo-prop {
+            font-size: 13px;
+            color: #555;
+            text-transform: uppercase;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+        .card-prop .valor-prop {
+            font-size: 15px;
+            font-weight: bold;
+            color: #111;
+            word-break: break-word;
+        }
+        .painel-estilo-cruz {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 18px;
+            flex-wrap: wrap;
+            background: #fff;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            padding: 10px 18px;
+            margin-bottom: 18px;
+            font-size: 14px;
+        }
+        .controle-estilo {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: bold;
+            color: #333;
+        }
+        .controle-estilo input[type="color"] {
+            width: 36px;
+            height: 28px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            cursor: pointer;
+            padding: 0;
+        }
+        .controle-estilo input[type="range"] {
+            width: 90px;
+            cursor: pointer;
+        }
+        .controle-estilo input[type="checkbox"] {
+            width: 17px;
+            height: 17px;
+            cursor: pointer;
+        }
+        .btn-limpar {
+            padding: 8px 18px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            transition: background 0.2s;
+        }
+        .btn-limpar:hover { background: #a71d2a; }
+    </style>
+</head>
+<body>
+
+    <h2>Produto Cartesiano: A × B</h2>
+
+    <div class="painel-conjuntos">
+        <div class="box-conjunto">
+            <h3>Conjunto A (Eixo X)</h3>
+            <div class="grid-speeds">
+                <div class="campo-elem">
+                    <label for="a1">a₁</label>
+                    <input type="number" id="a1" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+                <div class="campo-elem">
+                    <label for="a2">a₂</label>
+                    <input type="number" id="a2" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+                <div class="campo-elem">
+                    <label for="a3">a₃</label>
+                    <input type="number" id="a3" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+                <div class="campo-elem">
+                    <label for="a4">a₄</label>
+                    <input type="number" id="a4" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+                <div class="campo-elem">
+                    <label for="a5">a₅</label>
+                    <input type="number" id="a5" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+                <div class="campo-elem">
+                    <label for="a6">a₆</label>
+                    <input type="number" id="a6" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+            </div>
+        </div>
+
+        <div class="box-conjunto conjunto-b">
+            <h3>Conjunto B (Eixo Y)</h3>
+            <div class="grid-speeds">
+                <div class="campo-elem">
+                    <label for="b1">b₁</label>
+                    <input type="number" id="b1" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+                <div class="campo-elem">
+                    <label for="b2">b₂</label>
+                    <input type="number" id="b2" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+                <div class="campo-elem">
+                    <label for="b3">b₃</label>
+                    <input type="number" id="b3" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+                <div class="campo-elem">
+                    <label for="b4">b₄</label>
+                    <input type="number" id="b4" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+                <div class="campo-elem">
+                    <label for="b5">b₅</label>
+                    <input type="number" id="b5" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+                <div class="campo-elem">
+                    <label for="b6">b₆</label>
+                    <input type="number" id="b6" step="1" value="" oninput="atualizarGrafico()">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="painel-propriedades">
+        <div class="card-prop">
+            <div class="titulo-prop">Conjuntos Definidos</div>
+            <div class="valor-prop" id="propConjuntos">A = ∅  |  B = ∅</div>
+        </div>
+        <div class="card-prop">
+            <div class="titulo-prop">Total de Pares n(A × B)</div>
+            <div class="valor-prop" id="propTotal">0 pares ordenados</div>
+        </div>
+        <div class="card-prop largo">
+            <div class="titulo-prop">Pares Ordenados (A × B)</div>
+            <div class="valor-prop" id="propPares">A × B = ∅</div>
+        </div>
+    </div>
+
+    <div class="painel-estilo-cruz">
+        <div class="controle-estilo">
+            <label for="corCruz">Cor da cruz:</label>
+            <input type="color" id="corCruz" value="#333333" oninput="atualizarEstilo()">
+        </div>
+        <div class="controle-estilo">
+            <label for="espessuraCruz">Espessura:</label>
+            <input type="range" id="espessuraCruz" min="1" max="8" step="0.5" value="2.5" oninput="atualizarEstilo()">
+            <span id="valorEspessura">2.5 px</span>
+        </div>
+        <div class="controle-estilo">
+            <label for="corPontos">Cor pontos/linhas:</label>
+            <input type="color" id="corPontos" value="#007bff" oninput="atualizarEstilo()">
+        </div>
+        <div class="controle-estilo">
+            <input type="checkbox" id="mostrarProjecoes" checked onchange="atualizarEstilo()">
+            <label for="mostrarProjecoes">Linhas de projeção</label>
+        </div>
+        <div class="controle-estilo">
+            <input type="checkbox" id="ligarPontos" checked onchange="atualizarEstilo()">
+            <label for="ligarPontos">Ligar pontos</label>
+        </div>
+        <button class="btn-limpar" onclick="limparTudo()">Limpar tudo</button>
+    </div>
+
+    <canvas id="meuGrafico"></canvas>
+
+    <script>
+        let chart = null;
+
+        // Plugin 1: Desenha os eixos X e Y em formato de cruz na origem (0,0)
+        const planoCartesianoCruz = {
+            id: 'planoCartesianoCruz',
+            beforeDraw(chartInstance) {
+                const { ctx, chartArea: { left, right, top, bottom }, scales: { x, y } } = chartInstance;
+                const cor = document.getElementById('corCruz').value || '#333333';
+                const espessura = parseFloat(document.getElementById('espessuraCruz').value) || 2.5;
+
+                ctx.save();
+                ctx.lineWidth = espessura;
+                ctx.strokeStyle = cor;
+
+                const yZero = y.getPixelForValue(0);
+                if (yZero >= top && yZero <= bottom) {
+                    ctx.beginPath();
+                    ctx.moveTo(left, yZero);
+                    ctx.lineTo(right, yZero);
+                    ctx.stroke();
+                }
+
+                const xZero = x.getPixelForValue(0);
+                if (xZero >= left && xZero <= right) {
+                    ctx.beginPath();
+                    ctx.moveTo(xZero, top);
+                    ctx.lineTo(xZero, bottom);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        };
+
+        // Plugin 2: Desenha as linhas tracejadas de projeção até os eixos X e Y
+        const linhasProjecao = {
+            id: 'linhasProjecao',
+            beforeDatasetsDraw(chartInstance) {
+                const mostrar = document.getElementById('mostrarProjecoes').checked;
+                if (!mostrar) return;
+
+                const { ctx, scales: { x, y } } = chartInstance;
+                const dataset = chartInstance.data.datasets[0];
+                const meta = chartInstance.getDatasetMeta(0);
+                const corPontos = document.getElementById('corPontos').value || '#007bff';
+
+                if (!meta || !meta.data) return;
+
+                const xZero = x.getPixelForValue(0);
+                const yZero = y.getPixelForValue(0);
+
+                ctx.save();
+                ctx.setLineDash([5, 5]);
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = corPontos;
+                ctx.globalAlpha = 0.65;
+
+                meta.data.forEach((elemento, index) => {
+                    const ponto = dataset.data[index];
+                    if (ponto && typeof ponto.x === 'number' && typeof ponto.y === 'number') {
+                        const pos = elemento.tooltipPosition ? elemento.tooltipPosition() : { x: elemento.x, y: elemento.y };
+
+                        // Linha vertical até o eixo X (y = 0)
+                        ctx.beginPath();
+                        ctx.moveTo(pos.x, pos.y);
+                        ctx.lineTo(pos.x, yZero);
+                        ctx.stroke();
+
+                        // Linha horizontal até o eixo Y (x = 0)
+                        ctx.beginPath();
+                        ctx.moveTo(pos.x, pos.y);
+                        ctx.lineTo(xZero, pos.y);
+                        ctx.stroke();
+                    }
+                });
+
+                ctx.restore();
+            }
+        };
+
+        // Plugin 3: Exibe as coordenadas (x, y) ao lado de cada ponto
+        const rotulosCoordenadas = {
+            id: 'rotulosCoordenadas',
+            afterDatasetsDraw(chartInstance) {
+                const { ctx } = chartInstance;
+                const dataset = chartInstance.data.datasets[0];
+                const meta = chartInstance.getDatasetMeta(0);
+
+                if (!meta || !meta.data) return;
+
+                ctx.save();
+                ctx.font = 'bold 12px Arial';
+                ctx.fillStyle = '#111111';
+                ctx.textBaseline = 'middle';
+
+                meta.data.forEach((elemento, index) => {
+                    const ponto = dataset.data[index];
+                    if (ponto && typeof ponto.x === 'number' && typeof ponto.y === 'number') {
+                        const pos = elemento.tooltipPosition ? elemento.tooltipPosition() : { x: elemento.x, y: elemento.y };
+                        const texto = `(${ponto.x}, ${ponto.y})`;
+                        const larguraTexto = ctx.measureText(texto).width;
+                        const deslocamentoX = (pos.x + 10 + larguraTexto > chartInstance.chartArea.right) 
+                            ? -larguraTexto - 10 
+                            : 10;
+
+                        ctx.fillText(texto, pos.x + deslocamentoX, pos.y - 8);
+                    }
+                });
+
+                ctx.restore();
+            }
+        };
+
+        function iniciarChart() {
+            if (typeof Chart === 'undefined') return;
+            const ctx = document.getElementById('meuGrafico').getContext('2d');
+            const corPontos = document.getElementById('corPontos').value || '#007bff';
+            const ligar = document.getElementById('ligarPontos').checked;
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Pares Ordenados (x, y) ∈ A × B',
+                        data: [],
+                        borderColor: corPontos,
+                        backgroundColor: corPontos,
+                        borderWidth: 2,
+                        showLine: ligar,
+                        pointRadius: 6,
+                        pointHoverRadius: 8,
+                        tension: 0,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    animation: false,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            min: -10,
+                            max: 10,
+                            ticks: { stepSize: 1 },
+                            grid: { color: '#e0e0e0' },
+                            title: { display: true, text: 'Conjunto A (Eixo X)' }
+                        },
+                        y: {
+                            min: -10,
+                            max: 10,
+                            ticks: { stepSize: 1 },
+                            grid: { color: '#e0e0e0' },
+                            title: { display: true, text: 'Conjunto B (Eixo Y)' }
+                        }
+                    }
+                },
+                plugins: [planoCartesianoCruz, linhasProjecao, rotulosCoordenadas]
+            });
+        }
+
+        function atualizarEstilo() {
+            const espessura = document.getElementById('espessuraCruz').value;
+            const corPontos = document.getElementById('corPontos').value;
+            const ligar = document.getElementById('ligarPontos').checked;
+            document.getElementById('valorEspessura').innerText = `${espessura} px`;
+
+            if (chart) {
+                chart.data.datasets[0].borderColor = corPontos;
+                chart.data.datasets[0].backgroundColor = corPontos;
+                chart.data.datasets[0].showLine = ligar;
+                chart.update();
+            }
+        }
+
+        function obterElementosUnicos(prefixo) {
+            const valores = [];
+            for (let i = 1; i <= 6; i++) {
+                const val = document.getElementById(`${prefixo}${i}`).value;
+                if (val !== '' && !isNaN(val)) {
+                    const num = parseFloat(val);
+                    if (!valores.includes(num)) {
+                        valores.push(num);
+                    }
+                }
+            }
+            return valores;
+        }
+
+        function atualizarGrafico() {
+            const conjA = obterElementosUnicos('a');
+            const conjB = obterElementosUnicos('b');
+
+            const textoA = conjA.length > 0 ? `{ ${conjA.join(', ')} }` : '∅';
+            const textoB = conjB.length > 0 ? `{ ${conjB.join(', ')} }` : '∅';
+            document.getElementById('propConjuntos').innerText = `A = ${textoA}  |  B = ${textoB}`;
+
+            const pares = [];
+            const textosPares = [];
+
+            for (let x of conjA) {
+                for (let y of conjB) {
+                    pares.push({ x: x, y: y });
+                    textosPares.push(`(${x}, ${y})`);
+                }
+            }
+
+            const total = pares.length;
+            document.getElementById('propTotal').innerText = `${total} ${total === 1 ? 'par ordenado' : 'pares ordenados'}`;
+            document.getElementById('propPares').innerText = total > 0 ? `A × B = { ${textosPares.join(', ')} }` : 'A × B = ∅';
+
+            if (chart) {
+                chart.data.datasets[0].data = pares;
+                chart.update();
+            }
+        }
+
+        function limparTudo() {
+            for (let i = 1; i <= 6; i++) {
+                document.getElementById(`a${i}`).value = '';
+                document.getElementById(`b${i}`).value = '';
+            }
+            atualizarGrafico();
+        }
+
+        window.addEventListener('load', () => {
+            iniciarChart();
+            atualizarGrafico();
+        });
+    </script>
+</body>
+</html>
