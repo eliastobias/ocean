@@ -1,0 +1,25 @@
+<?php
+header('Content-Type: application/json');
+
+// Lê os dados enviados pelo JavaScript
+$dados = json_decode(file_get_contents('php://input'), true);
+
+if ($dados) {
+    // Conexão padrão do XAMPP (usuário 'root', sem senha)
+    $conn = new mysqli('localhost', 'root', '', 'oceanografia');
+
+    if ($conn->connect_error) {
+        http_response_code(500);
+        echo json_encode(['erro' => 'Falha na conexão com o banco']);
+        exit;
+    }
+
+    $stmt = $conn->prepare("INSERT INTO leituras (onda_bruta, onda_filtrada, temperatura) VALUES (?, ?, ?)");
+    $stmt->bind_param("ddd", $dados['ondaBruta'], $dados['ondaFiltrada'], $dados['temperatura']);
+    $stmt->execute();
+
+    $stmt->close();
+    $conn->close();
+    echo json_encode(['status' => 'salvo']);
+}
+?>

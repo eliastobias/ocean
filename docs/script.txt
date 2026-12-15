@@ -1,0 +1,9 @@
+fetch('salvar.php', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    ondaBruta: ondaAtual,
+    ondaFiltrada: ondaFiltrada[ondaFiltrada.length - 1],
+    temperatura: tempAtual
+  })
+}).catch(err => console.error('Erro ao salvar no banco:', err));
