@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Função Afim com Ruído e Canal (±2σ) — f(x) = ax + b + ε(x)</title>
+<style>
+  * {
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+  body {
+    background-color: #f4f6f9;
+    color: #222;
+    margin: 0;
+    padding: 20px;
+  }
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    background: #ffffff;
+    padding: 24px 30px;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  }
+  h1 {
+    font-size: 1.5rem;
+    margin-top: 0;
+    color: #1a2530;
+    border-bottom: 2px solid #e1e6ed;
+    padding-bottom: 10px;
+  }
+  h4 {
+    font-size: 1.15rem;
+    color: #2c3e50;
+    margin: 20px 0 12px 0;
+  }
+  .section {
+    background: #f9fbfd;
+    border: 1px solid #e1e6ed;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .section-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 12px;
+    color: #34495e;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+  }
+  .grid-6 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+  }
+  label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 4px;
+  }
+  input[type="number"] {
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    width: 100%;
+    transition: border-color 0.2s;
+  }
+  input[type="number"]:focus {
+    outline: none;
+    border-color: #2563eb;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+  .btn-primary {
+    background-color: #2563eb;
+    color: #fff;
+  }
+  .btn-primary:hover {
+    background-color: #1d4ed8;
+  }
+  .btn-secondary {
+    background-color: #e2e8f0;
+    color: #1e293b;
+  }
+  .btn-secondary:hover {
+    background-color: #cbd5e1;
+  }
+  .canvas-wrapper {
+    width: 100%;
+    border: 1px solid #e1e6ed;
+    border-radius: 8px;
+    background: #fff;
+    padding: 10px;
+  }
+  canvas {
+    width: 100%;
+    height: 400px;
+    display: block;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    justify-content: center;
+    margin-top: 10px;
+    font-size: 0.88rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .swatch {
+    width: 18px;
+    height: 4px;
+    border-radius: 2px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 18px;
+    font-size: 0.88rem;
+  }
+  th, td {
+    border: 1px solid #e1e6ed;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  th {
+    background-color: #f1f5f9;
+    color: #334155;
+    font-weight: 600;
+  }
+  .info-box {
+    font-size: 0.85rem;
+    color: #475569;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Função Afim com Ruído e Bandas de Suporte/Resistência (±2σ)</h1>
+
+  <div class="section">
+    <div class="section-title">Parâmetros da Reta: f(x) = a·x + b + ε(x)</div>
+    <div class="grid-3">
+      <div class="field">
+        <label for="param-a">Inclinação (a)</label>
+        <input type="number" id="param-a" step="0.1" value="2">
+      </div>
+      <div class="field">
+        <label for="param-b">Intercepto (b)</label>
+        <input type="number" id="param-b" step="0.5" value="10">
+      </div>
+      <div class="field">
+        <label for="param-sigma">Volatilidade (σ)</label>
+        <input type="number" id="param-sigma" step="0.1" min="0" value="1.5">
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">6 Entradas para Valores de x</div>
+    <div class="grid-6">
+      <div class="field"><label for="x0">x₁</label><input type="number" id="x0" step="1" value="0"></div>
+      <div class="field"><label for="x1">x₂</label><input type="number" id="x1" step="1" value="1"></div>
+      <div class="field"><label for="x2">x₃</label><input type="number" id="x2" step="1" value="2"></div>
+      <div class="field"><label for="x3">x₄</label><input type="number" id="x3" step="1" value="3"></div>
+      <div class="field"><label for="x4">x₅</label><input type="number" id="x4" step="1" value="4"></div>
+      <div class="field"><label for="x5">x₆</label><input type="number" id="x5" step="1" value="5"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">12 Valores Aleatórios (entre 0 e 1) para Cálculo do Ruído ε(x)</div>
+    <div class="grid-6" id="random-inputs">
+      <div class="field"><label for="r0">r₁</label><input type="number" id="r0" step="0.01" min="0" max="1" value="0.40"></div>
+      <div class="field"><label for="r1">r₂</label><input type="number" id="r1" step="0.01" min="0" max="1" value="0.80"></div>
+      <div class="field"><label for="r2">r₃</label><input type="number" id="r2" step="0.01" min="0" max="1" value="0.20"></div>
+      <div class="field"><label for="r3">r₄</label><input type="number" id="r3" step="0.01" min="0" max="1" value="0.50"></div>
+      <div class="field"><label for="r4">r₅</label><input type="number" id="r4" step="0.01" min="0" max="1" value="0.10"></div>
+      <div class="field"><label for="r5">r₆</label><input type="number" id="r5" step="0.01" min="0" max="1" value="0.90"></div>
+      <div class="field"><label for="r6">r₇</label><input type="number" id="r6" step="0.01" min="0" max="1" value="0.30"></div>
+      <div class="field"><label for="r7">r₈</label><input type="number" id="r7" step="0.01" min="0" max="1" value="0.60"></div>
+      <div class="field"><label for="r8">r₉</label><input type="number" id="r8" step="0.01" min="0" max="1" value="0.70"></div>
+      <div class="field"><label for="r9">r₁₀</label><input type="number" id="r9" step="0.01" min="0" max="1" value="0.20"></div>
+      <div class="field"><label for="r10">r₁₁</label><input type="number" id="r10" step="0.01" min="0" max="1" value="0.50"></div>
+      <div class="field"><label for="r11">r₁₂</label><input type="number" id="r11" step="0.01" min="0" max="1" value="0.40"></div>
+    </div>
+    <div class="info-box" id="noise-summary">
+      Fórmula por ponto: ε(xᵢ) = σ · (Soma dos 12 valores rotacionados - 6) | Bandas: (ax + b) ± 2σ
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn-primary" onclick="calcularEPlotar()">Calcular e Plotar Gráfico</button>
+    <button class="btn-secondary" onclick="sortearAleatorios()">Sortear Novos 12 Valores (0 a 1)</button>
+  </div>
+
+  <h4 id="chart-heading">Gráfico da Função: f(x) = 2x + 10 + ε(x)</h4>
+
+  <div class="canvas-wrapper">
+    <canvas id="grafico" width="900" height="400"></canvas>
+    <div class="legend">
+      <div class="legend-item">
+        <span class="swatch" style="background:#2563eb;"></span>
+        <span>Preço com Ruído f(x)</span>
+      </div>
+      <div class="legend-item">
+        <span class="swatch" style="background:#16a34a;"></span>
+        <span>Resistência (+2σ)</span>
+      </div>
+      <div class="legend-item">
+        <span class="swatch" style="background:#64748b;"></span>
+        <span>Tendência Central (ax + b)</span>
+      </div>
+      <div class="legend-item">
+        <span class="swatch" style="background:#dc2626;"></span>
+        <span>Suporte (-2σ)</span>
+      </div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Ponto</th>
+        <th>x</th>
+        <th>Suporte (-2σ)</th>
+        <th>Reta Pura (ax + b)</th>
+        <th>Resistência (+2σ)</th>
+        <th>Ruído ε(x)</th>
+        <th>Resultado f(x)</th>
+      </tr>
+    </thead>
+    <tbody id="tabela-resultados"></tbody>
+  </table>
+</div>
+
+<script>
+  function clamp01(val) {
+    if (isNaN(val)) return 0;
+    return Math.min(1, Math.max(0, val));
+  }
+
+  function sortearAleatorios() {
+    for (let i = 0; i < 12; i++) {
+      const el = document.getElementById('r' + i);
+      el.value = Math.random().toFixed(2);
+    }
+    calcularEPlotar();
+  }
+
+  function calcularEPlotar() {
+    const a = parseFloat(document.getElementById('param-a').value) || 0;
+    const b = parseFloat(document.getElementById('param-b').value) || 0;
+    const sigma = parseFloat(document.getElementById('param-sigma').value) || 0;
+
+    const sinalB = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
+    document.getElementById('chart-heading').textContent =
+      `Gráfico da Função: f(x) = ${a}x ${sinalB} + ε(x)  [Canal ±2σ = ±${(2 * sigma).toFixed(2)}]`;
+
+    const xs = [];
+    for (let i = 0; i < 6; i++) {
+      xs.push(parseFloat(document.getElementById('x' + i).value) || 0);
+    }
+
+    const rs = [];
+    for (let i = 0; i < 12; i++) {
+      const el = document.getElementById('r' + i);
+      const clamped = clamp01(parseFloat(el.value));
+      el.value = clamped.toFixed(2);
+      rs.push(clamped);
+    }
+
+    const pontos = xs.map((x, idx) => {
+      let soma = 0;
+      for (let j = 0; j < 12; j++) {
+        const val = (rs[(j + idx * 2) % 12] + (idx * 0.173)) % 1;
+        soma += (idx === 0) ? rs[j] : val;
+      }
+      const ruido = sigma * (soma - 6);
+      const reta = a * x + b;
+      const resistencia = reta + 2 * sigma;
+      const suporte = reta - 2 * sigma;
+      const fx = reta + ruido;
+      return { idx: idx + 1, x, reta, resistencia, suporte, ruido, fx };
+    });
+
+    atualizarTabela(pontos);
+    desenharGrafico(pontos);
+  }
+
+  function atualizarTabela(pontos) {
+    const tbody = document.getElementById('tabela-resultados');
+    tbody.innerHTML = '';
+    pontos.forEach(p => {
+      const tr = document.createElement('tr');
+      const sinalRuido = p.ruido >= 0 ? `+${p.ruido.toFixed(2)}` : p.ruido.toFixed(2);
+      tr.innerHTML = `
+        <td>P${p.idx}</td>
+        <td>${p.x}</td>
+        <td style="color:#dc2626;">${p.suporte.toFixed(2)}</td>
+        <td>${p.reta.toFixed(2)}</td>
+        <td style="color:#16a34a;">${p.resistencia.toFixed(2)}</td>
+        <td>${sinalRuido}</td>
+        <td><strong>${p.fx.toFixed(2)}</strong></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function desenharGrafico(pontos) {
+    const canvas = document.getElementById('grafico');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+
+    ctx.clearRect(0, 0, W, H);
+
+    const padLeft = 65;
+    const padRight = 35;
+    const padTop = 30;
+    const padBottom = 45;
+
+    const plotW = W - padLeft - padRight;
+    const plotH = H - padTop - padBottom;
+
+    const allX = pontos.map(p => p.x);
+    const allY = pontos.flatMap(p => [p.fx, p.reta, p.resistencia, p.suporte]);
+
+    let minX = Math.min(...allX);
+    let maxX = Math.max(...allX);
+    if (minX === maxX) { minX -= 1; maxX += 1; }
+
+    let minY = Math.min(...allY);
+    let maxY = Math.max(...allY);
+    if (minY === maxY) { minY -= 5; maxY += 5; }
+    const marginY = (maxY - minY) * 0.12;
+    minY -= marginY;
+    maxY += marginY;
+
+    const toCanvasX = x => padLeft + ((x - minX) / (maxX - minX)) * plotW;
+    const toCanvasY = y => padTop + plotH - ((y - minY) / (maxY - minY)) * plotH;
+
+    // Grade horizontal e rótulos Y
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#64748b';
+    ctx.font = '12px Segoe UI, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+
+    const stepsY = 6;
+    for (let i = 0; i <= stepsY; i++) {
+      const valY = minY + (i / stepsY) * (maxY - minY);
+      const cy = toCanvasY(valY);
+      ctx.beginPath();
+      ctx.moveTo(padLeft, cy);
+      ctx.lineTo(W - padRight, cy);
+      ctx.stroke();
+      ctx.fillText(valY.toFixed(1), padLeft - 8, cy);
+    }
+
+    // Grade vertical e rótulos X
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    pontos.forEach(p => {
+      const cx = toCanvasX(p.x);
+      ctx.beginPath();
+      ctx.moveTo(cx, padTop);
+      ctx.lineTo(cx, padTop + plotH);
+      ctx.stroke();
+      ctx.fillText(p.x.toString(), cx, padTop + plotH + 8);
+    });
+
+    // Eixos principais
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(padLeft, padTop);
+    ctx.lineTo(padLeft, padTop + plotH);
+    ctx.lineTo(W - padRight, padTop + plotH);
+    ctx.stroke();
+
+    // Ordena por X para desenhar o canal e as linhas
+    const ordenados = [...pontos].sort((p1, p2) => p1.x - p2.x);
+
+    // Preenchimento sombreado do canal entre Resistência (+2σ) e Suporte (-2σ)
+    if (ordenados.length > 1) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.beginPath();
+      ordenados.forEach((p, idx) => {
+        const cx = toCanvasX(p.x);
+        const cy = toCanvasY(p.resistencia);
+        if (idx === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      });
+      for (let i = ordenados.length - 1; i >= 0; i--) {
+        const cx = toCanvasX(ordenados[i].x);
+        const cy = toCanvasY(ordenados[i].suporte);
+        ctx.lineTo(cx, cy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Linha tracejada da Resistência (+2σ)
+    ctx.save();
+    ctx.strokeStyle = '#16a34a';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ordenados.forEach((p, idx) => {
+      const cx = toCanvasX(p.x);
+      const cy = toCanvasY(p.resistencia);
+      if (idx === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    // Linha tracejada do Suporte (-2σ)
+    ctx.save();
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ordenados.forEach((p, idx) => {
+      const cx = toCanvasX(p.x);
+      const cy = toCanvasY(p.suporte);
+      if (idx === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    // Linha tracejada da reta pura (ax + b)
+    ctx.save();
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ordenados.forEach((p, idx) => {
+      const cx = toCanvasX(p.x);
+      const cy = toCanvasY(p.reta);
+      if (idx === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    // Linha principal f(x) = ax + b + ε(x)
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ordenados.forEach((p, idx) => {
+      const cx = toCanvasX(p.x);
+      const cy = toCanvasY(p.fx);
+      if (idx === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    });
+    ctx.stroke();
+
+    // Pontos e valores
+    ordenados.forEach(p => {
+      const cx = toCanvasX(p.x);
+      const cy = toCanvasY(p.fx);
+
+      ctx.fillStyle = '#1d4ed8';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(p.fx.toFixed(2), cx, cy - 8);
+    });
+  }
+
+  window.onload = calcularEPlotar;
+</script>
+
+</body>
+</html>

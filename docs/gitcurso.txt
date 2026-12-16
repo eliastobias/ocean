@@ -19,6 +19,7 @@ git branch -M main
 git push -u origin main
 
 https://github.com/eliastobias/gitrepo.git
+https://ocean-c5212b.gitlab.io/
 ----------------------------------------------------------
 # 1. Inicia o Git na pasta atual
 git init
