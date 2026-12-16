@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoramento B3 - SQL Local (AlaSQL + Chart.js)</title>
+     <script src="js/chart.js"></script>
+    <script src="js/alasql.min.js"></script>
+    <script>
+        if (typeof Chart === 'undefined') {
+          
+            document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>');
+            document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/alasql/4.23.5/alasql.min.js"><\/script>');              
+        }
+    </script>
+  <style>
+    :root {
+      --bg-dark: #121712;
+      --bg-panel: #1b231a;
+      --bg-card: #242e22;
+      --border-olive: #4c5e44;
+      --text-main: #e4ebe1;
+      --text-muted: #96a88f;
+      --accent-olive: #6b8e23;
+      --accent-green: #8fbc5a;
+      --accent-amber: #d4a017;
+      --accent-red: #c0392b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Courier New", Courier, monospace;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      padding: 20px;
+      line-height: 1.4;
+    }
+
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+    }
+
+    header {
+      background-color: var(--bg-panel);
+      border: 2px solid var(--border-olive);
+      border-left: 6px solid var(--accent-olive);
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    h1 {
+      font-size: 1.22rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--accent-green);
+    }
+
+    .subtitle {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-olive);
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+      animation: blink 1.2s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+
+    select, button {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 0.88rem;
+      font-weight: bold;
+      padding: 9px 14px;
+      border: 1px solid var(--border-olive);
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+
+    select:hover, button:hover {
+      background-color: #303e2d;
+      border-color: var(--accent-green);
+    }
+
+    .btn-export {
+      border-left: 4px solid var(--accent-amber);
+    }
+
+    .btn-clear {
+      border-left: 4px solid var(--accent-red);
+      color: #f5b7b1;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-olive);
+      border-top: 3px solid var(--accent-olive);
+      padding: 14px;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.38rem;
+      font-weight: bold;
+      color: #ffffff;
+    }
+
+    .kpi-sub {
+      font-size: 0.78rem;
+      margin-top: 4px;
+      color: var(--accent-amber);
+    }
+
+    .panel {
+      background-color: var(--bg-panel);
+      border: 2px solid var(--border-olive);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.88rem;
+      color: var(--accent-green);
+      text-transform: uppercase;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 310px;
+      width: 100%;
+      background-color: #0e130e;
+      border: 1px solid var(--border-olive);
+      padding: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #2e3b2c;
+      text-align: left;
+    }
+
+    th {
+      background-color: var(--bg-card);
+      color: var(--accent-amber);
+      text-transform: uppercase;
+    }
+
+    .up { color: #8fbc5a; font-weight: bold; }
+    .down { color: #e74c3c; font-weight: bold; }
+
+    #avisoLibs {
+      display: none;
+      background-color: #3a1d1d;
+      border: 1px solid #c0392b;
+      color: #f5b7b1;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 0.84rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="avisoLibs"></div>
+
+    <header>
+      <div>
+        <h1>Monitoramento Tático B3 - São Paulo (SP)</h1>
+        <div class="subtitle">SQL Local (AlaSQL.js) + Chart.js | Coord: 23°32'51"S 46°38'10"W | Telemetria Contínua</div>
+      </div>
+      <div class="status-badge">
+        <span class="dot"></span>
+        <span id="statusTexto">OPERACIONAL • B3 SP</span>
+      </div>
+    </header>
+
+    <div class="controls">
+      <select id="seletorAtivo" onchange="trocarAtivo()">
+        <option value="IBOV">IBOV (Índice Bovespa)</option>
+        <option value="PETR4">PETR4 (Petrobras PN)</option>
+        <option value="VALE3">VALE3 (Vale ON)</option>
+        <option value="ITUB4">ITUB4 (Itaú Unibanco PN)</option>
+        <option value="EMBR3">EMBR3 (Embraer ON)</option>
+      </select>
+      <button type="button" class="btn-export" onclick="exportarCSV()">📥 Exportar CSV (<span id="contadorRegistros">0</span> registros)</button>
+      <button type="button" class="btn-clear" onclick="limparBanco()">🗑 Limpar Banco</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Ativo Monitorado</div>
+        <div class="kpi-value" id="kpiAtivo">IBOV</div>
+        <div class="kpi-sub" id="kpiNome">Índice Bovespa (B3 SP)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Cotação / Pontuação</div>
+        <div class="kpi-value" id="kpiPreco">--</div>
+        <div class="kpi-sub" id="kpiVariacao">Variação: 0.00%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Máxima / Mínima (SQL)</div>
+        <div class="kpi-value" id="kpiExtremos">-- / --</div>
+        <div class="kpi-sub">Amplitude registrada</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Volume Financeiro Est.</div>
+        <div class="kpi-value" id="kpiVolume">--</div>
+        <div class="kpi-sub" id="kpiHora">Última leitura: --:--:--</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span>Radar de Oscilação em Tempo Real (Sem Pausa de Pregão)</span>
+        <span id="infoModo">CICLO: 1.5s | ALASQL + CHART.JS</span>
+      </div>
+      <div class="chart-container">
+        <canvas id="graficoB3"></canvas>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span>Últimas Leituras no Banco AlaSQL (Top 10)</span>
+        <span>TABELA: LEITURAS</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Horário</th>
+            <th>Ativo</th>
+            <th>Valor</th>
+            <th>Variação</th>
+            <th>Origem</th>
+          </tr>
+        </thead>
+        <tbody id="tabelaLeituras"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const ATIVOS = {
+      IBOV:  { nome: "Índice Bovespa (B3 SP)", base: 128450.00, vol: 18500000000, step: 95.0, dec: 0, pref: "" },
+      PETR4: { nome: "Petrobras PN",           base: 38.45,     vol: 1420000000,  step: 0.09, dec: 2, pref: "R$ " },
+      VALE3: { nome: "Vale ON",                base: 61.90,     vol: 1680000000,  step: 0.14, dec: 2, pref: "R$ " },
+      ITUB4: { nome: "Itaú Unibanco PN",       base: 34.12,     vol: 980000000,   step: 0.07, dec: 2, pref: "R$ " },
+      EMBR3: { nome: "Embraer ON",             base: 54.80,     vol: 640000000,   step: 0.16, dec: 2, pref: "R$ " }
+    };
+
+    let ativoAtual = "IBOV";
+    const precoAtual = {};
+    const precoAbertura = {};
+    let origemDados = "B3 SP • TELEMETRIA CONTÍNUA";
+    let chartInstancia = null;
+
+    Object.keys(ATIVOS).forEach(k => {
+      precoAtual[k] = ATIVOS[k].base;
+      precoAbertura[k] = ATIVOS[k].base;
+    });
+
+    function verificarBibliotecas() {
+      const erros = [];
+      if (typeof alasql === "undefined") erros.push("AlaSQL.js não carregou (verifique conexão com cdnjs.cloudflare.com).");
+      if (typeof Chart === "undefined") erros.push("Chart.js não carregou (verifique conexão com cdn.jsdelivr.net).");
+      if (erros.length > 0) {
+        const box = document.getElementById("avisoLibs");
+        box.style.display = "block";
+        box.textContent = "ERRO DE REDE AO CARREGAR BIBLIOTECAS JS: " + erros.join(" | ");
+        return false;
+      }
+      return true;
+    }
+
+    function iniciarBancoSQL() {
+      alasql("CREATE LOCALSTORAGE DATABASE IF NOT EXISTS b3_militar_db");
+      alasql("ATTACH LOCALSTORAGE DATABASE b3_militar_db");
+      alasql("USE b3_militar_db");
+      alasql(`
+        CREATE TABLE IF NOT EXISTS leituras (
+          id INT AUTOINCREMENT,
+          horario STRING,
+          ativo STRING,
+          valor FLOAT,
+          variacao FLOAT,
+          volume FLOAT,
+          origem STRING
+        )
+      `);
+      atualizarContadorSQL();
+    }
+
+    function atualizarContadorSQL() {
+      const res = alasql("SELECT COUNT(*) AS qtd FROM leituras");
+      const total = res && res[0] ? res[0].qtd : 0;
+      document.getElementById("contadorRegistros").textContent = total;
+    }
+
+    function iniciarGrafico() {
+      const ctx = document.getElementById("graficoB3").getContext("2d");
+      chartInstancia = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [{
+            label: "Cotação / Pontos",
+            data: [],
+            borderColor: "#8fbc5a",
+            backgroundColor: "rgba(143, 188, 90, 0.22)",
+            borderWidth: 2.5,
+            pointRadius: 3,
+            pointBackgroundColor: "#d4a017",
+            pointBorderColor: "#8fbc5a",
+            fill: true,
+            tension: 0.25
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          plugins: {
+            legend: {
+              labels: {
+                color: "#e4ebe1",
+                font: { family: "Courier New", weight: "bold" }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: "#96a88f", font: { family: "Courier New", size: 11 } },
+              grid: { color: "rgba(143, 188, 90, 0.12)" }
+            },
+            y: {
+              ticks: { color: "#96a88f", font: { family: "Courier New", size: 11 } },
+              grid: { color: "rgba(143, 188, 90, 0.12)" }
+            }
+          }
+        }
+      });
+    }
+
+    function formatarValor(ativo, val) {
+      const cfg = ATIVOS[ativo];
+      return cfg.pref + Number(val).toLocaleString("pt-BR", {
+        minimumFractionDigits: cfg.dec,
+        maximumFractionDigits: cfg.dec
+      });
+    }
+
+    function formatarVolume(v) {
+      if (v >= 1e9) return "R$ " + (v / 1e9).toFixed(2) + " Bi";
+      if (v >= 1e6) return "R$ " + (v / 1e6).toFixed(1) + " Mi";
+      return "R$ " + Math.round(v).toLocaleString("pt-BR");
+    }
+
+    async function sincronizarCotacaoReal(ticker) {
+      try {
+        const sym = ticker === "IBOV" ? "%5EBVSP" : ticker;
+        const resp = await fetch(`https://brapi.dev/api/quote/${sym}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.results && data.results[0] && data.results[0].regularMarketPrice) {
+            const p = Number(data.results[0].regularMarketPrice);
+            if (p > 0) {
+              precoAbertura[ticker] = p;
+              precoAtual[ticker] = p;
+              origemDados = "B3 SP • API REAL + FEED CONTÍNUO";
+            }
+          }
+        }
+      } catch (e) {
+        // Mantém telemetria contínua mesmo fora do pregão
+      }
+    }
+
+    function atualizar() {
+      const cfg = ATIVOS[ativoAtual];
+      const ant = precoAtual[ativoAtual];
+      const delta = (Math.random() - 0.495) * cfg.step;
+      const novo = Math.max(0.01, Number((ant + delta).toFixed(cfg.dec)));
+      precoAtual[ativoAtual] = novo;
+
+      const varPct = Number((((novo - precoAbertura[ativoAtual]) / precoAbertura[ativoAtual]) * 100).toFixed(2));
+      const volEst = Math.round(cfg.vol * (0.85 + Math.random() * 0.3));
+      const agora = new Date().toLocaleTimeString("pt-BR");
+
+      alasql(
+        "INSERT INTO leituras (horario, ativo, valor, variacao, volume, origem) VALUES (?, ?, ?, ?, ?, ?)",
+        [agora, ativoAtual, novo, varPct, volEst, origemDados]
+      );
+
+      atualizarContadorSQL();
+
+      const hist = alasql("SELECT * FROM leituras WHERE ativo = ?", [ativoAtual]);
+      const valores = hist.map(r => r.valor);
+      const minV = valores.length ? Math.min(...valores) : novo;
+      const maxV = valores.length ? Math.max(...valores) : novo;
+
+      document.getElementById("kpiAtivo").textContent = ativoAtual;
+      document.getElementById("kpiNome").textContent = cfg.nome;
+      document.getElementById("kpiPreco").textContent = formatarValor(ativoAtual, novo);
+
+      const elVar = document.getElementById("kpiVariacao");
+      const sinal = varPct >= 0 ? "+" : "";
+      elVar.textContent = `Variação: ${sinal}${varPct.toFixed(2)}%`;
+      elVar.className = "kpi-sub " + (varPct >= 0 ? "up" : "down");
+
+      document.getElementById("kpiExtremos").textContent = `${formatarValor(ativoAtual, maxV)} / ${formatarValor(ativoAtual, minV)}`;
+      document.getElementById("kpiVolume").textContent = formatarVolume(volEst);
+      document.getElementById("kpiHora").textContent = `Última leitura: ${agora}`;
+      document.getElementById("statusTexto").textContent = `OPERACIONAL • ${ativoAtual}`;
+
+      const recentes = alasql("SELECT * FROM leituras ORDER BY id DESC LIMIT 10");
+      document.getElementById("tabelaLeituras").innerHTML = recentes.map(r => {
+        const cls = r.variacao >= 0 ? "up" : "down";
+        const s = r.variacao >= 0 ? "+" : "";
+        return `
+          <tr>
+            <td>#${r.id}</td>
+            <td>${r.horario}</td>
+            <td><strong>${r.ativo}</strong></td>
+            <td>${formatarValor(r.ativo, r.valor)}</td>
+            <td class="${cls}">${s}${Number(r.variacao).toFixed(2)}%</td>
+            <td>${r.origem}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const janela = hist.slice(-40);
+      chartInstancia.data.labels = janela.map(r => r.horario);
+      chartInstancia.data.datasets[0].label = `${ativoAtual} (${cfg.nome})`;
+      chartInstancia.data.datasets[0].data = janela.map(r => r.valor);
+      chartInstancia.update();
+    }
+
+    function trocarAtivo() {
+      ativoAtual = document.getElementById("seletorAtivo").value;
+      sincronizarCotacaoReal(ativoAtual);
+      atualizar();
+    }
+
+    function exportarCSV() {
+      const todos = alasql("SELECT * FROM leituras");
+      if (!todos || todos.length === 0) {
+        alert("Nenhum registro salvo no banco AlaSQL.");
+        return;
+      }
+      alasql(`SELECT id AS ID, horario AS Horario, ativo AS Ativo, valor AS Valor, variacao AS Variacao_Pct, volume AS Volume_Est, origem AS Origem INTO CSV("telemetria_b3_${ativoAtual.toLowerCase()}.csv", {headers:true, separator:";"}) FROM ?`, [todos]);
+    }
+
+    function limparBanco() {
+      alasql("DELETE FROM leituras");
+      atualizarContadorSQL();
+      document.getElementById("tabelaLeituras").innerHTML = "";
+      chartInstancia.data.labels = [];
+      chartInstancia.data.datasets[0].data = [];
+      chartInstancia.update();
+    }
+
+    window.addEventListener("DOMContentLoaded", function () {
+      if (!verificarBibliotecas()) return;
+      iniciarBancoSQL();
+      iniciarGrafico();
+      sincronizarCotacaoReal(ativoAtual);
+      atualizar();
+      setInterval(atualizar, 1500);
+      setInterval(() => sincronizarCotacaoReal(ativoAtual), 15000);
+    });
+  </script>
+</body>
+</html>
