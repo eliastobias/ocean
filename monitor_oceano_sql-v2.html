@@ -157,8 +157,9 @@
     function atualizarContadorSQL() {
       if (!bancoPronto) return;
       try {
-        const resultado = alasql('SELECT COUNT(*) AS total FROM leituras');
-        document.getElementById('contador-sql').textContent = resultado[0].total;
+       // const resultado = alasql('SELECT COUNT(*) AS total FROM leituras');
+       const res = alasql("SELECT COUNT(*) AS qtd FROM leituras");
+        document.getElementById('contador-sql').textContent = res[0].total;
       } catch (erro) {
         console.warn('Erro ao contar registros:', erro);
       }
