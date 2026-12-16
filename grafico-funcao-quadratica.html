@@ -2,13 +2,30 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Função Quadrática no Chart.js</title>
-  <script src="js/chart.js"></script>
+  <title>Função Quadrática</title>
+    <link href="css/bootstrap.min.css" rel="stylesheet">
+    <script src="js/chart.js"></script>
+    <script>
+        if (typeof Chart === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>');
+        }
+    </script>
 </head>
 <body>
+
+  <div id="menu-container" class="p-4"></div>
+
+  <div class="text-center text-primary fw-bold">
+    <h4 id="tituloGrafico">Gráfico da Função: f(x) = x² - 3x + 5</h4>
+  </div>  
+
   <div style="width: 650px; margin: 40px auto;">
+
     <canvas id="graficoQuadratico"></canvas>
   </div>
+
+  <script src="js/bootstrap.min.js"></script>
+  <script src="js/bootstrap.bundle.min.js"></script> 
 
   <script>
     // Gerando array de X de -2 até 5 com passos de 0.25 para formar uma parábola suave
@@ -66,5 +83,13 @@
       }
     });
   </script>
+  <script>
+      fetch('menu.html')
+          .then(response => response.text())
+          .then(data => {
+              document.getElementById('menu-container').innerHTML = data;
+          })
+          .catch(error => console.error('Erro ao carregar o menu:', error));
+  </script>  
 </body>
 </html>

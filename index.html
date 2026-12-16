@@ -15,17 +15,23 @@
 
     <!-- Conteúdo Principal -->
     <main class="container my-5">
-        <div class="p-5 bg-white rounded-3 shadow-sm">
-            <h1 class="display-6 fw-bold text-primary">Testes de Gráficos e Simuladores</h1>
-            <p class="lead text-muted">
-                Bem-vindo ao repositório de visualizações em oceanografia, meteorologia e matemática. Utilize o menu superior para navegar entre os gráficos e simuladores disponíveis.
+        <div class="p-5 bg-white text-center rounded-3 shadow-sm">
+            <h1 class="h1 visible fw-bold text-blue-600">Gráficos e Monitoramentos</h1>
+            <h1 class="h3 fw-bold text-blue-300">Amazônia Azul e Antartica Chilena</h1>
+            <h1 class="h3 fw-bold text-lime-300">Oceanografia e Meteorologia</h1>
+            <p class="fs-8 lead fw-bold text-muted text-start">
+                Bem-vindo ao repositório de visualizações em oceanografia, meteorologia e matemática.
+            </p>                
+            <p class="lead text-muted text-center">                
+                Utilize o menu superior para navegar entre os gráficos e simuladores disponíveis.
             </p>
         </div>
     </main>
 
     <!-- JS do Bootstrap 5.3 (Necessário para o funcionamento dos menus dropdown e botão mobile) -->
     <script src="js/bootstrap.min.js"></script>
-    <script src="js/bootstrap.bundle.min.js"></script>    
+    <script src="js/bootstrap.bundle.min.js"></script>  
+    <script src="js/tailwindcss.3.1.3.js"></script>   
      <script>
         fetch('menu.html')
             .then(response => response.text())
