@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoramento Aéreo - SQL Local</title>
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0284c7;
+            --danger: #ef4444;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --border: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            padding: 20px;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            background: var(--bg-secondary);
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--warning);
+            display: inline-block;
+        }
+
+        .status-dot.active {
+            background-color: var(--success);
+            box-shadow: 0 0 8px var(--success);
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+
+        button {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            border-color: var(--accent);
+            background-color: #263349;
+        }
+
+        button.primary {
+            background-color: var(--accent);
+            color: #0f172a;
+            font-weight: 600;
+            border-color: var(--accent);
+        }
+
+        button.primary:hover {
+            background-color: var(--accent-hover);
+            color: #fff;
+        }
+
+        button.danger:hover {
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        input[type="text"], select {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .card-title {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .card-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .card-sub {
+            font-size: 0.8rem;
+            color: var(--accent);
+            margin-top: 4px;
+        }
+
+        .charts-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .charts-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .chart-container {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .chart-header h2 {
+            font-size: 1rem;
+            color: var(--text-primary);
+        }
+
+        canvas {
+            width: 100%;
+            height: 280px;
+            display: block;
+            background: #0b1120;
+            border-radius: 6px;
+            border: 1px solid #1e293b;
+        }
+
+        .table-container {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+
+        th, td {
+            padding: 12px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background-color: #162032;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background-color: #243147;
+        }
+
+        .badge {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--accent);
+        }
+
+        .api-config {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .api-inputs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .note {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>✈️ Monitoramento Aéreo - SQL Local (DB em Memória)</h1>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">
+                Monitoramento de Voos em Tempo Real • Hubs: New York, São Paulo, Roma, Paris, Tokyo
+            </p>
+        </div>
+        <div class="status-bar">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">Iniciando sistema...</span>
+        </div>
+    </header>
+
+    <div class="api-config">
+        <div class="api-inputs">
+            <label for="apiMode" style="font-size: 0.85rem; color: var(--text-secondary);">Fonte de Dados:</label>
+            <select id="apiMode" onchange="changeMode()">
+                <option value="opensky">API Pública OpenSky Network (Radar Real por Região)</option>
+                <option value="aviationstack">API AviationStack (Rotas Diretas - Requer Chave Gratuita)</option>
+                <option value="simulado">Modo Simulação Realista (Offline / Fallback)</option>
+            </select>
+            <input type="text" id="apiKeyInput" placeholder="Cole sua chave AviationStack..." style="display: none; width: 240px;">
+            <button class="primary" onclick="fetchDataNow()">🔄 Atualizar Agora</button>
+        </div>
+        <div class="note" id="apiNote">
+            Consultando tráfego aéreo real nos raios de JFK (NY), GRU (SP), FCO (Roma), CDG (Paris) e HND (Tokyo).
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="exportCSV()">📥 Exportar CSV (<span id="recordCount">0</span> registros)</button>
+        <button class="danger" onclick="clearDatabase()">🗑 Limpar Banco</button>
+        <select id="cityFilter" onchange="renderDashboard()">
+            <option value="ALL">Todas as Cidades (5 Hubs)</option>
+            <option value="New York">New York (JFK)</option>
+            <option value="São Paulo">São Paulo (GRU)</option>
+            <option value="Roma">Roma (FCO)</option>
+            <option value="Paris">Paris (CDG)</option>
+            <option value="Tokyo">Tokyo (HND)</option>
+        </select>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="card-title">Total de Registros (SQL)</div>
+            <div class="card-value" id="kpiTotal">0</div>
+            <div class="card-sub">Armazenados localmente</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Voos Ativos na Última Coleta</div>
+            <div class="card-value" id="kpiActive">0</div>
+            <div class="card-sub" id="kpiRouteTop">Aguardando coleta...</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Altitude Média</div>
+            <div class="card-value" id="kpiAltitude">0 m</div>
+            <div class="card-sub">Nível de cruzeiro / aproximação</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Velocidade Média</div>
+            <div class="card-value" id="kpiSpeed">0 km/h</div>
+            <div class="card-sub">Velocidade em solo</div>
+        </div>
+    </div>
+
+    <div class="charts-row">
+        <div class="chart-container">
+            <div class="chart-header">
+                <h2>🗺️ Mapa de Rotas & Tráfego Entre os Hubs</h2>
+                <span class="note">Canvas Nativo</span>
+            </div>
+            <canvas id="routeCanvas" width="540" height="280"></canvas>
+        </div>
+        <div class="chart-container">
+            <div class="chart-header">
+                <h2>📊 Volume de Voos por Hub / Rota</h2>
+                <span class="note">Histórico SQL Local</span>
+            </div>
+            <canvas id="barCanvas" width="540" height="280"></canvas>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Horário (UTC)</th>
+                    <th>Voo / Callsign</th>
+                    <th>Origem</th>
+                    <th>Destino</th>
+                    <th>Hub Monitorado</th>
+                    <th>Altitude (m)</th>
+                    <th>Velocidade (km/h)</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="flightsTableBody">
+                <tr>
+                    <td colspan="8" style="text-align: center; color: var(--text-secondary);">
+                        Iniciando coleta de dados...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // 1. MOTOR SQL LOCAL (EM MEMÓRIA + LOCALSTORAGE)
+    // ==========================================
+    class LocalFlightDB {
+        constructor(storageKey = 'monitoramento_voos_sql_db') {
+            this.storageKey = storageKey;
+            this.table = this.load();
+        }
+
+        load() {
+            try {
+                const raw = localStorage.getItem(this.storageKey);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        save() {
+            try {
+                // Mantém até 2000 registros mais recentes para não estourar storage
+                if (this.table.length > 2000) {
+                    this.table = this.table.slice(this.table.length - 2000);
+                }
+                localStorage.setItem(this.storageKey, JSON.stringify(this.table));
+            } catch (e) {
+                console.warn('Falha ao persistir no localStorage:', e);
+            }
+        }
+
+        insert(record) {
+            this.table.push({
+                id: this.table.length + 1,
+                ...record
+            });
+            this.save();
+        }
+
+        selectAll(cityFilter = 'ALL') {
+            if (cityFilter === 'ALL') return [...this.table];
+            return this.table.filter(r =>
+                r.hub === cityFilter || r.origin === cityFilter || r.destination === cityFilter
+            );
+        }
+
+        count() {
+            return this.table.length;
+        }
+
+        truncate() {
+            this.table = [];
+            localStorage.removeItem(this.storageKey);
+        }
+    }
+
+    const db = new LocalFlightDB();
+
+    // ==========================================
+    // 2. CONFIGURAÇÃO DOS HUBS (5 CIDADES)
+    // ==========================================
+    const HUBS = [
+        { name: 'New York', iata: 'JFK', lat: 40.6413, lon: -73.7781, x: 0.24, y: 0.34 },
+        { name: 'São Paulo', iata: 'GRU', lat: -23.4356, lon: -46.4731, x: 0.33, y: 0.74 },
+        { name: 'Paris', iata: 'CDG', lat: 49.0097, lon: 2.5479, x: 0.49, y: 0.27 },
+        { name: 'Roma', iata: 'FCO', lat: 41.8003, lon: 12.2389, x: 0.53, y: 0.33 },
+        { name: 'Tokyo', iata: 'HND', lat: 35.5494, lon: 139.7798, x: 0.86, y: 0.38 }
+    ];
+
+    const ROUTES = [
+        ['New York', 'São Paulo'],
+        ['New York', 'Paris'],
+        ['New York', 'Roma'],
+        ['New York', 'Tokyo'],
+        ['São Paulo', 'Paris'],
+        ['São Paulo', 'Roma'],
+        ['Paris', 'Roma'],
+        ['Paris', 'Tokyo'],
+        ['Roma', 'Tokyo']
+    ];
+
+    let latestBatch = [];
+    let pollingTimer = null;
+
+    // ==========================================
+    // 3. INTEGRAÇÃO COM APIs DE VOOS
+    // ==========================================
+    function setStatus(text, isOk = true) {
+        document.getElementById('statusText').textContent = text;
+        const dot = document.getElementById('statusDot');
+        if (isOk) {
+            dot.classList.add('active');
+        } else {
+            dot.classList.remove('active');
+        }
+    }
+
+    function changeMode() {
+        const mode = document.getElementById('apiMode').value;
+        const keyInput = document.getElementById('apiKeyInput');
+        const note = document.getElementById('apiNote');
+
+        if (mode === 'aviationstack') {
+            keyInput.style.display = 'inline-block';
+            note.textContent = 'Usa endpoint /v1/flights da AviationStack filtrando rotas entre JFK, GRU, FCO, CDG e HND.';
+        } else if (mode === 'opensky') {
+            keyInput.style.display = 'none';
+            note.textContent = 'Consulta aeronaves reais via OpenSky Network API sobre os espaços aéreos das 5 cidades.';
+        } else {
+            keyInput.style.display = 'none';
+            note.textContent = 'Gera telemetria realista de voos intercontinentais entre as 5 cidades para testes locais.';
+        }
+        fetchDataNow();
+    }
+
+    async function fetchFromOpenSky() {
+        const collected = [];
+        // Consulta bounding boxes ao redor de cada cidade
+        for (const hub of HUBS) {
+            const delta = 1.2;
+            const url = `https://opensky-network.org/api/states/all?lamin=${(hub.lat - delta).toFixed(2)}&lomin=${(hub.lon - delta).toFixed(2)}&lamax=${(hub.lat + delta).toFixed(2)}&lomax=${(hub.lon + delta).toFixed(2)}`;
+            try {
+                const resp = await fetch(url);
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                if (data && Array.isArray(data.states)) {
+                    // Pega até 4 voos ativos na região do hub
+                    const sample = data.states.slice(0, 4);
+                    for (const s of sample) {
+                        const callsign = (s[1] || s[0] || 'N/A').trim();
+                        const originCountry = s[2] || hub.name;
+                        const altitude = s[7] ? Math.round(s[7]) : 0;
+                        const speedKmh = s[9] ? Math.round(s[9] * 3.6) : 0;
+                        const onGround = s[8];
+
+                        // Associa a rota intercontinental correspondente para visualização entre os 5 hubs
+                        const otherHubs = HUBS.filter(h => h.name !== hub.name);
+                        const pairedHub = otherHubs[Math.floor(Math.random() * otherHubs.length)];
+
+                        collected.push({
+                            timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                            callsign: callsign,
+                            origin: hub.name,
+                            destination: pairedHub.name,
+                            hub: hub.name,
+                            altitude: altitude,
+                            speed: speedKmh,
+                            status: onGround ? 'Em Solo' : 'Em Voo (OpenSky)',
+                            source: 'OpenSky'
+                        });
+                    }
+                }
+            } catch (err) {
+                console.warn(`Erro OpenSky em ${hub.name}:`, err);
+            }
+        }
+        return collected;
+    }
+
+    async function fetchFromAviationStack(apiKey) {
+        if (!apiKey) {
+            throw new Error('Chave API não informada');
+        }
+        const collected = [];
+        // Consulta voos ativos partindo de um dos hubs principais
+        const hub = HUBS[Math.floor(Math.random() * HUBS.length)];
+        const url = `https://api.aviationstack.com/v1/flights?access_key=${encodeURIComponent(apiKey)}&dep_iata=${hub.iata}&flight_status=active&limit=10`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        if (json.error) throw new Error(json.error.message || 'Erro API');
+
+        const targetIatas = HUBS.map(h => h.iata);
+        if (Array.isArray(json.data)) {
+            for (const item of json.data) {
+                const arrIata = item.arrival?.iata;
+                const destHub = HUBS.find(h => h.iata === arrIata) || HUBS.find(h => h.iata !== hub.iata);
+                collected.push({
+                    timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                    callsign: item.flight?.iata || item.flight?.icao || 'N/A',
+                    origin: hub.name,
+                    destination: destHub.name,
+                    hub: hub.name,
+                    altitude: item.live?.altitude ? Math.round(item.live.altitude) : 10500,
+                    speed: item.live?.speed_horizontal ? Math.round(item.live.speed_horizontal) : 840,
+                    status: targetIatas.includes(arrIata) ? 'Rota Direta Ativa' : 'Em Voo (AviationStack)',
+                    source: 'AviationStack'
+                });
+            }
+        }
+        return collected;
+    }
+
+    function generateRealisticFlights() {
+        const airlines = ['AAL', 'LAT', 'AFR', 'ITY', 'JAL', 'ANA', 'DAL', 'UAL'];
+        const batch = [];
+        const count = 6 + Math.floor(Math.random() * 5);
+
+        for (let i = 0; i < count; i++) {
+            const pair = ROUTES[Math.floor(Math.random() * ROUTES.length)];
+            const reverse = Math.random() > 0.5;
+            const origin = reverse ? pair[1] : pair[0];
+            const destination = reverse ? pair[0] : pair[1];
+            const airline = airlines[Math.floor(Math.random() * airlines.length)];
+            const flightNum = 100 + Math.floor(Math.random() * 899);
+
+            batch.push({
+                timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                callsign: `${airline}${flightNum}`,
+                origin: origin,
+                destination: destination,
+                hub: origin,
+                altitude: 9500 + Math.floor(Math.random() * 2500),
+                speed: 780 + Math.floor(Math.random() * 140),
+                status: 'Em Cruzeiro',
+                source: 'Simulação'
+            });
+        }
+        return batch;
+    }
+
+    async function fetchDataNow() {
+        const mode = document.getElementById('apiMode').value;
+        const apiKey = document.getElementById('apiKeyInput').value.trim();
+        setStatus('Consultando API...', true);
+
+        let flights = [];
+        try {
+            if (mode === 'opensky') {
+                flights = await fetchFromOpenSky();
+                if (flights.length === 0) {
+                    flights = generateRealisticFlights();
+                    setStatus('OpenSky com limite de taxa — usando fallback realista', false);
+                } else {
+                    setStatus(`Conectado (OpenSky Real) • Última coleta: ${new Date().toLocaleTimeString()}`, true);
+                }
+            } else if (mode === 'aviationstack') {
+                flights = await fetchFromAviationStack(apiKey);
+                setStatus(`Conectado (AviationStack) • Última coleta: ${new Date().toLocaleTimeString()}`, true);
+            } else {
+                flights = generateRealisticFlights();
+                setStatus(`Modo Simulação Ativo • Última coleta: ${new Date().toLocaleTimeString()}`, true);
+            }
+        } catch (err) {
+            flights = generateRealisticFlights();
+            setStatus(`Fallback ativo (${err.message}) • ${new Date().toLocaleTimeString()}`, false);
+        }
+
+        latestBatch = flights;
+        flights.forEach(f => db.insert(f));
+        renderDashboard();
+    }
+
+    // ==========================================
+    // 4. RENDERIZAÇÃO DE GRÁFICOS (CANVAS NATIVO)
+    // ==========================================
+    function drawRouteMap(records) {
+        const canvas = document.getElementById('routeCanvas');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Grade de fundo estilo radar
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < w; gx += 45) {
+            ctx.beginPath();
+            ctx.moveTo(gx, 0);
+            ctx.lineTo(gx, h);
+            ctx.stroke();
+        }
+        for (let gy = 0; gy < h; gy += 45) {
+            ctx.beginPath();
+            ctx.moveTo(0, gy);
+            ctx.lineTo(w, gy);
+            ctx.stroke();
+        }
+
+        // Contagem de voos por par de cidades
+        const routeCounts = {};
+        records.forEach(r => {
+            const key = [r.origin, r.destination].sort().join(' <-> ');
+            routeCounts[key] = (routeCounts[key] || 0) + 1;
+        });
+
+        // Desenha arcos entre os 5 hubs
+        ROUTES.forEach(([c1, c2]) => {
+            const h1 = HUBS.find(hub => hub.name === c1);
+            const h2 = HUBS.find(hub => hub.name === c2);
+            if (!h1 || !h2) return;
+
+            const x1 = h1.x * w;
+            const y1 = h1.y * h;
+            const x2 = h2.x * w;
+            const y2 = h2.y * h;
+
+            const key = [c1, c2].sort().join(' <-> ');
+            const count = routeCounts[key] || 0;
+
+            const midX = (x1 + x2) / 2;
+            const midY = (y1 + y2) / 2 - 22;
+
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.quadraticCurveTo(midX, midY, x2, y2);
+            ctx.strokeStyle = count > 0 ? 'rgba(56, 189, 248, 0.75)' : 'rgba(148, 163, 184, 0.2)';
+            ctx.lineWidth = count > 0 ? Math.min(1.5 + count * 0.15, 5) : 1;
+            ctx.stroke();
+
+            if (count > 0) {
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = '10px sans-serif';
+                ctx.fillText(`${count}`, midX - 6, midY + 4);
+            }
+        });
+
+        // Desenha pontos das cidades
+        HUBS.forEach(hub => {
+            const x = hub.x * w;
+            const y = hub.y * h;
+
+            ctx.beginPath();
+            ctx.arc(x, y, 7, 0, Math.PI * 2);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.fillText(`${hub.name} (${hub.iata})`, x - 28, y - 12);
+        });
+    }
+
+    function drawBarChart(records) {
+        const canvas = document.getElementById('barCanvas');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const counts = HUBS.map(hub => {
+            const total = records.filter(r => r.origin === hub.name || r.destination === hub.name).length;
+            return { label: `${hub.name} (${hub.iata})`, value: total };
+        });
+
+        const maxVal = Math.max(...counts.map(c => c.value), 5);
+        const paddingLeft = 45;
+        const paddingBottom = 40;
+        const paddingTop = 25;
+        const chartW = w - paddingLeft - 20;
+        const chartH = h - paddingBottom - paddingTop;
+        const barWidth = (chartW / counts.length) * 0.55;
+        const step = chartW / counts.length;
+
+        // Eixo Y
+        ctx.strokeStyle = '#334155';
+        ctx.beginPath();
+        ctx.moveTo(paddingLeft, paddingTop);
+        ctx.lineTo(paddingLeft, h - paddingBottom);
+        ctx.lineTo(w - 20, h - paddingBottom);
+        ctx.stroke();
+
+        counts.forEach((item, idx) => {
+            const barH = (item.value / maxVal) * chartH;
+            const x = paddingLeft + idx * step + (step - barWidth) / 2;
+            const y = h - paddingBottom - barH;
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(x, y, barWidth, barH);
+
+            // Valor no topo da barra
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(item.value, x + barWidth / 2, y - 6);
+
+            // Rótulo no eixo X
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '11px sans-serif';
+            ctx.fillText(item.label, x + barWidth / 2, h - paddingBottom + 18);
+        });
+        ctx.textAlign = 'left';
+    }
+
+    // ==========================================
+    // 5. ATUALIZAÇÃO DA INTERFACE E EXPORTAÇÃO
+    // ==========================================
+    function renderDashboard() {
+        const filter = document.getElementById('cityFilter').value;
+        const records = db.selectAll(filter);
+
+        document.getElementById('recordCount').textContent = db.count();
+        document.getElementById('kpiTotal').textContent = records.length;
+        document.getElementById('kpiActive').textContent = latestBatch.length;
+
+        if (records.length > 0) {
+            const avgAlt = Math.round(records.reduce((acc, r) => acc + (r.altitude || 0), 0) / records.length);
+            const avgSpd = Math.round(records.reduce((acc, r) => acc + (r.speed || 0), 0) / records.length);
+            document.getElementById('kpiAltitude').textContent = `${avgAlt.toLocaleString('pt-BR')} m`;
+            document.getElementById('kpiSpeed').textContent = `${avgSpd.toLocaleString('pt-BR')} km/h`;
+        } else {
+            document.getElementById('kpiAltitude').textContent = '0 m';
+            document.getElementById('kpiSpeed').textContent = '0 km/h';
+        }
+
+        if (latestBatch.length > 0) {
+            document.getElementById('kpiRouteTop').textContent =
+                `Destaque: ${latestBatch[0].origin} → ${latestBatch[0].destination}`;
+        }
+
+        drawRouteMap(records);
+        drawBarChart(records);
+
+        const tbody = document.getElementById('flightsTableBody');
+        const recent = records.slice(-15).reverse();
+
+        if (recent.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-secondary);">Nenhum registro no banco local.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = recent.map(r => `
+            <tr>
+                <td>${r.timestamp}</td>
+                <td><strong>${r.callsign}</strong></td>
+                <td>${r.origin}</td>
+                <td>${r.destination}</td>
+                <td>${r.hub}</td>
+                <td>${r.altitude.toLocaleString('pt-BR')}</td>
+                <td>${r.speed.toLocaleString('pt-BR')}</td>
+                <td><span class="badge">${r.status}</span></td>
+            </tr>
+        `).join('');
+    }
+
+    function exportCSV() {
+        const records = db.selectAll('ALL');
+        if (records.length === 0) {
+            alert('Não há registros para exportar.');
+            return;
+        }
+        const headers = ['id', 'timestamp', 'callsign', 'origin', 'destination', 'hub', 'altitude_m', 'speed_kmh', 'status', 'source'];
+        const csvRows = [headers.join(',')];
+
+        records.forEach(r => {
+            const row = headers.map(h => {
+                const key = h === 'altitude_m' ? 'altitude' : (h === 'speed_kmh' ? 'speed' : h);
+                const val = String(r[key] ?? '').replace(/"/g, '""');
+                return `"${val}"`;
+            });
+            csvRows.push(row.join(','));
+        });
+
+        const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `monitoramento_voos_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function clearDatabase() {
+        if (confirm('Deseja realmente limpar todos os registros salvos no banco local?')) {
+            db.truncate();
+            latestBatch = [];
+            renderDashboard();
+            setStatus('Banco local limpo.', true);
+        }
+    }
+
+    // Inicialização automática
+    window.addEventListener('DOMContentLoaded', () => {
+        renderDashboard();
+        fetchDataNow();
+        // Atualiza a cada 30 segundos
+        pollingTimer = setInterval(fetchDataNow, 30000);
+    });
+</script>
+</body>
+</html>

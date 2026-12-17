@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoramento Aéreo - Gráfico de Linha em Tempo Real</title>
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0284c7;
+            --danger: #ef4444;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --border: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            padding: 20px;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            background: var(--bg-secondary);
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--warning);
+            display: inline-block;
+        }
+
+        .status-dot.active {
+            background-color: var(--success);
+            box-shadow: 0 0 8px var(--success);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .api-config {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .api-inputs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+
+        button {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            border-color: var(--accent);
+            background-color: #263349;
+        }
+
+        button.primary {
+            background-color: var(--accent);
+            color: #0f172a;
+            font-weight: 600;
+            border-color: var(--accent);
+        }
+
+        button.primary:hover {
+            background-color: var(--accent-hover);
+            color: #fff;
+        }
+
+        button.danger:hover {
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        input[type="text"], select {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .card-title {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .card-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .card-sub {
+            font-size: 0.8rem;
+            color: var(--accent);
+            margin-top: 4px;
+        }
+
+        .chart-container {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 18px;
+            margin-bottom: 20px;
+        }
+
+        .chart-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .chart-header h2 {
+            font-size: 1.05rem;
+            color: var(--text-primary);
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            font-size: 0.85rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border);
+            transition: opacity 0.2s;
+        }
+
+        .legend-item.muted {
+            opacity: 0.4;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 4px;
+            border-radius: 2px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 360px;
+            display: block;
+            background: #0b1120;
+            border-radius: 6px;
+            border: 1px solid #1e293b;
+        }
+
+        .table-container {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+
+        th, td {
+            padding: 12px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background-color: #162032;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background-color: #243147;
+        }
+
+        .badge {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--accent);
+        }
+
+        .note {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>📈 Monitoramento Aéreo - SQL Local (Fluxo Contínuo)</h1>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">
+                Gráfico de Linha em Movimento Constante • Hubs: New York, São Paulo, Roma, Paris, Tokyo
+            </p>
+        </div>
+        <div class="status-bar">
+            <span class="status-dot active" id="statusDot"></span>
+            <span id="statusText">Iniciando fluxo em tempo real...</span>
+        </div>
+    </header>
+
+    <div class="api-config">
+        <div class="api-inputs">
+            <label for="apiMode" style="font-size: 0.85rem; color: var(--text-secondary);">Fonte API:</label>
+            <select id="apiMode" onchange="changeMode()">
+                <option value="opensky">API OpenSky Network (Radar Aéreo Real + Interpolação Contínua)</option>
+                <option value="aviationstack">API AviationStack (Chave Gratuita + Fluxo Contínuo)</option>
+                <option value="simulado">Modo Telemetria Contínua (Simulação em Tempo Real)</option>
+            </select>
+            <input type="text" id="apiKeyInput" placeholder="Cole sua chave AviationStack..." style="display: none; width: 230px;">
+            <button class="primary" onclick="fetchApiNow()">🔄 Sincronizar API Agora</button>
+        </div>
+        <div class="note" id="apiNote">
+            O gráfico desliza a 60 FPS e sincroniza dados reais da API em segundo plano a cada 15s.
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="exportCSV()">📥 Exportar CSV (<span id="recordCount">0</span> registros)</button>
+        <button class="danger" onclick="clearDatabase()">🗑 Limpar Banco</button>
+        <button id="pauseBtn" onclick="toggleStream()">⏸ Pausar Movimento</button>
+        <select id="metricSelect" onchange="resetSeries()">
+            <option value="flights">Métrica: Voos Ativos na Rota / Hub</option>
+            <option value="speed">Métrica: Velocidade Média (km/h)</option>
+            <option value="altitude">Métrica: Altitude Média (m)</option>
+        </select>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="card-title">Registros Salvos (SQL Local)</div>
+            <div class="card-value" id="kpiTotal">0</div>
+            <div class="card-sub">Persistidos no navegador</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Total Voos nos 5 Hubs</div>
+            <div class="card-value" id="kpiActive">0</div>
+            <div class="card-sub" id="kpiRouteTop">Fluxo ativo entre cidades</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Hub Mais Movimentado</div>
+            <div class="card-value" id="kpiTopHub">-</div>
+            <div class="card-sub" id="kpiTopHubCount">0 voos ativos</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Taxa de Atualização</div>
+            <div class="card-value">60 FPS</div>
+            <div class="card-sub">Amostragem a cada 1.0s</div>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <div class="chart-header">
+            <h2>📈 Fluxo em Tempo Real Entre os 5 Hubs (Clique na legenda para filtrar)</h2>
+            <div class="legend" id="chartLegend"></div>
+        </div>
+        <canvas id="liveLineCanvas" width="1140" height="360"></canvas>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Horário (Local)</th>
+                    <th>Voo / Callsign</th>
+                    <th>Origem</th>
+                    <th>Destino</th>
+                    <th>Altitude (m)</th>
+                    <th>Velocidade (km/h)</th>
+                    <th>Fonte</th>
+                </tr>
+            </thead>
+            <tbody id="flightsTableBody">
+                <tr>
+                    <td colspan="7" style="text-align: center; color: var(--text-secondary);">
+                        Aguardando leituras...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // 1. BANCO SQL LOCAL EM MEMÓRIA + LOCALSTORAGE
+    // ==========================================
+    class LocalFlightDB {
+        constructor(storageKey = 'monitoramento_voos_linha_sql') {
+            this.storageKey = storageKey;
+            this.table = this.load();
+        }
+
+        load() {
+            try {
+                const raw = localStorage.getItem(this.storageKey);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        save() {
+            try {
+                if (this.table.length > 2500) {
+                    this.table = this.table.slice(this.table.length - 2500);
+                }
+                localStorage.setItem(this.storageKey, JSON.stringify(this.table));
+            } catch (e) {}
+        }
+
+        insert(record) {
+            this.table.push({ id: this.table.length + 1, ...record });
+            this.save();
+        }
+
+        selectAll() {
+            return [...this.table];
+        }
+
+        count() {
+            return this.table.length;
+        }
+
+        truncate() {
+            this.table = [];
+            localStorage.removeItem(this.storageKey);
+        }
+    }
+
+    const db = new LocalFlightDB();
+
+    // ==========================================
+    // 2. CONFIGURAÇÃO DOS 5 HUBS E CORES DAS LINHAS
+    // ==========================================
+    const HUBS = [
+        { name: 'New York', iata: 'JFK', lat: 40.6413, lon: -73.7781, color: '#38bdf8', visible: true, baseFlights: 24, currentFlights: 24, avgSpeed: 845, avgAlt: 10600 },
+        { name: 'São Paulo', iata: 'GRU', lat: -23.4356, lon: -46.4731, color: '#22c55e', visible: true, baseFlights: 16, currentFlights: 16, avgSpeed: 820, avgAlt: 10200 },
+        { name: 'Paris', iata: 'CDG', lat: 49.0097, lon: 2.5479, color: '#f59e0b', visible: true, baseFlights: 28, currentFlights: 28, avgSpeed: 860, avgAlt: 11000 },
+        { name: 'Roma', iata: 'FCO', lat: 41.8003, lon: 12.2389, color: '#ec4899', visible: true, baseFlights: 19, currentFlights: 19, avgSpeed: 810, avgAlt: 9900 },
+        { name: 'Tokyo', iata: 'HND', lat: 35.5494, lon: 139.7798, color: '#a855f7', visible: true, baseFlights: 25, currentFlights: 25, avgSpeed: 880, avgAlt: 11300 }
+    ];
+
+    const AIRLINES = ['AAL', 'LAT', 'AFR', 'ITY', 'JAL', 'ANA', 'DAL', 'UAL'];
+
+    // Histórico deslizante para o gráfico de linha (cada ponto tem timestamp em ms e valores por hub)
+    const WINDOW_SECONDS = 45; // Janela visível de 45 segundos deslizando continuamente
+    let timeSeries = [];
+    let isRunning = true;
+    let lastSampleTime = 0;
+
+    // ==========================================
+    // 3. LEGENDA INTERATIVA
+    // ==========================================
+    function buildLegend() {
+        const container = document.getElementById('chartLegend');
+        container.innerHTML = HUBS.map((hub, index) => `
+            <div class="legend-item ${hub.visible ? '' : 'muted'}" onclick="toggleHub(${index})">
+                <span class="legend-color" style="background-color: ${hub.color};"></span>
+                <span>${hub.name} (${hub.iata})</span>
+            </div>
+        `).join('');
+    }
+
+    function toggleHub(index) {
+        HUBS[index].visible = !HUBS[index].visible;
+        buildLegend();
+    }
+
+    function toggleStream() {
+        isRunning = !isRunning;
+        const btn = document.getElementById('pauseBtn');
+        const dot = document.getElementById('statusDot');
+        if (isRunning) {
+            btn.textContent = '⏸ Pausar Movimento';
+            dot.classList.add('active');
+            setStatus('Fluxo em tempo real retomado', true);
+        } else {
+            btn.textContent = '▶ Retomar Movimento';
+            dot.classList.remove('active');
+            setStatus('Gráfico pausado', false);
+        }
+    }
+
+    function resetSeries() {
+        timeSeries = [];
+        seedInitialHistory();
+    }
+
+    function setStatus(text, isOk = true) {
+        document.getElementById('statusText').textContent = text;
+        const dot = document.getElementById('statusDot');
+        if (isOk && isRunning) {
+            dot.classList.add('active');
+        } else {
+            dot.classList.remove('active');
+        }
+    }
+
+    function changeMode() {
+        const mode = document.getElementById('apiMode').value;
+        const keyInput = document.getElementById('apiKeyInput');
+        const note = document.getElementById('apiNote');
+
+        if (mode === 'aviationstack') {
+            keyInput.style.display = 'inline-block';
+            note.textContent = 'Consulta AviationStack a cada 15s e mantém a linha deslizando continuamente a 60 FPS.';
+        } else if (mode === 'opensky') {
+            keyInput.style.display = 'none';
+            note.textContent = 'Consulta OpenSky Network API em segundo plano e mantém o movimento contínuo em tempo real.';
+        } else {
+            keyInput.style.display = 'none';
+            note.textContent = 'Simulação de telemetria contínua entre JFK, GRU, FCO, CDG e HND.';
+        }
+        fetchApiNow();
+    }
+
+    // ==========================================
+    // 4. COLETA EM SEGUNDO PLANO DAS APIs
+    // ==========================================
+    async function fetchApiNow() {
+        const mode = document.getElementById('apiMode').value;
+        const apiKey = document.getElementById('apiKeyInput').value.trim();
+
+        if (mode === 'simulado') {
+            setStatus('Modo Telemetria Contínua Ativo • 60 FPS', true);
+            return;
+        }
+
+        try {
+            if (mode === 'opensky') {
+                let anySuccess = false;
+                for (const hub of HUBS) {
+                    const delta = 1.5;
+                    const url = `https://opensky-network.org/api/states/all?lamin=${(hub.lat - delta).toFixed(2)}&lomin=${(hub.lon - delta).toFixed(2)}&lamax=${(hub.lat + delta).toFixed(2)}&lomax=${(hub.lon + delta).toFixed(2)}`;
+                    const resp = await fetch(url);
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        if (data && Array.isArray(data.states)) {
+                            anySuccess = true;
+                            hub.baseFlights = Math.max(2, data.states.length);
+                            const validSpeeds = data.states.map(s => s[9] ? s[9] * 3.6 : 0).filter(v => v > 100);
+                            const validAlts = data.states.map(s => s[7] || 0).filter(v => v > 300);
+                            if (validSpeeds.length > 0) {
+                                hub.avgSpeed = Math.round(validSpeeds.reduce((a, b) => a + b, 0) / validSpeeds.length);
+                            }
+                            if (validAlts.length > 0) {
+                                hub.avgAlt = Math.round(validAlts.reduce((a, b) => a + b, 0) / validAlts.length);
+                            }
+                        }
+                    }
+                }
+                if (anySuccess) {
+                    setStatus(`API OpenSky Conectada • Sincronizado às ${new Date().toLocaleTimeString()}`, true);
+                } else {
+                    setStatus(`OpenSky em limite de taxa • Fluxo contínuo ativo (${new Date().toLocaleTimeString()})`, true);
+                }
+            } else if (mode === 'aviationstack') {
+                if (!apiKey) {
+                    setStatus('Insira a chave AviationStack para sincronizar dados reais', false);
+                    return;
+                }
+                const hub = HUBS[Math.floor(Math.random() * HUBS.length)];
+                const url = `https://api.aviationstack.com/v1/flights?access_key=${encodeURIComponent(apiKey)}&dep_iata=${hub.iata}&flight_status=active&limit=20`;
+                const resp = await fetch(url);
+                const json = await resp.json();
+                if (json && Array.isArray(json.data)) {
+                    hub.baseFlights = Math.max(3, json.data.length);
+                    setStatus(`API AviationStack Conectada • Sincronizado às ${new Date().toLocaleTimeString()}`, true);
+                }
+            }
+        } catch (err) {
+            setStatus(`Fluxo contínuo ativo (Fallback local) • ${new Date().toLocaleTimeString()}`, true);
+        }
+    }
+
+    // ==========================================
+    // 5. GERAÇÃO CONTÍNUA DE AMOSTRAS E SQL LOCAL
+    // ==========================================
+    function getMetricValue(hub) {
+        const metric = document.getElementById('metricSelect').value;
+        if (metric === 'speed') return hub.avgSpeed;
+        if (metric === 'altitude') return hub.avgAlt;
+        return hub.currentFlights;
+    }
+
+    function pushNewDataPoint(nowMs) {
+        const point = { time: nowMs, values: {} };
+
+        HUBS.forEach(hub => {
+            // Oscilação suave em torno da leitura real da API para refletir entradas/saídas contínuas
+            const deltaFlights = Math.floor(Math.random() * 3) - 1; // -1, 0 ou +1
+            hub.currentFlights = Math.max(1, Math.min(hub.baseFlights + 8, Math.max(hub.baseFlights - 5, hub.currentFlights + deltaFlights)));
+            hub.avgSpeed = Math.max(680, Math.min(960, hub.avgSpeed + (Math.floor(Math.random() * 15) - 7)));
+            hub.avgAlt = Math.max(8000, Math.min(12500, hub.avgAlt + (Math.floor(Math.random() * 160) - 80)));
+
+            point.values[hub.name] = getMetricValue(hub);
+        });
+
+        timeSeries.push(point);
+
+        // Remove pontos muito antigos fora da margem
+        const cutoff = nowMs - (WINDOW_SECONDS + 10) * 1000;
+        while (timeSeries.length > 0 && timeSeries[0].time < cutoff) {
+            timeSeries.shift();
+        }
+
+        // Registra um evento de telemetria no banco SQL local
+        const originHub = HUBS[Math.floor(Math.random() * HUBS.length)];
+        const destCandidates = HUBS.filter(h => h.name !== originHub.name);
+        const destHub = destCandidates[Math.floor(Math.random() * destCandidates.length)];
+        const airline = AIRLINES[Math.floor(Math.random() * AIRLINES.length)];
+
+        db.insert({
+            timestamp: new Date(nowMs).toLocaleTimeString('pt-BR'),
+            callsign: `${airline}${100 + Math.floor(Math.random() * 899)}`,
+            origin: `${originHub.name} (${originHub.iata})`,
+            destination: `${destHub.name} (${destHub.iata})`,
+            altitude: originHub.avgAlt,
+            speed: originHub.avgSpeed,
+            source: document.getElementById('apiMode').value.toUpperCase()
+        });
+
+        updateKPIsAndTable();
+    }
+
+    function seedInitialHistory() {
+        const now = Date.now();
+        for (let i = WINDOW_SECONDS; i >= 0; i--) {
+            const t = now - i * 1000;
+            const point = { time: t, values: {} };
+            HUBS.forEach(hub => {
+                const jitter = Math.floor(Math.random() * 5) - 2;
+                hub.currentFlights = Math.max(2, hub.baseFlights + jitter);
+                point.values[hub.name] = getMetricValue(hub);
+            });
+            timeSeries.push(point);
+        }
+    }
+
+    function updateKPIsAndTable() {
+        document.getElementById('recordCount').textContent = db.count();
+        document.getElementById('kpiTotal').textContent = db.count().toLocaleString('pt-BR');
+
+        const totalActive = HUBS.reduce((sum, h) => sum + h.currentFlights, 0);
+        document.getElementById('kpiActive').textContent = totalActive;
+
+        const topHub = [...HUBS].sort((a, b) => b.currentFlights - a.currentFlights)[0];
+        document.getElementById('kpiTopHub').textContent = `${topHub.name} (${topHub.iata})`;
+        document.getElementById('kpiTopHubCount').textContent = `${topHub.currentFlights} voos ativos agora`;
+
+        const records = db.selectAll();
+        const recent = records.slice(-8).reverse();
+        const tbody = document.getElementById('flightsTableBody');
+
+        if (recent.length > 0) {
+            tbody.innerHTML = recent.map(r => `
+                <tr>
+                    <td>${r.timestamp}</td>
+                    <td><strong>${r.callsign}</strong></td>
+                    <td>${r.origin}</td>
+                    <td>${r.destination}</td>
+                    <td>${r.altitude.toLocaleString('pt-BR')} m</td>
+                    <td>${r.speed.toLocaleString('pt-BR')} km/h</td>
+                    <td><span class="badge">${r.source}</span></td>
+                </tr>
+            `).join('');
+        }
+    }
+
+    // ==========================================
+    // 6. RENDERIZAÇÃO CONTÍNUA (60 FPS DESLIZANTE)
+    // ==========================================
+    function renderLoop(timestamp) {
+        if (isRunning) {
+            const nowMs = Date.now();
+            if (nowMs - lastSampleTime >= 1000) {
+                lastSampleTime = nowMs;
+                pushNewDataPoint(nowMs);
+            }
+            drawSmoothScrollingLineChart(nowMs);
+        }
+        requestAnimationFrame(renderLoop);
+    }
+
+    function drawSmoothScrollingLineChart(nowMs) {
+        const canvas = document.getElementById('liveLineCanvas');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const padLeft = 65;
+        const padRight = 115; // Espaço à direita para rótulos vivos na ponta da linha
+        const padTop = 25;
+        const padBottom = 38;
+        const plotW = w - padLeft - padRight;
+        const plotH = h - padTop - padBottom;
+
+        // Descobre valores mínimo e máximo dinâmicos das séries visíveis
+        const visibleHubs = HUBS.filter(hub => hub.visible);
+        let minVal = Infinity;
+        let maxVal = -Infinity;
+
+        timeSeries.forEach(pt => {
+            visibleHubs.forEach(hub => {
+                const v = pt.values[hub.name];
+                if (v !== undefined) {
+                    if (v < minVal) minVal = v;
+                    if (v > maxVal) maxVal = v;
+                }
+            });
+        });
+
+        if (minVal === Infinity || maxVal === -Infinity) {
+            minVal = 0;
+            maxVal = 40;
+        }
+
+        const range = Math.max(maxVal - minVal, 4);
+        const yMin = Math.max(0, Math.floor(minVal - range * 0.15));
+        const yMax = Math.ceil(maxVal + range * 0.15);
+
+        // Grade horizontal e rótulos do eixo Y
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'right';
+        const gridRows = 5;
+        for (let i = 0; i <= gridRows; i++) {
+            const ratio = i / gridRows;
+            const y = padTop + plotH - ratio * plotH;
+            const val = Math.round(yMin + ratio * (yMax - yMin));
+
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, y);
+            ctx.lineTo(padLeft + plotW, y);
+            ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(val.toLocaleString('pt-BR'), padLeft - 10, y + 4);
+        }
+
+        // Grade vertical deslizante em tempo real (marcas a cada 5 segundos)
+        const windowMs = WINDOW_SECONDS * 1000;
+        const startTime = nowMs - windowMs;
+        const firstTick = Math.ceil(startTime / 5000) * 5000;
+
+        ctx.textAlign = 'center';
+        for (let t = firstTick; t <= nowMs; t += 5000) {
+            const x = padLeft + ((t - startTime) / windowMs) * plotW;
+            ctx.strokeStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.moveTo(x, padTop);
+            ctx.lineTo(x, padTop + plotH);
+            ctx.stroke();
+
+            const timeLabel = new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(timeLabel, x, padTop + plotH + 20);
+        }
+
+        // Eixos principais
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, padTop);
+        ctx.lineTo(padLeft, padTop + plotH);
+        ctx.lineTo(padLeft + plotW, padTop + plotH);
+        ctx.stroke();
+
+        // Clip da área de plotagem para suavizar entrada/saída nas bordas
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padLeft, padTop - 5, plotW, plotH + 10);
+        ctx.clip();
+
+        // Desenha cada linha de hub em movimento contínuo
+        visibleHubs.forEach(hub => {
+            if (timeSeries.length < 2) return;
+
+            ctx.beginPath();
+            ctx.strokeStyle = hub.color;
+            ctx.lineWidth = 2.6;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            let started = false;
+            for (let i = 0; i < timeSeries.length; i++) {
+                const pt = timeSeries[i];
+                const val = pt.values[hub.name];
+                if (val === undefined) continue;
+
+                const x = padLeft + ((pt.time - startTime) / windowMs) * plotW;
+                const y = padTop + plotH - ((val - yMin) / (yMax - yMin)) * plotH;
+
+                if (!started) {
+                    ctx.moveTo(x, y);
+                    started = true;
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.stroke();
+
+            // Sombra suave abaixo da linha
+            const lastPt = timeSeries[timeSeries.length - 1];
+            const firstPt = timeSeries[0];
+            if (lastPt && firstPt) {
+                const lastX = padLeft + ((lastPt.time - startTime) / windowMs) * plotW;
+                const firstX = padLeft + ((firstPt.time - startTime) / windowMs) * plotW;
+                ctx.lineTo(lastX, padTop + plotH);
+                ctx.lineTo(firstX, padTop + plotH);
+                ctx.closePath();
+                ctx.fillStyle = hub.color + '14';
+                ctx.fill();
+            }
+        });
+
+        ctx.restore();
+
+        // Desenha marcadores pulsantes e rótulos vivos na ponta direita de cada linha
+        visibleHubs.forEach(hub => {
+            const lastPt = timeSeries[timeSeries.length - 1];
+            if (!lastPt) return;
+            const val = lastPt.values[hub.name];
+            if (val === undefined) return;
+
+            const x = padLeft + ((lastPt.time - startTime) / windowMs) * plotW;
+            const y = padTop + plotH - ((val - yMin) / (yMax - yMin)) * plotH;
+
+            // Ponto ativo na ponta da linha
+            ctx.beginPath();
+            ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = hub.color;
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Etiqueta com IATA + valor atual
+            ctx.fillStyle = hub.color;
+            ctx.font = 'bold 11px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${hub.iata}: ${val}`, padLeft + plotW + 10, y + 4);
+        });
+    }
+
+    // ==========================================
+    // 7. EXPORTAR CSV E LIMPAR BANCO
+    // ==========================================
+    function exportCSV() {
+        const records = db.selectAll();
+        if (records.length === 0) {
+            alert('Não há registros para exportar.');
+            return;
+        }
+        const headers = ['id', 'timestamp', 'callsign', 'origin', 'destination', 'altitude_m', 'speed_kmh', 'source'];
+        const csvRows = [headers.join(',')];
+
+        records.forEach(r => {
+            const row = [
+                r.id,
+                `"${r.timestamp}"`,
+                `"${r.callsign}"`,
+                `"${r.origin}"`,
+                `"${r.destination}"`,
+                r.altitude,
+                r.speed,
+                `"${r.source}"`
+            ];
+            csvRows.push(row.join(','));
+        });
+
+        const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `voos_tempo_real_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function clearDatabase() {
+        if (confirm('Deseja limpar todo o histórico salvo no banco local?')) {
+            db.truncate();
+            updateKPIsAndTable();
+            setStatus('Banco local limpo.', true);
+        }
+    }
+
+    // ==========================================
+    // 8. INICIALIZAÇÃO DO SISTEMA
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+        buildLegend();
+        seedInitialHistory();
+        updateKPIsAndTable();
+        fetchApiNow();
+
+        // Sincroniza dados reais das APIs em segundo plano a cada 15 segundos
+        setInterval(fetchApiNow, 15000);
+
+        // Inicia o loop contínuo de 60 FPS para movimento suave da linha
+        lastSampleTime = Date.now();
+        requestAnimationFrame(renderLoop);
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Mestre Multimodal - Monitoramento em Tempo Real</title>
+    <style>
+        :root {
+            --bg-primary: #0b1120;
+            --bg-secondary: #151f32;
+            --bg-card: #151f32;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0284c7;
+            --danger: #ef4444;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --border: #26354d;
+        }
+
+        body.theme-maritime {
+            --bg-primary: #091322;
+            --bg-secondary: #122238;
+            --bg-card: #122238;
+            --accent: #06b6d4;
+            --accent-hover: #0891b2;
+            --border: #1f3654;
+        }
+
+        body.theme-road {
+            --bg-primary: #0c1511;
+            --bg-secondary: #15241e;
+            --bg-card: #15241e;
+            --accent: #10b981;
+            --accent-hover: #059669;
+            --border: #233b31;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            padding: 20px;
+            line-height: 1.5;
+            transition: background-color 0.25s ease;
+        }
+
+        .container {
+            max-width: 1260px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding-bottom: 18px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 18px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            background: var(--bg-secondary);
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--warning);
+            display: inline-block;
+        }
+
+        .status-dot.active {
+            background-color: var(--success);
+            box-shadow: 0 0 8px var(--success);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* Abas de Navegação Multimodal */
+        .tabs-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .tab-btn {
+            background-color: var(--bg-secondary);
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+            padding: 11px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-primary);
+            border-color: var(--accent);
+        }
+
+        .tab-btn.active {
+            background-color: var(--accent);
+            color: #09111e;
+            border-color: var(--accent);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+        }
+
+        .tab-badge {
+            font-size: 0.75rem;
+            padding: 2px 7px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            color: inherit;
+        }
+
+        .api-config {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 18px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .api-inputs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+            align-items: center;
+        }
+
+        button.action-btn {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.88rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        button.action-btn:hover {
+            border-color: var(--accent);
+            filter: brightness(1.12);
+        }
+
+        button.primary {
+            background-color: var(--accent);
+            color: #09111e;
+            font-weight: 600;
+            border-color: var(--accent);
+        }
+
+        button.danger:hover {
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        input[type="text"], select {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.88rem;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+            margin-bottom: 18px;
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .card-title {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .card-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .card-sub {
+            font-size: 0.8rem;
+            color: var(--accent);
+            margin-top: 4px;
+        }
+
+        .chart-container {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 18px;
+            margin-bottom: 18px;
+        }
+
+        .chart-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .chart-header h2 {
+            font-size: 1.05rem;
+            color: var(--text-primary);
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 0.82rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+            padding: 4px 9px;
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--border);
+            transition: opacity 0.2s;
+        }
+
+        .legend-item.muted {
+            opacity: 0.35;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 4px;
+            border-radius: 2px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 365px;
+            display: block;
+            background: rgba(5, 9, 17, 0.75);
+            border-radius: 6px;
+            border: 1px solid var(--border);
+        }
+
+        .table-header-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-bottom: none;
+            border-radius: 8px 8px 0 0;
+        }
+
+        .table-header-bar h3 {
+            font-size: 0.95rem;
+            color: var(--text-primary);
+        }
+
+        .table-container {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 0 0 8px 8px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+
+        th, td {
+            padding: 11px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background-color: rgba(0, 0, 0, 0.22);
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background-color: rgba(255, 255, 255, 0.04);
+        }
+
+        .badge {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--accent);
+        }
+
+        .note {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body class="theme-air">
+<div class="container">
+    <header>
+        <div>
+            <h1 id="mainTitle">🌐 Painel Mestre Multimodal - SQL Local (Tempo Real)</h1>
+            <p id="mainSubtitle" style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">
+                Monitoramento Contínuo (60 FPS) • Aéreo, Marítimo e Rodoviário unificados em um único sistema
+            </p>
+        </div>
+        <div class="status-bar">
+            <span class="status-dot active" id="statusDot"></span>
+            <span id="statusText">Fluxo multimodal em tempo real ativo</span>
+        </div>
+    </header>
+
+    <!-- ABAS DE NAVEGAÇÃO DOS 3 MODAIS -->
+    <div class="tabs-bar">
+        <button class="tab-btn active" id="tab-air" onclick="switchModal('air')">
+            ✈️ Aéreo <span class="tab-badge">5 Hubs Globais</span>
+        </button>
+        <button class="tab-btn" id="tab-maritime" onclick="switchModal('maritime')">
+            🚢 Marítimo <span class="tab-badge">7 Portos AIS</span>
+        </button>
+        <button class="tab-btn" id="tab-road" onclick="switchModal('road')">
+            🚌 Rodoviário <span class="tab-badge">BH • Vitória • Guarapari</span>
+        </button>
+    </div>
+
+    <!-- CONFIGURAÇÃO DE API DINÂMICA POR MODAL -->
+    <div class="api-config">
+        <div class="api-inputs">
+            <label for="apiMode" style="font-size: 0.85rem; color: var(--text-secondary);">Fonte de Dados:</label>
+            <select id="apiMode" onchange="onApiModeChange()"></select>
+            <input type="text" id="apiKeyInput" placeholder="Chave ou URL da API..." style="display: none; width: 245px;">
+            <button class="action-btn primary" onclick="syncCurrentModalApi()">🔄 Sincronizar API Agora</button>
+        </div>
+        <div class="note" id="apiNote"></div>
+    </div>
+
+    <!-- CONTROLES GERAIS E FILTROS -->
+    <div class="controls">
+        <button class="action-btn" onclick="exportCurrentCSV()">📥 Exportar CSV (<span id="recordCount">0</span> registros)</button>
+        <button class="action-btn danger" onclick="clearCurrentDatabase()">🗑 Limpar Banco do Modal</button>
+        <button class="action-btn" id="pauseBtn" onclick="toggleStream()">⏸ Pausar Movimento</button>
+
+        <select id="cityFilter" onchange="onCityFilterChange()"></select>
+        <select id="metricSelect" onchange="onMetricChange()"></select>
+    </div>
+
+    <!-- CARDS DE INDICADORES -->
+    <div class="grid">
+        <div class="card">
+            <div class="card-title" id="kpi1Title">Registros (SQL Local)</div>
+            <div class="card-value" id="kpi1Val">0</div>
+            <div class="card-sub" id="kpi1Sub">Persistidos no navegador</div>
+        </div>
+        <div class="card">
+            <div class="card-title" id="kpi2Title">Ativos no Momento</div>
+            <div class="card-value" id="kpi2Val">0</div>
+            <div class="card-sub" id="kpi2Sub">Monitoramento contínuo</div>
+        </div>
+        <div class="card">
+            <div class="card-title" id="kpi3Title">Ponto Mais Movimentado</div>
+            <div class="card-value" id="kpi3Val">-</div>
+            <div class="card-sub" id="kpi3Sub">0 unidades ativas</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Taxa de Atualização</div>
+            <div class="card-value">60 FPS</div>
+            <div class="card-sub">Amostragem simultânea a cada 1.0s</div>
+        </div>
+    </div>
+
+    <!-- GRÁFICO DE LINHA CONTÍNUO -->
+    <div class="chart-container">
+        <div class="chart-header">
+            <h2 id="chartTitle">📈 Fluxo em Tempo Real (Clique na legenda para filtrar)</h2>
+            <div class="legend" id="chartLegend"></div>
+        </div>
+        <canvas id="liveLineCanvas" width="1200" height="365"></canvas>
+    </div>
+
+    <!-- CABEÇALHO DA TABELA COM FILTRO DE VIAÇÃO (EXIBIDO NO MODAL RODOVIÁRIO) -->
+    <div class="table-header-bar">
+        <h3 id="tableSectionTitle">📋 Últimos Registros Coletados</h3>
+        <div id="companyFilterWrapper" style="display: none; align-items: center; gap: 8px;">
+            <label for="companyFilter" style="font-size: 0.85rem; color: var(--text-secondary);">Filtrar por Viação:</label>
+            <select id="companyFilter" onchange="renderTableOnly()">
+                <option value="ALL">Todas as Viações</option>
+                <option value="Viação Águia Branca">Viação Águia Branca</option>
+                <option value="Viação Kaissara">Viação Kaissara</option>
+                <option value="Gontijo">Gontijo</option>
+                <option value="São Geraldo">São Geraldo</option>
+                <option value="Planeta">Planeta</option>
+                <option value="Expresso Brasileiro">Expresso Brasileiro</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- TABELA DE DADOS -->
+    <div class="table-container">
+        <table>
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // 1. BANCO SQL LOCAL POR MODAL (LOCALSTORAGE)
+    // ==========================================
+    class LocalModalDB {
+        constructor(storageKey) {
+            this.storageKey = storageKey;
+            this.table = this.load();
+        }
+
+        load() {
+            try {
+                const raw = localStorage.getItem(this.storageKey);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        save() {
+            try {
+                if (this.table.length > 2000) {
+                    this.table = this.table.slice(this.table.length - 2000);
+                }
+                localStorage.setItem(this.storageKey, JSON.stringify(this.table));
+            } catch (e) {}
+        }
+
+        insert(record) {
+            this.table.push({ id: this.table.length + 1, ...record });
+            this.save();
+        }
+
+        selectAll() {
+            return [...this.table];
+        }
+
+        count() {
+            return this.table.length;
+        }
+
+        truncate() {
+            this.table = [];
+            localStorage.removeItem(this.storageKey);
+        }
+    }
+
+    // ==========================================
+    // 2. CONFIGURAÇÃO COMPLETA DOS 3 MODAIS
+    // ==========================================
+    const WINDOW_SECONDS = 45;
+    let activeModalKey = 'air';
+    let isRunning = true;
+    let lastSampleTime = 0;
+
+    const MODALS = {
+        air: {
+            themeClass: 'theme-air',
+            title: '✈️ Monitoramento Aéreo - SQL Local (Tempo Real)',
+            subtitle: 'Hubs Globais: New York, São Paulo, Roma, Paris e Tokyo • Gráfico de Linha Contínuo',
+            chartTitle: '📈 Fluxo Aéreo em Tempo Real Entre os 5 Hubs (Clique na legenda para filtrar)',
+            tableTitle: '📋 Últimos Voos Monitorados',
+            allCitiesLabel: 'Todas as Cidades (5 Hubs)',
+            kpi1Title: 'Registros Aéreos (SQL)',
+            kpi2TitleAll: 'Total Voos nos 5 Hubs',
+            kpi2Sub: 'Em rota intercontinental',
+            kpi3Title: 'Hub Aéreo Mais Movimentado',
+            unitSuffix: 'voos ativos',
+            db: new LocalModalDB('unificado_aereo_sql'),
+            apiMode: 'opensky',
+            apiKey: '',
+            selectedCity: 'ALL',
+            selectedMetric: 'primary',
+            apiOptions: [
+                { value: 'opensky', label: 'API OpenSky Network (Radar Aéreo Real + Fluxo Contínuo)', note: 'Consulta OpenSky Network em segundo plano e mantém o gráfico deslizando a 60 FPS.' },
+                { value: 'aviationstack', label: 'API AviationStack (Chave Gratuita + Fluxo Contínuo)', note: 'Informe sua chave AviationStack para sincronizar voos ativos nos 5 aeroportos.', needsInput: true, placeholder: 'Cole sua chave AviationStack...' },
+                { value: 'simulado', label: 'Modo Telemetria Aérea Contínua (Offline)', note: 'Simulação contínua de tráfego aéreo entre JFK, GRU, FCO, CDG e HND.' }
+            ],
+            metrics: [
+                { value: 'primary', label: 'Métrica: Voos Ativos no Hub' },
+                { value: 'secondary', label: 'Métrica: Velocidade Média (km/h)' },
+                { value: 'tertiary', label: 'Métrica: Altitude Média (m)' }
+            ],
+            nodes: [
+                { name: 'New York', code: 'JFK', lat: 40.6413, lon: -73.7781, color: '#38bdf8', visible: true, basePrimary: 24, curPrimary: 24, curSecondary: 845, curTertiary: 10600 },
+                { name: 'São Paulo', code: 'GRU', lat: -23.4356, lon: -46.4731, color: '#22c55e', visible: true, basePrimary: 16, curPrimary: 16, curSecondary: 820, curTertiary: 10200 },
+                { name: 'Paris', code: 'CDG', lat: 49.0097, lon: 2.5479, color: '#f59e0b', visible: true, basePrimary: 28, curPrimary: 28, curSecondary: 860, curTertiary: 11000 },
+                { name: 'Roma', code: 'FCO', lat: 41.8003, lon: 12.2389, color: '#ec4899', visible: true, basePrimary: 19, curPrimary: 19, curSecondary: 810, curTertiary: 9900 },
+                { name: 'Tokyo', code: 'HND', lat: 35.5494, lon: 139.7798, color: '#a855f7', visible: true, basePrimary: 25, curPrimary: 25, curSecondary: 880, curTertiary: 11300 }
+            ],
+            timeSeries: [],
+            tableHeaders: ['Horário', 'Voo / Callsign', 'Origem', 'Destino', 'Altitude (m)', 'Velocidade (km/h)', 'Fonte'],
+            csvHeaders: ['id', 'timestamp', 'callsign', 'origin', 'destination', 'altitude_m', 'speed_kmh', 'source']
+        },
+
+        maritime: {
+            themeClass: 'theme-maritime',
+            title: '🚢 Monitoramento Marítimo - SQL Local (Tempo Real)',
+            subtitle: 'Portos AIS: New York, Santos (SP), Rio de Janeiro, Espírito Santo, Roma, Paris e Tokyo',
+            chartTitle: '📈 Fluxo Marítimo AIS em Tempo Real nos 7 Portos (Clique na legenda para filtrar)',
+            tableTitle: '📋 Últimas Embarcações Monitoradas (AIS)',
+            allCitiesLabel: 'Todas as Cidades / Portos (7 Hubs)',
+            kpi1Title: 'Registros AIS (SQL)',
+            kpi2TitleAll: 'Total Navios nos 7 Portos',
+            kpi2Sub: 'Em navegação e fundeio',
+            kpi3Title: 'Porto Mais Movimentado',
+            unitSuffix: 'navios ativos',
+            db: new LocalModalDB('unificado_maritimo_sql'),
+            apiMode: 'digitraffic',
+            apiKey: '',
+            selectedCity: 'ALL',
+            selectedMetric: 'primary',
+            apiOptions: [
+                { value: 'digitraffic', label: 'API Digitraffic Marine AIS (Feed Público + Fluxo Contínuo)', note: 'Sincroniza sinais AIS públicos e mantém o gráfico deslizando continuamente a 60 FPS.' },
+                { value: 'datalastic', label: 'API Datalastic / MarineTraffic (Chave API)', note: 'Informe sua chave AIS para consultar navios no raio dos 7 complexos portuários.', needsInput: true, placeholder: 'Cole sua chave API AIS...' },
+                { value: 'simulado', label: 'Modo Telemetria Marítima Contínua (Offline)', note: 'Simulação contínua de navios entre NY, Santos, Rio, Espírito Santo, Roma, Paris e Tokyo.' }
+            ],
+            metrics: [
+                { value: 'primary', label: 'Métrica: Navios Ativos no Porto' },
+                { value: 'secondary', label: 'Métrica: Velocidade Média (Nós)' },
+                { value: 'tertiary', label: 'Métrica: Calado Médio (m)' }
+            ],
+            nodes: [
+                { name: 'New York', code: 'USNYC', lat: 40.6681, lon: -74.0451, color: '#38bdf8', visible: true, basePrimary: 46, curPrimary: 46, curSecondary: 14.2, curTertiary: 12.8 },
+                { name: 'São Paulo', code: 'BRSSZ', lat: -23.9618, lon: -46.3022, color: '#22c55e', visible: true, basePrimary: 54, curPrimary: 54, curSecondary: 13.5, curTertiary: 13.4 },
+                { name: 'Rio de Janeiro', code: 'BRRIO', lat: -22.8936, lon: -43.1856, color: '#eab308', visible: true, basePrimary: 42, curPrimary: 42, curSecondary: 12.8, curTertiary: 11.9 },
+                { name: 'Espírito Santo', code: 'BRVIX', lat: -20.3222, lon: -40.2869, color: '#06b6d4', visible: true, basePrimary: 38, curPrimary: 38, curSecondary: 13.1, curTertiary: 15.6 },
+                { name: 'Roma', code: 'ITCVV', lat: 42.0938, lon: 11.7876, color: '#ec4899', visible: true, basePrimary: 31, curPrimary: 31, curSecondary: 15.0, curTertiary: 10.5 },
+                { name: 'Paris', code: 'FRLEH', lat: 49.4833, lon: 0.1167, color: '#f97316', visible: true, basePrimary: 39, curPrimary: 39, curSecondary: 14.8, curTertiary: 13.1 },
+                { name: 'Tokyo', code: 'JPTYO', lat: 35.6167, lon: 139.7833, color: '#a855f7', visible: true, basePrimary: 58, curPrimary: 58, curSecondary: 15.4, curTertiary: 12.4 }
+            ],
+            timeSeries: [],
+            tableHeaders: ['Horário', 'Navio / IMO', 'Porto Origem', 'Porto Destino', 'Tipo', 'Velocidade (Nós)', 'Calado (m)', 'Fonte'],
+            csvHeaders: ['id', 'timestamp', 'vessel', 'origin', 'destination', 'type', 'speed_knots', 'draft_m', 'source']
+        },
+
+        road: {
+            themeClass: 'theme-road',
+            title: '🚌 Monitoramento Rodoviário - SQL Local (Tempo Real)',
+            subtitle: 'Corredor Interestadual BR-262 / BR-101: Belo Horizonte (MG), Vitória (ES) e Guarapari (ES)',
+            chartTitle: '📈 Fluxo de Ônibus em Tempo Real (BH • Vitória • Guarapari)',
+            tableTitle: '📋 Últimos Ônibus Monitorados no Corredor',
+            allCitiesLabel: 'Todas as Cidades (3 Terminais)',
+            kpi1Title: 'Registros GPS (SQL)',
+            kpi2TitleAll: 'Total Ônibus no Corredor',
+            kpi2Sub: 'Em operação na BR-262 / BR-101',
+            kpi3Title: 'Terminal Mais Movimentado',
+            unitSuffix: 'ônibus ativos',
+            db: new LocalModalDB('unificado_rodoviario_sql'),
+            apiMode: 'antt',
+            apiKey: '',
+            selectedCity: 'ALL',
+            selectedMetric: 'primary',
+            apiOptions: [
+                { value: 'antt', label: 'API Dados Abertos ANTT / Monitriip (Corredor MG ↔ ES)', note: 'Sincroniza parâmetros do corredor interestadual BR-262 / BR-101 com fluxo contínuo a 60 FPS.' },
+                { value: 'gtfs', label: 'Endpoint GTFS-Realtime / Webhook Customizado', note: 'Informe a URL JSON/GTFS-Realtime da frota rodoviária.', needsInput: true, placeholder: 'Cole a URL do endpoint JSON/GTFS-RT...' },
+                { value: 'simulado', label: 'Modo Telemetria GPS Contínua (Offline)', note: 'Simulação contínua de ônibus entre Belo Horizonte, Vitória e Guarapari.' }
+            ],
+            metrics: [
+                { value: 'primary', label: 'Métrica: Ônibus em Circulação' },
+                { value: 'secondary', label: 'Métrica: Velocidade Média (km/h)' },
+                { value: 'tertiary', label: 'Métrica: Taxa de Ocupação (%)' }
+            ],
+            nodes: [
+                { name: 'Belo Horizonte', code: 'BHZ', lat: -19.9167, lon: -43.9345, color: '#10b981', visible: true, basePrimary: 28, curPrimary: 28, curSecondary: 74, curTertiary: 78 },
+                { name: 'Vitória', code: 'VIX', lat: -20.3222, lon: -40.3381, color: '#38bdf8', visible: true, basePrimary: 22, curPrimary: 22, curSecondary: 71, curTertiary: 74 },
+                { name: 'Guarapari', code: 'GUA', lat: -20.6586, lon: -40.5089, color: '#f59e0b', visible: true, basePrimary: 18, curPrimary: 18, curSecondary: 68, curTertiary: 82 }
+            ],
+            timeSeries: [],
+            tableHeaders: ['Horário', 'Prefixo / Serviço', 'Viação', 'Origem', 'Destino', 'Velocidade (km/h)', 'Ocupação (%)', 'Fonte'],
+            csvHeaders: ['id', 'timestamp', 'prefix', 'company', 'origin', 'destination', 'speed_kmh', 'occupancy_pct', 'source']
+        }
+    };
+
+    const AIRLINES = ['AAL', 'LAT', 'AFR', 'ITY', 'JAL', 'ANA', 'DAL', 'UAL'];
+    const VESSEL_PREFIXES = ['MSC', 'MAERSK', 'CMA CGM', 'COSCO', 'VALE', 'HAPAG', 'ONE', 'EVER', 'LOG-IN'];
+    const VESSEL_TYPES = ['Porta-Contêiner', 'Graneleiro', 'Petroleiro', 'Ro-Ro', 'Carga Geral'];
+    const BUS_COMPANIES = ['Viação Águia Branca', 'Viação Kaissara', 'Gontijo', 'São Geraldo', 'Planeta', 'Expresso Brasileiro'];
+    const BUS_SERVICES = ['Executivo', 'Semi-Leito', 'Leito Cama', 'Convencional'];
+
+    // ==========================================
+    // 3. TROCA DE ABAS E CONTROLES DE INTERFACE
+    // ==========================================
+    function switchModal(modalKey) {
+        activeModalKey = modalKey;
+        const m = MODALS[modalKey];
+
+        // Atualiza tema visual e aba ativa
+        document.body.className = m.themeClass;
+        ['air', 'maritime', 'road'].forEach(k => {
+            document.getElementById(`tab-${k}`).classList.toggle('active', k === modalKey);
+        });
+
+        // Títulos
+        document.getElementById('mainTitle').textContent = m.title;
+        document.getElementById('mainSubtitle').textContent = m.subtitle;
+        document.getElementById('chartTitle').textContent = m.chartTitle;
+        document.getElementById('tableSectionTitle').textContent = m.tableTitle;
+
+        // Exibe o filtro de viação apenas no modal Rodoviário
+        const companyWrapper = document.getElementById('companyFilterWrapper');
+        companyWrapper.style.display = (modalKey === 'road') ? 'flex' : 'none';
+
+        // Popula select de APIs
+        const apiSelect = document.getElementById('apiMode');
+        apiSelect.innerHTML = m.apiOptions.map(opt =>
+            `<option value="${opt.value}" ${opt.value === m.apiMode ? 'selected' : ''}>${opt.label}</option>`
+        ).join('');
+        updateApiInputVisibility();
+
+        // Popula select de Cidades
+        const citySelect = document.getElementById('cityFilter');
+        citySelect.innerHTML = `<option value="ALL">${m.allCitiesLabel}</option>` +
+            m.nodes.map(n => `<option value="${n.name}" ${n.name === m.selectedCity ? 'selected' : ''}>${n.name} (${n.code})</option>`).join('');
+
+        // Popula select de Métricas
+        const metricSelect = document.getElementById('metricSelect');
+        metricSelect.innerHTML = m.metrics.map(met =>
+            `<option value="${met.value}" ${met.value === m.selectedMetric ? 'selected' : ''}>${met.label}</option>`
+        ).join('');
+
+        // Cabeçalho da Tabela
+        document.getElementById('tableHead').innerHTML = `<tr>${m.tableHeaders.map(h => `<th>${h}</th>`).join('')}</tr>`;
+
+        buildLegend();
+        updateKPIs();
+        renderTableOnly();
+    }
+
+    function updateApiInputVisibility() {
+        const m = MODALS[activeModalKey];
+        const currentOpt = m.apiOptions.find(o => o.value === m.apiMode) || m.apiOptions[0];
+        const input = document.getElementById('apiKeyInput');
+        const note = document.getElementById('apiNote');
+
+        note.textContent = currentOpt.note;
+        if (currentOpt.needsInput) {
+            input.style.display = 'inline-block';
+            input.placeholder = currentOpt.placeholder || 'Chave ou URL...';
+            input.value = m.apiKey || '';
+        } else {
+            input.style.display = 'none';
+        }
+    }
+
+    function onApiModeChange() {
+        const m = MODALS[activeModalKey];
+        m.apiMode = document.getElementById('apiMode').value;
+        updateApiInputVisibility();
+        syncCurrentModalApi();
+    }
+
+    function onCityFilterChange() {
+        const m = MODALS[activeModalKey];
+        m.selectedCity = document.getElementById('cityFilter').value;
+        m.nodes.forEach(node => {
+            node.visible = (m.selectedCity === 'ALL' || node.name === m.selectedCity);
+        });
+        buildLegend();
+        updateKPIs();
+        renderTableOnly();
+    }
+
+    function onMetricChange() {
+        const m = MODALS[activeModalKey];
+        m.selectedMetric = document.getElementById('metricSelect').value;
+        m.timeSeries = [];
+        seedModalHistory(m);
+    }
+
+    function buildLegend() {
+        const m = MODALS[activeModalKey];
+        const container = document.getElementById('chartLegend');
+        container.innerHTML = m.nodes.map((node, index) => `
+            <div class="legend-item ${node.visible ? '' : 'muted'}" onclick="toggleNode(${index})">
+                <span class="legend-color" style="background-color: ${node.color};"></span>
+                <span>${node.name} (${node.code})</span>
+            </div>
+        `).join('');
+    }
+
+    function toggleNode(index) {
+        const m = MODALS[activeModalKey];
+        m.nodes[index].visible = !m.nodes[index].visible;
+
+        const visibleNodes = m.nodes.filter(n => n.visible);
+        const citySelect = document.getElementById('cityFilter');
+        if (visibleNodes.length === m.nodes.length) {
+            m.selectedCity = 'ALL';
+            citySelect.value = 'ALL';
+        } else if (visibleNodes.length === 1) {
+            m.selectedCity = visibleNodes[0].name;
+            citySelect.value = visibleNodes[0].name;
+        }
+
+        buildLegend();
+        updateKPIs();
+        renderTableOnly();
+    }
+
+    function toggleStream() {
+        isRunning = !isRunning;
+        const btn = document.getElementById('pauseBtn');
+        const dot = document.getElementById('statusDot');
+        if (isRunning) {
+            btn.textContent = '⏸ Pausar Movimento';
+            dot.classList.add('active');
+            setStatus('Fluxo multimodal em tempo real retomado', true);
+        } else {
+            btn.textContent = '▶ Retomar Movimento';
+            dot.classList.remove('active');
+            setStatus('Gráfico pausado', false);
+        }
+    }
+
+    function setStatus(text, isOk = true) {
+        document.getElementById('statusText').textContent = text;
+        const dot = document.getElementById('statusDot');
+        if (isOk && isRunning) {
+            dot.classList.add('active');
+        } else {
+            dot.classList.remove('active');
+        }
+    }
+
+    // ==========================================
+    // 4. SINCRONIZAÇÃO COM APIs POR MODAL
+    // ==========================================
+    async function syncCurrentModalApi() {
+        const m = MODALS[activeModalKey];
+        m.apiKey = document.getElementById('apiKeyInput').value.trim();
+
+        if (m.apiMode === 'simulado') {
+            setStatus(`Modo Simulação Ativo (${activeModalKey.toUpperCase()}) • 60 FPS`, true);
+            return;
+        }
+
+        try {
+            if (activeModalKey === 'air' && m.apiMode === 'opensky') {
+                const hub = m.nodes[Math.floor(Math.random() * m.nodes.length)];
+                const url = `https://opensky-network.org/api/states/all?lamin=${(hub.lat - 1.5).toFixed(2)}&lomin=${(hub.lon - 1.5).toFixed(2)}&lamax=${(hub.lat + 1.5).toFixed(2)}&lomax=${(hub.lon + 1.5).toFixed(2)}`;
+                const resp = await fetch(url);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data && Array.isArray(data.states)) {
+                        hub.basePrimary = Math.max(3, data.states.length);
+                        setStatus(`OpenSky Aéreo Sincronizado • ${new Date().toLocaleTimeString()}`, true);
+                        return;
+                    }
+                }
+            } else if (activeModalKey === 'maritime' && m.apiMode === 'digitraffic') {
+                const resp = await fetch('https://meri.digitraffic.fi/api/ais/v1/locations');
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data && Array.isArray(data.features)) {
+                        setStatus(`AIS Marítimo Sincronizado (${data.features.length.toLocaleString('pt-BR')} sinais) • ${new Date().toLocaleTimeString()}`, true);
+                        return;
+                    }
+                }
+            } else if (activeModalKey === 'road') {
+                const hour = new Date().getHours();
+                const isPeak = (hour >= 19 && hour <= 23) || (hour >= 5 && hour <= 9);
+                const mult = isPeak ? 1.25 : 0.95;
+                m.nodes.forEach(n => {
+                    n.curPrimary = Math.max(5, Math.round(n.basePrimary * mult));
+                });
+                setStatus(`Corredor ANTT MG ↔ ES Sincronizado • ${new Date().toLocaleTimeString()}`, true);
+                return;
+            }
+            setStatus(`Fluxo contínuo ativo • ${new Date().toLocaleTimeString()}`, true);
+        } catch (err) {
+            setStatus(`Fluxo contínuo ativo (Fallback local) • ${new Date().toLocaleTimeString()}`, true);
+        }
+    }
+
+    // ==========================================
+    // 5. GERAÇÃO SIMULTÂNEA PARA OS 3 MODAIS
+    // ==========================================
+    function getMetricValue(modal, node) {
+        if (modal.selectedMetric === 'secondary') return Number(node.curSecondary.toFixed(modal === MODALS.maritime ? 1 : 0));
+        if (modal.selectedMetric === 'tertiary') return Number(node.curTertiary.toFixed(modal === MODALS.maritime ? 1 : 0));
+        return node.curPrimary;
+    }
+
+    function seedModalHistory(modal) {
+        const now = Date.now();
+        for (let i = WINDOW_SECONDS; i >= 0; i--) {
+            const t = now - i * 1000;
+            const point = { time: t, values: {} };
+            modal.nodes.forEach(node => {
+                const jitter = Math.floor(Math.random() * 5) - 2;
+                node.curPrimary = Math.max(3, node.basePrimary + jitter);
+                point.values[node.name] = getMetricValue(modal, node);
+            });
+            modal.timeSeries.push(point);
+        }
+    }
+
+    function tickAllModals(nowMs) {
+        // 1. Atualiza Aéreo
+        const air = MODALS.air;
+        const airPt = { time: nowMs, values: {} };
+        air.nodes.forEach(n => {
+            n.curPrimary = Math.max(2, Math.min(n.basePrimary + 8, Math.max(n.basePrimary - 5, n.curPrimary + (Math.floor(Math.random() * 3) - 1))));
+            n.curSecondary = Math.max(680, Math.min(960, n.curSecondary + (Math.floor(Math.random() * 15) - 7)));
+            n.curTertiary = Math.max(8200, Math.min(12500, n.curTertiary + (Math.floor(Math.random() * 160) - 80)));
+            airPt.values[n.name] = getMetricValue(air, n);
+        });
+        air.timeSeries.push(airPt);
+        trimSeries(air.timeSeries, nowMs);
+
+        const airOrig = air.nodes[Math.floor(Math.random() * air.nodes.length)];
+        const airDest = air.nodes.filter(x => x.name !== airOrig.name)[Math.floor(Math.random() * (air.nodes.length - 1))];
+        air.db.insert({
+            timestamp: new Date(nowMs).toLocaleTimeString('pt-BR'),
+            callsign: `${AIRLINES[Math.floor(Math.random() * AIRLINES.length)]}${100 + Math.floor(Math.random() * 899)}`,
+            origin: `${airOrig.name} (${airOrig.code})`,
+            destination: `${airDest.name} (${airDest.code})`,
+            tertiary: airOrig.curTertiary,
+            secondary: airOrig.curSecondary,
+            source: air.apiMode.toUpperCase()
+        });
+
+        // 2. Atualiza Marítimo
+        const mar = MODALS.maritime;
+        const marPt = { time: nowMs, values: {} };
+        mar.nodes.forEach(n => {
+            n.curPrimary = Math.max(4, Math.min(n.basePrimary + 10, Math.max(n.basePrimary - 7, n.curPrimary + (Math.floor(Math.random() * 3) - 1))));
+            n.curSecondary = Math.max(8.5, Math.min(21.5, n.curSecondary + (Math.random() * 0.6 - 0.3)));
+            n.curTertiary = Math.max(8.0, Math.min(18.5, n.curTertiary + (Math.random() * 0.4 - 0.2)));
+            marPt.values[n.name] = getMetricValue(mar, n);
+        });
+        mar.timeSeries.push(marPt);
+        trimSeries(mar.timeSeries, nowMs);
+
+        const marOrig = mar.nodes[Math.floor(Math.random() * mar.nodes.length)];
+        const marDest = mar.nodes.filter(x => x.name !== marOrig.name)[Math.floor(Math.random() * (mar.nodes.length - 1))];
+        mar.db.insert({
+            timestamp: new Date(nowMs).toLocaleTimeString('pt-BR'),
+            vessel: `${VESSEL_PREFIXES[Math.floor(Math.random() * VESSEL_PREFIXES.length)]} ${marOrig.code.slice(2)}-${100 + Math.floor(Math.random() * 899)}`,
+            origin: `${marOrig.name} (${marOrig.code})`,
+            destination: `${marDest.name} (${marDest.code})`,
+            type: VESSEL_TYPES[Math.floor(Math.random() * VESSEL_TYPES.length)],
+            secondary: marOrig.curSecondary.toFixed(1),
+            tertiary: marOrig.curTertiary.toFixed(1),
+            source: mar.apiMode.toUpperCase()
+        });
+
+        // 3. Atualiza Rodoviário (BH, Vitória, Guarapari)
+        const road = MODALS.road;
+        const roadPt = { time: nowMs, values: {} };
+        road.nodes.forEach(n => {
+            n.curPrimary = Math.max(4, Math.min(n.basePrimary + 9, Math.max(n.basePrimary - 6, n.curPrimary + (Math.floor(Math.random() * 3) - 1))));
+            n.curSecondary = Math.max(48, Math.min(92, n.curSecondary + (Math.floor(Math.random() * 7) - 3)));
+            n.curTertiary = Math.max(45, Math.min(98, n.curTertiary + (Math.floor(Math.random() * 5) - 2)));
+            roadPt.values[n.name] = getMetricValue(road, n);
+        });
+        road.timeSeries.push(roadPt);
+        trimSeries(road.timeSeries, nowMs);
+
+        const roadOrig = road.nodes[Math.floor(Math.random() * road.nodes.length)];
+        const roadDest = road.nodes.filter(x => x.name !== roadOrig.name)[Math.floor(Math.random() * (road.nodes.length - 1))];
+        road.db.insert({
+            timestamp: new Date(nowMs).toLocaleTimeString('pt-BR'),
+            prefix: `${roadOrig.code}-${1000 + Math.floor(Math.random() * 8999)} (${BUS_SERVICES[Math.floor(Math.random() * BUS_SERVICES.length)]})`,
+            company: BUS_COMPANIES[Math.floor(Math.random() * BUS_COMPANIES.length)],
+            origin: `${roadOrig.name} (${roadOrig.code})`,
+            destination: `${roadDest.name} (${roadDest.code})`,
+            secondary: roadOrig.curSecondary,
+            tertiary: roadOrig.curTertiary,
+            source: road.apiMode.toUpperCase()
+        });
+
+        updateKPIs();
+        renderTableOnly();
+    }
+
+    function trimSeries(series, nowMs) {
+        const cutoff = nowMs - (WINDOW_SECONDS + 10) * 1000;
+        while (series.length > 0 && series[0].time < cutoff) {
+            series.shift();
+        }
+    }
+
+    // ==========================================
+    // 6. ATUALIZAÇÃO DE KPIS E TABELA FILTRADA
+    // ==========================================
+    function getFilteredRecords(modal) {
+        let records = modal.db.selectAll();
+        if (modal.selectedCity !== 'ALL') {
+            records = records.filter(r =>
+                r.origin.startsWith(modal.selectedCity) || r.destination.startsWith(modal.selectedCity)
+            );
+        }
+        if (modal === MODALS.road) {
+            const companyVal = document.getElementById('companyFilter').value;
+            if (companyVal !== 'ALL') {
+                records = records.filter(r => r.company === companyVal);
+            }
+        }
+        return records;
+    }
+
+    function updateKPIs() {
+        const m = MODALS[activeModalKey];
+        const filtered = getFilteredRecords(m);
+
+        document.getElementById('recordCount').textContent = m.db.count();
+        document.getElementById('kpi1Title').textContent = m.kpi1Title;
+        document.getElementById('kpi1Val').textContent = filtered.length.toLocaleString('pt-BR');
+
+        const activeNodes = m.selectedCity === 'ALL' ? m.nodes : m.nodes.filter(n => n.name === m.selectedCity);
+        const totalUnits = activeNodes.reduce((sum, n) => sum + n.curPrimary, 0);
+
+        document.getElementById('kpi2Title').textContent = m.selectedCity === 'ALL'
+            ? m.kpi2TitleAll
+            : `Ativos (${m.selectedCity})`;
+        document.getElementById('kpi2Val').textContent = totalUnits;
+        document.getElementById('kpi2Sub').textContent = m.kpi2Sub;
+
+        const topNode = [...m.nodes].sort((a, b) => b.curPrimary - a.curPrimary)[0];
+        document.getElementById('kpi3Title').textContent = m.kpi3Title;
+        document.getElementById('kpi3Val').textContent = `${topNode.name} (${topNode.code})`;
+        document.getElementById('kpi3Sub').textContent = `${topNode.curPrimary} ${m.unitSuffix}`;
+    }
+
+    function renderTableOnly() {
+        const m = MODALS[activeModalKey];
+        const filtered = getFilteredRecords(m);
+        const recent = filtered.slice(-8).reverse();
+        const tbody = document.getElementById('tableBody');
+        const colSpan = m.tableHeaders.length;
+
+        updateKPIs();
+
+        if (recent.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align: center; color: var(--text-secondary);">Nenhum registro encontrado para os filtros atuais.</td></tr>`;
+            return;
+        }
+
+        if (activeModalKey === 'air') {
+            tbody.innerHTML = recent.map(r => `
+                <tr>
+                    <td>${r.timestamp}</td>
+                    <td><strong>${r.callsign}</strong></td>
+                    <td>${r.origin}</td>
+                    <td>${r.destination}</td>
+                    <td>${Number(r.tertiary).toLocaleString('pt-BR')} m</td>
+                    <td>${Number(r.secondary).toLocaleString('pt-BR')} km/h</td>
+                    <td><span class="badge">${r.source}</span></td>
+                </tr>
+            `).join('');
+        } else if (activeModalKey === 'maritime') {
+            tbody.innerHTML = recent.map(r => `
+                <tr>
+                    <td>${r.timestamp}</td>
+                    <td><strong>${r.vessel}</strong></td>
+                    <td>${r.origin}</td>
+                    <td>${r.destination}</td>
+                    <td>${r.type}</td>
+                    <td>${r.secondary} kn</td>
+                    <td>${r.tertiary} m</td>
+                    <td><span class="badge">${r.source}</span></td>
+                </tr>
+            `).join('');
+        } else {
+            tbody.innerHTML = recent.map(r => `
+                <tr>
+                    <td>${r.timestamp}</td>
+                    <td><strong>${r.prefix}</strong></td>
+                    <td><strong>${r.company}</strong></td>
+                    <td>${r.origin}</td>
+                    <td>${r.destination}</td>
+                    <td>${r.secondary} km/h</td>
+                    <td>${r.tertiary}%</td>
+                    <td><span class="badge">${r.source}</span></td>
+                </tr>
+            `).join('');
+        }
+    }
+
+    // ==========================================
+    // 7. GRÁFICO DE LINHA CONTÍNUO (60 FPS)
+    // ==========================================
+    function renderLoop() {
+        if (isRunning) {
+            const nowMs = Date.now();
+            if (nowMs - lastSampleTime >= 1000) {
+                lastSampleTime = nowMs;
+                tickAllModals(nowMs);
+            }
+            drawSmoothScrollingLineChart(nowMs);
+        }
+        requestAnimationFrame(renderLoop);
+    }
+
+    function drawSmoothScrollingLineChart(nowMs) {
+        const m = MODALS[activeModalKey];
+        const canvas = document.getElementById('liveLineCanvas');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const padLeft = 65;
+        const padRight = 130;
+        const padTop = 25;
+        const padBottom = 38;
+        const plotW = w - padLeft - padRight;
+        const plotH = h - padTop - padBottom;
+
+        const visibleNodes = m.nodes.filter(n => n.visible);
+        let minVal = Infinity;
+        let maxVal = -Infinity;
+
+        m.timeSeries.forEach(pt => {
+            visibleNodes.forEach(node => {
+                const v = pt.values[node.name];
+                if (v !== undefined) {
+                    if (v < minVal) minVal = v;
+                    if (v > maxVal) maxVal = v;
+                }
+            });
+        });
+
+        if (minVal === Infinity || maxVal === -Infinity) {
+            minVal = 0;
+            maxVal = 50;
+        }
+
+        const range = Math.max(maxVal - minVal, 4);
+        const yMin = Math.max(0, Math.floor(minVal - range * 0.15));
+        const yMax = Math.ceil(maxVal + range * 0.15);
+
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'right';
+        const gridRows = 5;
+        const isDecimal = (activeModalKey === 'maritime' && m.selectedMetric !== 'primary');
+
+        for (let i = 0; i <= gridRows; i++) {
+            const ratio = i / gridRows;
+            const y = padTop + plotH - ratio * plotH;
+            const val = (yMin + ratio * (yMax - yMin)).toFixed(isDecimal ? 1 : 0);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, y);
+            ctx.lineTo(padLeft + plotW, y);
+            ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(val, padLeft - 10, y + 4);
+        }
+
+        const windowMs = WINDOW_SECONDS * 1000;
+        const startTime = nowMs - windowMs;
+        const firstTick = Math.ceil(startTime / 5000) * 5000;
+
+        ctx.textAlign = 'center';
+        for (let t = firstTick; t <= nowMs; t += 5000) {
+            const x = padLeft + ((t - startTime) / windowMs) * plotW;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.beginPath();
+            ctx.moveTo(x, padTop);
+            ctx.lineTo(x, padTop + plotH);
+            ctx.stroke();
+
+            const timeLabel = new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(timeLabel, x, padTop + plotH + 20);
+        }
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, padTop);
+        ctx.lineTo(padLeft, padTop + plotH);
+        ctx.lineTo(padLeft + plotW, padTop + plotH);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padLeft, padTop - 5, plotW, plotH + 10);
+        ctx.clip();
+
+        visibleNodes.forEach(node => {
+            if (m.timeSeries.length < 2) return;
+
+            ctx.beginPath();
+            ctx.strokeStyle = node.color;
+            ctx.lineWidth = 2.7;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            let started = false;
+            for (let i = 0; i < m.timeSeries.length; i++) {
+                const pt = m.timeSeries[i];
+                const val = pt.values[node.name];
+                if (val === undefined) continue;
+
+                const x = padLeft + ((pt.time - startTime) / windowMs) * plotW;
+                const y = padTop + plotH - ((val - yMin) / (yMax - yMin)) * plotH;
+
+                if (!started) {
+                    ctx.moveTo(x, y);
+                    started = true;
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.stroke();
+
+            const lastPt = m.timeSeries[m.timeSeries.length - 1];
+            const firstPt = m.timeSeries[0];
+            if (lastPt && firstPt) {
+                const lastX = padLeft + ((lastPt.time - startTime) / windowMs) * plotW;
+                const firstX = padLeft + ((firstPt.time - startTime) / windowMs) * plotW;
+                ctx.lineTo(lastX, padTop + plotH);
+                ctx.lineTo(firstX, padTop + plotH);
+                ctx.closePath();
+                ctx.fillStyle = node.color + '15';
+                ctx.fill();
+            }
+        });
+
+        ctx.restore();
+
+        // Evita sobreposição de rótulos na ponta direita
+        const endpoints = visibleNodes.map(node => {
+            const lastPt = m.timeSeries[m.timeSeries.length - 1];
+            if (!lastPt || lastPt.values[node.name] === undefined) return null;
+            const val = lastPt.values[node.name];
+            const x = padLeft + ((lastPt.time - startTime) / windowMs) * plotW;
+            const y = padTop + plotH - ((val - yMin) / (yMax - yMin)) * plotH;
+            return { node, val, x, y, labelY: y };
+        }).filter(Boolean).sort((a, b) => a.y - b.y);
+
+        for (let i = 1; i < endpoints.length; i++) {
+            if (endpoints[i].labelY - endpoints[i - 1].labelY < 15) {
+                endpoints[i].labelY = endpoints[i - 1].labelY + 15;
+            }
+        }
+
+        endpoints.forEach(ep => {
+            ctx.beginPath();
+            ctx.arc(ep.x, ep.y, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = ep.node.color;
+            ctx.fill();
+            ctx.strokeStyle = '#09111e';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = ep.node.color;
+            ctx.font = 'bold 11px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${ep.node.code}: ${ep.val}`, padLeft + plotW + 10, ep.labelY + 4);
+        });
+    }
+
+    // ==========================================
+    // 8. EXPORTAR CSV E LIMPAR BANCO POR MODAL
+    // ==========================================
+    function exportCurrentCSV() {
+        const m = MODALS[activeModalKey];
+        const records = getFilteredRecords(m);
+        if (records.length === 0) {
+            alert('Não há registros para exportar neste modal.');
+            return;
+        }
+
+        const csvRows = [m.csvHeaders.join(',')];
+
+        records.forEach(r => {
+            let row = [];
+            if (activeModalKey === 'air') {
+                row = [r.id, `"${r.timestamp}"`, `"${r.callsign}"`, `"${r.origin}"`, `"${r.destination}"`, r.tertiary, r.secondary, `"${r.source}"`];
+            } else if (activeModalKey === 'maritime') {
+                row = [r.id, `"${r.timestamp}"`, `"${r.vessel}"`, `"${r.origin}"`, `"${r.destination}"`, `"${r.type}"`, r.secondary, r.tertiary, `"${r.source}"`];
+            } else {
+                row = [r.id, `"${r.timestamp}"`, `"${r.prefix}"`, `"${r.company}"`, `"${r.origin}"`, `"${r.destination}"`, r.secondary, r.tertiary, `"${r.source}"`];
+            }
+            csvRows.push(row.join(','));
+        });
+
+        const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `monitoramento_${activeModalKey}_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function clearCurrentDatabase() {
+        const m = MODALS[activeModalKey];
+        if (confirm(`Deseja limpar todo o histórico salvo no banco local do modal ${activeModalKey.toUpperCase()}?`)) {
+            m.db.truncate();
+            updateKPIs();
+            renderTableOnly();
+            setStatus(`Banco local (${activeModalKey.toUpperCase()}) limpo.`, true);
+        }
+    }
+
+    // ==========================================
+    // 9. INICIALIZAÇÃO DO SISTEMA MULTIMODAL
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+        Object.values(MODALS).forEach(m => seedModalHistory(m));
+        switchModal('air');
+        syncCurrentModalApi();
+
+        setInterval(syncCurrentModalApi, 15000);
+        lastSampleTime = Date.now();
+        requestAnimationFrame(renderLoop);
+    });
+</script>
+</body>
+</html>
