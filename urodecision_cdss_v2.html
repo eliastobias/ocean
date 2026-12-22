@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UroDecision CDSS - Fisiologia Computacional e Apoio à Decisão Clínica</title>
+  <style>
+    :root {
+      --primary: #1f4e78;
+      --secondary: #2b6cb0;
+      --bg: #f0f4f8;
+      --border: #cbd5e1;
+      --text: #1e293b;
+    }
+    body {
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+    .panel {
+      background: #fff;
+      padding: 22px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+    h2, h3, h4 { color: var(--primary); margin-top: 0; }
+    .section-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      font-weight: 700;
+      margin: 14px 0 8px 0;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 4px;
+    }
+    .form-group { margin-bottom: 10px; }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 3px; color: #334155; }
+    input, select {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      box-sizing: border-box;
+      font-size: 0.92rem;
+      color: #0f172a;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(31, 78, 120, 0.15);
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background 0.15s;
+    }
+    button:hover { background: #163a5c; }
+    button.print-btn { background: #15803d; }
+    button.print-btn:hover { background: #166534; }
+
+    /* Cabeçalho Institucional do Laudo */
+    .clinic-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    .clinic-info h1 {
+      margin: 0 0 4px 0;
+      font-size: 1.35rem;
+      color: var(--primary);
+    }
+    .clinic-info p {
+      margin: 0;
+      font-size: 0.84rem;
+      color: #475569;
+    }
+    .doc-badge {
+      text-align: right;
+      font-size: 0.82rem;
+      color: #475569;
+    }
+    .doc-badge strong {
+      display: block;
+      font-size: 0.95rem;
+      color: var(--primary);
+      margin-bottom: 2px;
+    }
+
+    .meta-grid {
+      background: #f8fafc;
+      padding: 12px 14px;
+      border-radius: 5px;
+      border: 1px solid #e2e8f0;
+      font-size: 0.88rem;
+      line-height: 1.65;
+      margin-bottom: 14px;
+    }
+    .alerta {
+      background: #fefce8;
+      border-left: 4px solid #eab308;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 0.86rem;
+      color: #854d0e;
+      display: none;
+    }
+    .alerta ul { margin: 4px 0 0 18px; padding: 0; }
+    .laudo-texto {
+      text-align: justify;
+      line-height: 1.55;
+      font-size: 0.94rem;
+      margin-bottom: 18px;
+    }
+    .laudo-texto p { margin: 0 0 10px 0; }
+
+    .canvas-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+    canvas {
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      max-width: 100%;
+      height: auto !important;
+    }
+
+    .signature-box {
+      margin-top: 34px;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .signature-line {
+      width: 280px;
+      border-top: 1px solid #334155;
+      text-align: center;
+      padding-top: 6px;
+      font-size: 0.86rem;
+      color: #1e293b;
+    }
+
+    .references-box {
+      margin-top: 22px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      color: #475569;
+      line-height: 1.45;
+    }
+    .disclaimer {
+      margin-top: 12px;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 0.75rem;
+      color: #64748b;
+      text-align: center;
+    }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .container { display: block; max-width: 100%; }
+      .no-print { display: none !important; }
+      .panel { box-shadow: none; padding: 0; }
+      canvas { break-inside: avoid; page-break-inside: avoid; }
+      .signature-box { break-inside: avoid; }
+      @page { size: A4; margin: 1.4cm; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Painel Lateral de Controle -->
+  <div class="panel no-print">
+    <h3 style="margin-bottom: 4px;">UroDecision CDSS</h3>
+    <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 12px;">Fisiologia Computacional & Apoio à Decisão</div>
+
+    <div class="section-title">Identificação Institucional</div>
+    <div class="form-group">
+      <label for="clinica">Clínica / Serviço</label>
+      <input type="text" id="clinica" value="Instituto de Urologia e Saúde Funcional" oninput="atualizarTudo()">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="medico">Médico Responsável</label>
+        <input type="text" id="medico" value="Dr. Carlos Eduardo Mendes" oninput="atualizarTudo()">
+      </div>
+      <div class="form-group">
+        <label for="crm">CRM / RQE</label>
+        <input type="text" id="crm" value="CRM-MG 45.120 | RQE 18.900" oninput="atualizarTudo()">
+      </div>
+    </div>
+
+    <div class="section-title">Dados do Paciente</div>
+    <div class="form-group">
+      <label for="nome">Nome Completo</label>
+      <input type="text" id="nome" value="João da Silva" oninput="atualizarTudo()">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="idade">Idade (anos)</label>
+        <input type="number" id="idade" value="64" min="1" max="120" oninput="atualizarTudo()">
+      </div>
+      <div class="form-group">
+        <label for="sexo">Sexo Biológico</label>
+        <select id="sexo" onchange="atualizarTudo()">
+          <option value="M">Masculino</option>
+          <option value="F">Feminino</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-title">Parâmetros de Fluxometria</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="qmax">Qmax (mL/s)</label>
+        <input type="number" id="qmax" value="9.5" step="0.1" min="0" oninput="atualizarTudo()">
+      </div>
+      <div class="form-group">
+        <label for="vol_urinado">Vol. Urinado (mL)</label>
+        <input type="number" id="vol_urinado" value="240" step="1" min="0" oninput="atualizarTudo()">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="rpm">RPM (mL)</label>
+        <input type="number" id="rpm" value="45" step="1" min="0" oninput="atualizarTudo()">
+      </div>
+      <div class="form-group">
+        <label for="exibir_siroky">Nomograma Siroky</label>
+        <select id="exibir_siroky" onchange="atualizarTudo()">
+          <option value="auto">Auto (Homens)</option>
+          <option value="sim">Sempre Exibir</option>
+          <option value="nao">Ocultar</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-title">Pressão-Fluxo (Urodinâmica)</div>
+    <div class="form-group">
+      <label for="pdet">Pdet@Qmax (cmH₂O) <small>(vazio = fluxometria simples)</small></label>
+      <input type="number" id="pdet" value="68" step="1" placeholder="Ex: 68" oninput="atualizarTudo()">
+    </div>
+
+    <button type="button" onclick="atualizarTudo()">Recalcular Modelos</button>
+    <button type="button" class="print-btn" onclick="window.print()">Imprimir / Exportar PDF</button>
+  </div>
+
+  <!-- Área do Laudo Médico -->
+  <div class="panel" id="area-laudo">
+    <div class="clinic-header">
+      <div class="clinic-info">
+        <h1 id="header-clinica">Instituto de Urologia e Saúde Funcional</h1>
+        <p id="header-medico">Responsável Técnico: Dr. Carlos Eduardo Mendes — CRM-MG 45.120 | RQE 18.900</p>
+      </div>
+      <div class="doc-badge">
+        <strong>AVALIAÇÃO FUNCIONAL UROLÓGICA</strong>
+        <span id="header-data"></span>
+      </div>
+    </div>
+
+    <div class="meta-grid" id="meta-dados"></div>
+    <div class="alerta" id="box-alertas"></div>
+    <div class="laudo-texto" id="texto-laudo"></div>
+
+    <div class="canvas-container">
+      <canvas id="canvas-liverpool" width="1240" height="720"></canvas>
+      <canvas id="canvas-siroky" width="1240" height="720"></canvas>
+      <canvas id="canvas-ics" width="1240" height="720"></canvas>
+    </div>
+
+    <div class="signature-box">
+      <div class="signature-line" id="assinatura-medico">
+        <strong>Dr. Carlos Eduardo Mendes</strong><br>
+        CRM-MG 45.120 | RQE 18.900
+      </div>
+    </div>
+
+    <div class="references-box">
+      <strong>Referências dos Modelos Computacionais:</strong><br>
+      1. <em>Nomograma de Liverpool:</em> Haylen BT, Ashby D, Sutherst JR, Frazer MI, West CR. Maximum and average urine flow rates in normal male and female populations—the Liverpool nomograms. Br J Urol. 1989;64(1):30-38.<br>
+      2. <em>Nomograma de Siroky:</em> Siroky MB, Olsson CA, Krane RJ. The flow rate nomogram: I. Development. J Urol. 1979;122(5):665-668.<br>
+      3. <em>Índices BOOI / BCI e Nomograma Pressão-Fluxo:</em> Griffiths D, Höfner K, van Mastrigt R, Rollema HJ, Spångberg A, Gleason D. Standardization of terminology of lower urinary tract function: pressure-flow studies of voiding, urethral resistance, and urethral obstruction. Neurourol Urodyn. 1997;16(1):1-18.
+    </div>
+
+    <div class="disclaimer">
+      This is for informational purposes only. For medical advice or diagnosis, consult a professional. AI responses may include mistakes.
+    </div>
+  </div>
+</div>
+
+<script>
+let estado = {
+  clinica: "",
+  medico: "",
+  crm: "",
+  nome: "João da Silva",
+  idade: 64,
+  sexo: "M",
+  qmax: 9.5,
+  volUrinado: 240,
+  rpm: 45,
+  pdet: 68,
+  volTotal: 285,
+  bve: 84.2,
+  booi: 49,
+  bci: 115.5,
+  sirokyZona: ""
+};
+
+function mapRange(val, inMin, inMax, outMin, outMax) {
+  return ((val - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin;
+}
+
+function interpolarCurva(x, pontos) {
+  if (x <= pontos[0][0]) return pontos[0][1];
+  if (x >= pontos[pontos.length - 1][0]) return pontos[pontos.length - 1][1];
+  for (let i = 0; i < pontos.length - 1; i++) {
+    const [x0, y0] = pontos[i];
+    const [x1, y1] = pontos[i + 1];
+    if (x >= x0 && x <= x1) {
+      const t = (x - x0) / (x1 - x0);
+      return y0 + t * (y1 - y0);
+    }
+  }
+  return pontos[0][1];
+}
+
+// Curvas de referência do Nomograma de Siroky (Volume Vesical Total mL vs Qmax mL/s)
+const SIROKY_CURVAS = {
+  media: [[50, 12.5], [100, 17.5], [150, 21.5], [200, 24.5], [250, 26.8], [300, 28.5], [350, 29.8], [400, 30.8], [450, 31.4], [500, 31.8]],
+  sd1:   [[50, 8.5],  [100, 12.5], [150, 15.8], [200, 18.2], [250, 20.0], [300, 21.4], [350, 22.5], [400, 23.3], [450, 23.8], [500, 24.2]],
+  sd2:   [[50, 5.0],  [100, 8.0],  [150, 10.5], [200, 12.5], [250, 14.0], [300, 15.1], [350, 16.0], [400, 16.6], [450, 17.0], [500, 17.3]]
+};
+
+function atualizarTudo() {
+  estado.clinica = document.getElementById("clinica").value || "Clínica Urológica";
+  estado.medico = document.getElementById("medico").value || "Médico Assistente";
+  estado.crm = document.getElementById("crm").value || "";
+  estado.nome = document.getElementById("nome").value || "Não informado";
+  estado.idade = parseFloat(document.getElementById("idade").value) || 50;
+  estado.sexo = document.getElementById("sexo").value;
+  estado.qmax = parseFloat(document.getElementById("qmax").value) || 0;
+  estado.volUrinado = parseFloat(document.getElementById("vol_urinado").value) || 0;
+  estado.rpm = parseFloat(document.getElementById("rpm").value) || 0;
+
+  const pdetRaw = document.getElementById("pdet").value;
+  estado.pdet = pdetRaw !== "" ? parseFloat(pdetRaw) : null;
+
+  estado.volTotal = estado.volUrinado + estado.rpm;
+  estado.bve = estado.volTotal > 0 ? (estado.volUrinado / estado.volTotal) * 100 : 0;
+
+  // Atualiza Cabeçalho Institucional e Assinatura
+  document.getElementById("header-clinica").textContent = estado.clinica;
+  document.getElementById("header-medico").textContent = `Responsável Técnico: ${estado.medico}${estado.crm ? ' — ' + estado.crm : ''}`;
+  document.getElementById("assinatura-medico").innerHTML = `<strong>${estado.medico}</strong><br>${estado.crm}`;
+
+  const hoje = new Date();
+  document.getElementById("header-data").textContent = `Data: ${hoje.toLocaleDateString('pt-BR')}`;
+
+  // Avaliação Siroky
+  const qSd1 = interpolarCurva(estado.volTotal, SIROKY_CURVAS.sd1);
+  const qSd2 = interpolarCurva(estado.volTotal, SIROKY_CURVAS.sd2);
+  if (estado.qmax < qSd2) {
+    estado.sirokyZona = "abaixo de -2 DP (alta probabilidade de obstrução infravesical)";
+  } else if (estado.qmax < qSd1) {
+    estado.sirokyZona = "entre -1 DP e -2 DP (faixa limítrofe / suspeita de obstrução)";
+  } else {
+    estado.sirokyZona = "acima de -1 DP (faixa de normalidade populacional)";
+  }
+
+  // Alertas Técnicos
+  let alertas = [];
+  if (estado.volUrinado < 150) {
+    alertas.push("Volume urinado inferior a 150 mL: baixa representatividade fisiológica nos nomogramas de fluxo.");
+  }
+  if (estado.volUrinado > 500) {
+    alertas.push("Volume urinado superior a 500 mL: possível hiperdistensão vesical com redução secundária da contratilidade.");
+  }
+  if (estado.bve < 80) {
+    alertas.push(`Eficiência de esvaziamento reduzida (${estado.bve.toFixed(1)}%): resíduo pós-miccional elevado.`);
+  }
+
+  const boxAlertas = document.getElementById("box-alertas");
+  if (alertas.length > 0) {
+    boxAlertas.style.display = "block";
+    boxAlertas.innerHTML = "<strong>Observações Técnicas de Qualidade:</strong><ul>" + alertas.map(a => `<li>${a}</li>`).join("") + "</ul>";
+  } else {
+    boxAlertas.style.display = "none";
+  }
+
+  // Controle de exibição do Nomograma de Siroky
+  const modoSiroky = document.getElementById("exibir_siroky").value;
+  const mostrarSiroky = modoSiroky === "sim" || (modoSiroky === "auto" && estado.sexo === "M");
+  const canvasSiroky = document.getElementById("canvas-siroky");
+  canvasSiroky.style.display = mostrarSiroky ? "block" : "none";
+
+  // Texto do Laudo
+  let textoLaudo = `<p>Urofluxometria realizada com volume urinado de <strong>${estado.volUrinado.toFixed(0)} mL</strong> e resíduo pós-miccional de <strong>${estado.rpm.toFixed(0)} mL</strong> (Volume vesical total de ${estado.volTotal.toFixed(0)} mL; Eficiência de esvaziamento vesical de <strong>${estado.bve.toFixed(1)}%</strong>). O fluxo máximo (Qmax) registrado foi de <strong>${estado.qmax.toFixed(1)} mL/s</strong>.</p>`;
+
+  if (mostrarSiroky) {
+    textoLaudo += `<p>No Nomograma de Siroky (relacionando o volume vesical total de ${estado.volTotal.toFixed(0)} mL ao Qmax), o paciente situa-se <strong>${estado.sirokyZona}</strong>.</p>`;
+  }
+
+  let metaHtml = `<strong>Paciente:</strong> ${estado.nome} &nbsp;|&nbsp; <strong>Idade:</strong> ${estado.idade} anos &nbsp;|&nbsp; <strong>Sexo:</strong> ${estado.sexo === 'M' ? 'Masculino' : 'Feminino'}<br>
+                  <strong>Qmax:</strong> ${estado.qmax.toFixed(1)} mL/s &nbsp;|&nbsp; <strong>Vol. Urinado:</strong> ${estado.volUrinado.toFixed(0)} mL &nbsp;|&nbsp; <strong>RPM:</strong> ${estado.rpm.toFixed(0)} mL &nbsp;|&nbsp; <strong>Vol. Total:</strong> ${estado.volTotal.toFixed(0)} mL &nbsp;|&nbsp; <strong>BVE:</strong> ${estado.bve.toFixed(1)}%`;
+
+  const canvasICS = document.getElementById("canvas-ics");
+  if (estado.pdet !== null && !isNaN(estado.pdet)) {
+    estado.booi = estado.pdet - 2 * estado.qmax;
+    estado.bci = estado.pdet + 5 * estado.qmax;
+
+    let classObs = estado.booi < 20 ? "Ausência de obstrução infravesical (BOOI < 20)"
+                 : estado.booi <= 40 ? "Zona equívoca / indeterminada para obstrução (20 ≤ BOOI ≤ 40)"
+                 : "Compatível com obstrução infravesical (BOOI > 40)";
+
+    let classCont = estado.bci < 100 ? "Contratilidade detrusora fraca (BCI < 100)"
+                  : estado.bci <= 150 ? "Contratilidade detrusora normal (100 ≤ BCI ≤ 150)"
+                  : "Contratilidade detrusora forte (BCI > 150)";
+
+    metaHtml += `<br><strong>Pdet@Qmax:</strong> ${estado.pdet.toFixed(0)} cmH₂O &nbsp;|&nbsp; <strong>BOOI:</strong> ${estado.booi.toFixed(1)} &nbsp;|&nbsp; <strong>BCI:</strong> ${estado.bci.toFixed(1)}`;
+    textoLaudo += `<p>No estudo fluxo-pressão, observou-se pressão do detrusor no fluxo máximo (Pdet@Qmax) de <strong>${estado.pdet.toFixed(0)} cmH₂O</strong>. O Índice de Obstrução Infravesical (BOOI) calculado foi de <strong>${estado.booi.toFixed(1)}</strong> (${classObs}). O Índice de Contratilidade Vesical (BCI) foi de <strong>${estado.bci.toFixed(1)}</strong> (${classCont}).</p>`;
+    canvasICS.style.display = "block";
+    desenharICS();
+  } else {
+    estado.booi = null;
+    estado.bci = null;
+    canvasICS.style.display = "none";
+  }
+
+  document.getElementById("meta-dados").innerHTML = metaHtml;
+  document.getElementById("texto-laudo").innerHTML = textoLaudo;
+
+  desenharLiverpool();
+  if (mostrarSiroky) desenharSiroky();
+}
+
+function desenharRodapeGrafico(ctx, W, H, textoRef) {
+  ctx.fillStyle = "#64748b";
+  ctx.textAlign = "right";
+  ctx.font = "italic 15px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText(textoRef, W - 30, H - 12);
+}
+
+// 1. NOMOGRAMA DE LIVERPOOL
+function desenharLiverpool() {
+  const canvas = document.getElementById("canvas-liverpool");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const pad = { left: 110, right: 90, top: 75, bottom: 95 };
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  const maxV = 600;
+  const maxQ = Math.max(50, Math.ceil((estado.qmax + 10) / 10) * 10);
+
+  const mapX = (v) => mapRange(v, 0, maxV, pad.left, W - pad.right);
+  const mapY = (q) => mapRange(q, 0, maxQ, H - pad.bottom, pad.top);
+
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 2;
+  ctx.font = "19px 'Segoe UI', Arial, sans-serif";
+
+  for (let v = 0; v <= maxV; v += 100) {
+    const x = mapX(v);
+    ctx.beginPath();
+    ctx.moveTo(x, pad.top);
+    ctx.lineTo(x, H - pad.bottom);
+    ctx.stroke();
+
+    ctx.fillStyle = "#475569";
+    ctx.textAlign = "center";
+    ctx.fillText(v.toString(), x, H - pad.bottom + 28);
+  }
+
+  for (let q = 0; q <= maxQ; q += 10) {
+    const y = mapY(q);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(W - pad.right, y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#475569";
+    ctx.textAlign = "right";
+    ctx.fillText(q.toString(), pad.left - 16, y + 6);
+  }
+
+  ctx.fillStyle = "#1f4e78";
+  ctx.textAlign = "center";
+  ctx.font = "bold 25px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText(`Nomograma de Liverpool (${estado.sexo === 'M' ? 'Masculino' : 'Feminino'} — ${estado.idade} anos)`, W / 2, 42);
+
+  ctx.fillStyle = "#334155";
+  ctx.font = "21px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText("Volume Urinado (mL)", W / 2, H - 36);
+
+  ctx.save();
+  ctx.translate(32, H / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText("Fluxo Máximo - Qmax (mL/s)", 0, 0);
+  ctx.restore();
+
+  const percentis = [
+    { label: "P5",  z: -1.645, cor: "#64748b", peso: 2,   dash: [8, 6] },
+    { label: "P10", z: -1.282, cor: "#dc2626", peso: 3.2, dash: [10, 6] },
+    { label: "P25", z: -0.674, cor: "#64748b", peso: 2,   dash: [8, 6] },
+    { label: "P50", z:  0.0,   cor: "#1f4e78", peso: 4,   dash: [] },
+    { label: "P75", z:  0.674, cor: "#64748b", peso: 2,   dash: [8, 6] },
+    { label: "P90", z:  1.282, cor: "#64748b", peso: 2,   dash: [8, 6] },
+    { label: "P95", z:  1.645, cor: "#64748b", peso: 2,   dash: [8, 6] }
+  ];
+
+  percentis.forEach(perc => {
+    ctx.save();
+    ctx.strokeStyle = perc.cor;
+    ctx.lineWidth = perc.peso;
+    ctx.setLineDash(perc.dash);
+    ctx.beginPath();
+
+    let lastY = 0;
+    for (let v = 10; v <= maxV; v += 10) {
+      const mediaSqrt = estado.sexo === "M"
+        ? 2.37 + 0.18 * Math.sqrt(v) - 0.014 * estado.idade
+        : 1.66 + 0.18 * Math.sqrt(v);
+      const sd = estado.sexo === "M" ? 0.69 : 0.72;
+      const sqrtQ = Math.max(0, mediaSqrt + perc.z * sd);
+      const q = sqrtQ * sqrtQ;
+      lastY = mapY(q);
+      if (v === 10) ctx.moveTo(mapX(v), lastY);
+      else ctx.lineTo(mapX(v), lastY);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = perc.cor;
+    ctx.textAlign = "left";
+    ctx.font = "bold 17px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText(perc.label, mapX(maxV) + 10, lastY + 6);
+  });
+
+  const px = mapX(Math.min(maxV, estado.volUrinado));
+  const py = mapY(estado.qmax);
+
+  ctx.fillStyle = "#dc2626";
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(px, py, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  const labelTxt = `${estado.volUrinado} mL | ${estado.qmax} mL/s`;
+  ctx.font = "bold 18px 'Segoe UI', Arial, sans-serif";
+  const boxW = ctx.measureText(labelTxt).width + 24;
+  const boxX = Math.min(W - pad.right - boxW, px + 16);
+  const boxY = Math.max(pad.top + 8, py - 46);
+
+  ctx.fillStyle = "#fefce8";
+  ctx.strokeStyle = "#dc2626";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(boxX, boxY, boxW, 34, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#0f172a";
+  ctx.textAlign = "left";
+  ctx.fillText(labelTxt, boxX + 12, boxY + 23);
+
+  desenharRodapeGrafico(ctx, W, H, "Ref.: Haylen BT et al., Br J Urol 1989; 64:30-38 (Liverpool Nomograms)");
+}
+
+// 2. NOMOGRAMA DE SIROKY (Volume Vesical Total vs Qmax)
+function desenharSiroky() {
+  const canvas = document.getElementById("canvas-siroky");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const pad = { left: 110, right: 110, top: 75, bottom: 95 };
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  const maxV = 550;
+  const maxQ = Math.max(40, Math.ceil((estado.qmax + 10) / 5) * 5);
+
+  const mapX = (v) => mapRange(v, 0, maxV, pad.left, W - pad.right);
+  const mapY = (q) => mapRange(q, 0, maxQ, H - pad.bottom, pad.top);
+
+  // Sombreamento das zonas de Siroky entre 50 mL e 500 mL
+  const vols = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500];
+
+  // Zona Normal (> -1 DP)
+  ctx.fillStyle = "rgba(220, 252, 231, 0.55)";
+  ctx.beginPath();
+  vols.forEach((v, idx) => {
+    const x = mapX(v);
+    const y = mapY(interpolarCurva(v, SIROKY_CURVAS.sd1));
+    if (idx === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.lineTo(mapX(500), mapY(maxQ));
+  ctx.lineTo(mapX(50), mapY(maxQ));
+  ctx.closePath();
+  ctx.fill();
+
+  // Zona Limítrofe (-1 DP a -2 DP)
+  ctx.fillStyle = "rgba(254, 249, 195, 0.75)";
+  ctx.beginPath();
+  vols.forEach((v, idx) => {
+    const x = mapX(v);
+    const y = mapY(interpolarCurva(v, SIROKY_CURVAS.sd1));
+    if (idx === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  for (let i = vols.length - 1; i >= 0; i--) {
+    const v = vols[i];
+    ctx.lineTo(mapX(v), mapY(interpolarCurva(v, SIROKY_CURVAS.sd2)));
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Zona Obstruída (< -2 DP)
+  ctx.fillStyle = "rgba(254, 226, 226, 0.65)";
+  ctx.beginPath();
+  vols.forEach((v, idx) => {
+    const x = mapX(v);
+    const y = mapY(interpolarCurva(v, SIROKY_CURVAS.sd2));
+    if (idx === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.lineTo(mapX(500), mapY(0));
+  ctx.lineTo(mapX(50), mapY(0));
+  ctx.closePath();
+  ctx.fill();
+
+  // Grade
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1.8;
+  ctx.font = "19px 'Segoe UI', Arial, sans-serif";
+
+  for (let v = 0; v <= maxV; v += 50) {
+    const x = mapX(v);
+    ctx.beginPath();
+    ctx.moveTo(x, pad.top);
+    ctx.lineTo(x, H - pad.bottom);
+    ctx.stroke();
+
+    ctx.fillStyle = "#475569";
+    ctx.textAlign = "center";
+    ctx.fillText(v.toString(), x, H - pad.bottom + 28);
+  }
+
+  for (let q = 0; q <= maxQ; q += 5) {
+    const y = mapY(q);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(W - pad.right, y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#475569";
+    ctx.textAlign = "right";
+    ctx.fillText(q.toString(), pad.left - 16, y + 6);
+  }
+
+  // Desenha as 3 curvas de Siroky
+  const linhasSiroky = [
+    { key: "media", label: "Média (0 DP)", cor: "#1f4e78", peso: 3.5, dash: [] },
+    { key: "sd1",   label: "-1 DP",        cor: "#ca8a04", peso: 3.2, dash: [10, 6] },
+    { key: "sd2",   label: "-2 DP",        cor: "#dc2626", peso: 3.5, dash: [] }
+  ];
+
+  linhasSiroky.forEach(item => {
+    const pts = SIROKY_CURVAS[item.key];
+    ctx.save();
+    ctx.strokeStyle = item.cor;
+    ctx.lineWidth = item.peso;
+    ctx.setLineDash(item.dash);
+    ctx.beginPath();
+    pts.forEach(([v, q], idx) => {
+      if (idx === 0) ctx.moveTo(mapX(v), mapY(q));
+      else ctx.lineTo(mapX(v), mapY(q));
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    const [lastV, lastQ] = pts[pts.length - 1];
+    ctx.fillStyle = item.cor;
+    ctx.textAlign = "left";
+    ctx.font = "bold 17px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText(item.label, mapX(lastV) + 10, mapY(lastQ) + 6);
+  });
+
+  // Rótulos internos das regiões
+  ctx.font = "bold 18px 'Segoe UI', Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#166534";
+  ctx.fillText("FAIXA NORMAL (> -1 DP)", mapX(180), mapY(33));
+  ctx.fillStyle = "#991b1b";
+  ctx.fillText("PROVÁVEL OBSTRUÇÃO (< -2 DP)", mapX(240), mapY(7));
+
+  // Títulos
+  ctx.fillStyle = "#1f4e78";
+  ctx.textAlign = "center";
+  ctx.font = "bold 25px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText("Nomograma de Siroky (Volume Vesical Total vs. Qmax)", W / 2, 42);
+
+  ctx.fillStyle = "#334155";
+  ctx.font = "21px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText("Volume Vesical Total = Vol. Urinado + RPM (mL)", W / 2, H - 36);
+
+  ctx.save();
+  ctx.translate(32, H / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText("Fluxo Máximo - Qmax (mL/s)", 0, 0);
+  ctx.restore();
+
+  // Ponto do Paciente (usa Volume Total no eixo X)
+  const px = mapX(Math.min(maxV, estado.volTotal));
+  const py = mapY(estado.qmax);
+
+  ctx.fillStyle = "#1d4ed8";
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(px, py, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  const labelTxt = `V.Total=${estado.volTotal} mL | Qmax=${estado.qmax} mL/s`;
+  ctx.font = "bold 18px 'Segoe UI', Arial, sans-serif";
+  const boxW = ctx.measureText(labelTxt).width + 24;
+  const boxX = Math.min(W - pad.right - boxW, px + 16);
+  const boxY = Math.max(pad.top + 8, py - 46);
+
+  ctx.fillStyle = "#eff6ff";
+  ctx.strokeStyle = "#1d4ed8";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(boxX, boxY, boxW, 34, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#0f172a";
+  ctx.textAlign = "left";
+  ctx.fillText(labelTxt, boxX + 12, boxY + 23);
+
+  desenharRodapeGrafico(ctx, W, H, "Ref.: Siroky MB, Olsson CA, Krane RJ, J Urol 1979; 122(5):665-668");
+}
+
+// 3. NOMOGRAMA PRESSÃO-FLUXO (ICS)
+function desenharICS() {
+  if (estado.pdet === null) return;
+  const canvas = document.getElementById("canvas-ics");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const pad = { left: 110, right: 60, top: 75, bottom: 95 };
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  const maxQ = 40;
+  const maxP = Math.max(140, Math.ceil((estado.pdet + 20) / 20) * 20);
+
+  const mapX = (q) => mapRange(q, 0, maxQ, pad.left, W - pad.right);
+  const mapY = (pdet) => mapRange(pdet, 0, maxP, H - pad.bottom, pad.top);
+
+  // Zona Verde (BOOI < 20)
+  ctx.fillStyle = "rgba(220, 252, 231, 0.7)";
+  ctx.beginPath();
+  ctx.moveTo(mapX(0), mapY(0));
+  ctx.lineTo(mapX(maxQ), mapY(0));
+  ctx.lineTo(mapX(maxQ), mapY(2 * maxQ + 20));
+  ctx.lineTo(mapX(0), mapY(20));
+  ctx.closePath();
+  ctx.fill();
+
+  // Zona Amarela (20 <= BOOI <= 40)
+  ctx.fillStyle = "rgba(254, 249, 195, 0.85)";
+  ctx.beginPath();
+  ctx.moveTo(mapX(0), mapY(20));
+  ctx.lineTo(mapX(maxQ), mapY(2 * maxQ + 20));
+  ctx.lineTo(mapX(maxQ), mapY(2 * maxQ + 40));
+  ctx.lineTo(mapX(0), mapY(40));
+  ctx.closePath();
+  ctx.fill();
+
+  // Zona Vermelha (BOOI > 40)
+  ctx.fillStyle = "rgba(254, 226, 226, 0.7)";
+  ctx.beginPath();
+  ctx.moveTo(mapX(0), mapY(40));
+  ctx.lineTo(mapX(maxQ), mapY(2 * maxQ + 40));
+  ctx.lineTo(mapX(maxQ), mapY(maxP));
+  ctx.lineTo(mapX(0), mapY(maxP));
+  ctx.closePath();
+  ctx.fill();
+
+  // Grade
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1.8;
+  ctx.font = "19px 'Segoe UI', Arial, sans-serif";
+
+  for (let q = 0; q <= maxQ; q += 5) {
+    const x = mapX(q);
+    ctx.beginPath();
+    ctx.moveTo(x, pad.top);
+    ctx.lineTo(x, H - pad.bottom);
+    ctx.stroke();
+
+    ctx.fillStyle = "#475569";
+    ctx.textAlign = "center";
+    ctx.fillText(q.toString(), x, H - pad.bottom + 28);
+  }
+
+  for (let pr = 0; pr <= maxP; pr += 20) {
+    const y = mapY(pr);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(W - pad.right, y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#475569";
+    ctx.textAlign = "right";
+    ctx.fillText(pr.toString(), pad.left - 16, y + 6);
+  }
+
+  // Fronteiras BOOI
+  ctx.strokeStyle = "#16a34a";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(mapX(0), mapY(20));
+  ctx.lineTo(mapX(maxQ), mapY(2 * maxQ + 20));
+  ctx.stroke();
+
+  ctx.strokeStyle = "#dc2626";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(mapX(0), mapY(40));
+  ctx.lineTo(mapX(maxQ), mapY(2 * maxQ + 40));
+  ctx.stroke();
+
+  // Linhas de Contratilidade (BCI = 100 e BCI = 150)
+  ctx.save();
+  ctx.strokeStyle = "#1e40af";
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([8, 8]);
+  ctx.beginPath();
+  ctx.moveTo(mapX(0), mapY(100));
+  ctx.lineTo(mapX(20), mapY(0));
+  ctx.stroke();
+
+  ctx.setLineDash([16, 6, 4, 6]);
+  ctx.beginPath();
+  ctx.moveTo(mapX(0), mapY(150));
+  ctx.lineTo(mapX(30), mapY(0));
+  ctx.stroke();
+  ctx.restore();
+
+  // Rótulos das zonas
+  ctx.textAlign = "left";
+  ctx.font = "bold 19px 'Segoe UI', Arial, sans-serif";
+  ctx.fillStyle = "#991b1b";
+  ctx.fillText("OBSTRUÍDO (BOOI > 40)", mapX(2), mapY(115));
+  ctx.fillStyle = "#854d0e";
+  ctx.fillText("EQUÍVOCO", mapX(22), mapY(72));
+  ctx.fillStyle = "#166534";
+  ctx.fillText("NÃO OBSTRUÍDO (BOOI < 20)", mapX(18), mapY(25));
+
+  ctx.fillStyle = "#1e40af";
+  ctx.font = "17px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText("BCI = 100", mapX(13.5), mapY(36));
+  ctx.fillText("BCI = 150", mapX(23.5), mapY(36));
+
+  // Títulos
+  ctx.fillStyle = "#1f4e78";
+  ctx.textAlign = "center";
+  ctx.font = "bold 25px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText("Nomograma Pressão-Fluxo (Padrão ICS)", W / 2, 42);
+
+  ctx.fillStyle = "#334155";
+  ctx.font = "21px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText("Fluxo Máximo - Qmax (mL/s)", W / 2, H - 36);
+
+  ctx.save();
+  ctx.translate(32, H / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText("Pressão do Detrusor - Pdet@Qmax (cmH₂O)", 0, 0);
+  ctx.restore();
+
+  // Ponto do Paciente
+  const px = mapX(Math.min(maxQ, estado.qmax));
+  const py = mapY(estado.pdet);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(px, py, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  const labelTxt = `Qmax=${estado.qmax} | Pdet=${estado.pdet}`;
+  ctx.font = "bold 18px 'Segoe UI', Arial, sans-serif";
+  const boxW = ctx.measureText(labelTxt).width + 24;
+  const boxX = Math.min(W - pad.right - boxW, px + 16);
+  const boxY = Math.max(pad.top + 8, py - 46);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(boxX, boxY, boxW, 34, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#0f172a";
+  ctx.textAlign = "left";
+  ctx.fillText(labelTxt, boxX + 12, boxY + 23);
+
+  desenharRodapeGrafico(ctx, W, H, "Ref.: Griffiths D et al., Neurourol Urodyn 1997; 16(1):1-18 (ICS Pressure-Flow Nomogram)");
+}
+
+window.onload = atualizarTudo;
+</script>
+</body>
+</html>
