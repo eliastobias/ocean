@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neuroplasticidade, Morfologia Neuronal 3D e Sonificação (p5.js)</title>
+  <script src="js/p5.min.js"></script>
+  <script>
+    if (typeof p5 === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"><\/script>');
+    }
+  </script>
+  <script src="js/p5.sound.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #060a14;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .header {
+      max-width: 1020px;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 9px 15px;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    button:hover { background: #1e293b; }
+    button.active-normal { background: #059669; border-color: #10b981; color: #fff; }
+    button.active-estresse { background: #d97706; border-color: #f59e0b; color: #fff; }
+    button.active-depressao { background: #dc2626; border-color: #ef4444; color: #fff; }
+    button.action { background: #2563eb; border-color: #3b82f6; color: #fff; }
+    button.action:hover { background: #1d4ed8; }
+    button.sound-on { background: #7c3aed; border-color: #8b5cf6; color: #fff; }
+    #canvas-container {
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+      border: 1px solid #1e293b;
+    }
+    .panel-info {
+      max-width: 1020px;
+      width: 100%;
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 14px 18px;
+      box-sizing: border-box;
+    }
+    @media (max-width: 768px) {
+      .panel-info { grid-template-columns: 1fr; }
+    }
+    .desc {
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+    .metrics {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      border-left: 1px solid #1e293b;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+    .metrics span strong {
+      color: #f8fafc;
+    }
+    .hint {
+      max-width: 1020px;
+      width: 100%;
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-top: 8px;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="controls">
+      <button id="btn-normal" class="active-normal" onclick="mudarModo('normal')">1. Cérebro Normal</button>
+      <button id="btn-estresse" onclick="mudarModo('estresse')">2. Estresse</button>
+      <button id="btn-depressao" onclick="mudarModo('depressao')">3. Depressão</button>
+    </div>
+    <div class="controls">
+      <button id="btn-som" onclick="alternarSom()">🔇 Ativar Som</button>
+      <button class="action" onclick="dispararEstimulo()">Aplicar Estímulo Sináptico</button>
+      <button id="btn-cortex" onclick="alternarCortex()">Ocultar/Mostrar Córtex</button>
+    </div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <div class="panel-info">
+    <div class="desc" id="descricao-modelo"></div>
+    <div class="metrics" id="metricas-modelo"></div>
+  </div>
+  <div class="hint">Interação 3D: Arraste com o botão esquerdo para girar • Scroll para zoom • Botão direito para mover</div>
+
+  <script>
+    let modo = "normal";
+    let mostrarCortex = true;
+    let neuronios = [];
+    let potenciaisAcao = [];
+
+    // Parâmetros morfológicos interpolados
+    let fatorArborizacao = 1.0;
+    let densidadeEspinhos = 1.0;
+
+    // Variáveis do sistema de áudio (p5.sound + fallback Web Audio API nativa)
+    let somAtivo = false;
+    let motorAudio = null;
+    let oscAmbiente = null;
+    let oscSpike = null;
+    let envSpike = null;
+    let audioCtxNativo = null;
+    let oscNativoDrone = null;
+    let gainNativoDrone = null;
+
+    const infoEstados = {
+      normal: {
+        desc: "<strong>Cérebro Normal (Arborização Dendrítica Íntegra e Ritmo Alfa):</strong> Neurônios piramidais apresentam árvore dendrítica extensa, alta densidade de espinhos sinápticos e disparos rítmicos (sonificados em escalas harmônicas suaves sobre um fundo Alfa de 220 Hz).",
+        metricas: `
+          <span><strong>Arborização Dendrítica:</strong> 100% (Íntegra)</span>
+          <span><strong>Espinhos Sinápticos:</strong> Alta densidade</span>
+          <span><strong>Sonificação:</strong> Ritmo Alfa / Spikes harmônicos</span>
+        `
+      },
+      estresse: {
+        desc: "<strong>Estresse (Hiperexcitabilidade e Ritmo Beta Alto):</strong> Exposição a glicocorticoides gera descargas rápidas e desordenadas (pulsos agudos e acelerados), iniciando o encurtamento dos dendritos apicais no córtex pré-frontal.",
+        metricas: `
+          <span><strong>Arborização Dendrítica:</strong> ~72% (Retração apical)</span>
+          <span><strong>Espinhos Sinápticos:</strong> Instáveis / Hiperativos</span>
+          <span><strong>Sonificação:</strong> Ritmo Beta tenso / Spikes rápidos</span>
+        `
+      },
+      depressao: {
+        desc: "<strong>Depressão (Atrofia Dendrítica e Ritmo Delta Lento):</strong> Redução de fatores neurotróficos (BDNF) leva à atrofia das ramificações dendríticas, perda de espinhos sinápticos e baixa taxa de disparos (pulso grave e esparso).",
+        metricas: `
+          <span><strong>Arborização Dendrítica:</strong> ~38% (Atrofia severa)</span>
+          <span><strong>Espinhos Sinápticos:</strong> Redução acentuada</span>
+          <span><strong>Sonificação:</strong> Ritmo Delta grave / Spikes raros</span>
+        `
+      }
+    };
+
+    function setup() {
+      const canvas = createCanvas(1020, 580, WEBGL);
+      canvas.parent("canvas-container");
+      camera(230, -140, 340, 0, 0, 0, 0, 1, 0);
+
+      construirRedeNeuronal();
+      mudarModo("normal");
+    }
+
+    function inicializarAudio() {
+      // 1. Tenta p5.sound se carregado
+      if (typeof p5 !== "undefined" && typeof p5.Oscillator === "function") {
+        try {
+          const ctx = getAudioContext();
+          if (ctx.state !== "running") ctx.resume();
+
+          if (!oscAmbiente) {
+            oscAmbiente = new p5.Oscillator("sine");
+            oscAmbiente.freq(220);
+            oscAmbiente.amp(0);
+            oscAmbiente.start();
+
+            oscSpike = new p5.Oscillator("triangle");
+            envSpike = new p5.Envelope();
+            envSpike.setADSR(0.005, 0.05, 0.0, 0.05);
+            envSpike.setRange(0.22, 0);
+            oscSpike.amp(envSpike);
+            oscSpike.start();
+          }
+          return "p5";
+        } catch (e) {
+          console.warn("p5.sound indisponível no contexto local, ativando Web Audio API nativa.");
+        }
+      }
+
+      // 2. Fallback Web Audio API nativa (100% compatível com abertura local file://)
+      if (!audioCtxNativo) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtxNativo = new AudioContext();
+
+        oscNativoDrone = audioCtxNativo.createOscillator();
+        gainNativoDrone = audioCtxNativo.createGain();
+        oscNativoDrone.type = "sine";
+        oscNativoDrone.frequency.value = 220;
+        gainNativoDrone.gain.value = 0.0001;
+
+        oscNativoDrone.connect(gainNativoDrone);
+        gainNativoDrone.connect(audioCtxNativo.destination);
+        oscNativoDrone.start();
+      }
+      if (audioCtxNativo.state !== "running") {
+        audioCtxNativo.resume();
+      }
+      return "nativo";
+    }
+
+    function alternarSom() {
+      motorAudio = inicializarAudio();
+      somAtivo = !somAtivo;
+
+      const btn = document.getElementById("btn-som");
+      if (somAtivo) {
+        btn.innerText = "🔊 Som Ativo (Desativar)";
+        btn.classList.add("sound-on");
+        tocarSpikeSonoro(523.25); // Bipe imediato de confirmação
+      } else {
+        btn.innerText = "🔇 Ativar Som";
+        btn.classList.remove("sound-on");
+        if (motorAudio === "p5" && oscAmbiente) {
+          oscAmbiente.amp(0, 0.1);
+        } else if (motorAudio === "nativo" && gainNativoDrone) {
+          gainNativoDrone.gain.setTargetAtTime(0.0001, audioCtxNativo.currentTime, 0.05);
+        }
+      }
+    }
+
+    function atualizarDroneAmbiente() {
+      if (!somAtivo) return;
+
+      let freqAlvo, ampAlvo, tipoOnda;
+      if (modo === "normal") {
+        tipoOnda = "sine";
+        freqAlvo = 220 + sin(frameCount * 0.14) * 4; // Ritmo Alfa suave
+        ampAlvo = 0.07;
+      } else if (modo === "estresse") {
+        tipoOnda = "sawtooth";
+        freqAlvo = 310 + sin(frameCount * 0.65) * 18; // Ritmo Beta agitado
+        ampAlvo = 0.045;
+      } else {
+        tipoOnda = "sine";
+        freqAlvo = 110 + sin(frameCount * 0.04) * 2; // Ritmo Delta lento e grave
+        ampAlvo = 0.09;
+      }
+
+      if (motorAudio === "p5" && oscAmbiente) {
+        oscAmbiente.setType(tipoOnda);
+        oscAmbiente.freq(freqAlvo, 0.08);
+        oscAmbiente.amp(ampAlvo, 0.15);
+      } else if (motorAudio === "nativo" && oscNativoDrone && gainNativoDrone) {
+        const agora = audioCtxNativo.currentTime;
+        oscNativoDrone.type = tipoOnda;
+        oscNativoDrone.frequency.setTargetAtTime(freqAlvo, agora, 0.08);
+        gainNativoDrone.gain.setTargetAtTime(ampAlvo, agora, 0.12);
+      }
+    }
+
+    function tocarSpikeSonoro(freqCustom) {
+      if (!somAtivo) return;
+
+      let freq = freqCustom;
+      if (!freq) {
+        if (modo === "normal") freq = random([440, 493.88, 554.37, 659.25]);
+        else if (modo === "estresse") freq = random(720, 1180);
+        else freq = random(150, 210);
+      }
+
+      if (motorAudio === "p5" && oscSpike && envSpike) {
+        oscSpike.freq(freq);
+        envSpike.play();
+        return;
+      }
+
+      if (motorAudio === "nativo" && audioCtxNativo) {
+        const agora = audioCtxNativo.currentTime;
+        const osc = audioCtxNativo.createOscillator();
+        const gain = audioCtxNativo.createGain();
+
+        osc.type = modo === "estresse" ? "sawtooth" : "triangle";
+        osc.frequency.setValueAtTime(freq, agora);
+
+        gain.gain.setValueAtTime(0.001, agora);
+        gain.gain.exponentialRampToValueAtTime(0.16, agora + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, agora + 0.11);
+
+        osc.connect(gain);
+        gain.connect(audioCtxNativo.destination);
+
+        osc.start(agora);
+        osc.stop(agora + 0.12);
+      }
+    }
+
+    function mudarModo(novoModo) {
+      modo = novoModo;
+      document.getElementById("btn-normal").className = modo === "normal" ? "active-normal" : "";
+      document.getElementById("btn-estresse").className = modo === "estresse" ? "active-estresse" : "";
+      document.getElementById("btn-depressao").className = modo === "depressao" ? "active-depressao" : "";
+
+      document.getElementById("descricao-modelo").innerHTML = infoEstados[modo].desc;
+      document.getElementById("metricas-modelo").innerHTML = infoEstados[modo].metricas;
+    }
+
+    function alternarCortex() {
+      mostrarCortex = !mostrarCortex;
+    }
+
+    function dispararEstimulo() {
+      let disparou = false;
+      for (let n of neuronios) {
+        if (modo === "depressao" && n.regiao === "frontal" && random() > 0.35) continue;
+        criarPotencialDeAcao(n, false);
+        disparou = true;
+      }
+      if (disparou) tocarSpikeSonoro();
+    }
+
+    function construirRedeNeuronal() {
+      neuronios = [];
+      const posicoes = [
+        { x: -38, y: -22, z: 78, regiao: "frontal" },
+        { x: 38, y: -22, z: 78, regiao: "frontal" },
+        { x: -52, y: 8, z: 58, regiao: "frontal" },
+        { x: 52, y: 8, z: 58, regiao: "frontal" },
+        { x: -46, y: -42, z: 5, regiao: "parietal" },
+        { x: 46, y: -42, z: 5, regiao: "parietal" },
+        { x: -64, y: -5, z: -10, regiao: "temporal" },
+        { x: 64, y: -5, z: -10, regiao: "temporal" },
+        { x: -24, y: 12, z: 12, regiao: "limbico" },
+        { x: 24, y: 12, z: 12, regiao: "limbico" },
+        { x: -36, y: -18, z: -76, regiao: "occipital" },
+        { x: 36, y: -18, z: -76, regiao: "occipital" }
+      ];
+
+      randomSeed(42);
+
+      for (let i = 0; i < posicoes.length; i++) {
+        const p = posicoes[i];
+        const soma = createVector(p.x, p.y, p.z);
+
+        const dendritos = [];
+        for (let t = 0; t < 5; t++) {
+          const dirBase = p5.Vector.random3D();
+          dirBase.add(soma.copy().normalize().mult(0.6)).normalize();
+          const ramos = [];
+          gerarGalhosDendriticos(soma, dirBase, 24, 3, ramos);
+          dendritos.push(ramos);
+        }
+
+        neuronios.push({
+          id: i,
+          soma: soma,
+          regiao: p.regiao,
+          dendritos: dendritos,
+          axonioPontos: [],
+          alvoId: (i + 2) % posicoes.length,
+          fase: random(TWO_PI)
+        });
+      }
+
+      for (let n of neuronios) {
+        const alvo = neuronios[n.alvoId];
+        const p0 = n.soma.copy();
+        const p3 = alvo.soma.copy();
+        const meio = p5.Vector.lerp(p0, p3, 0.5).mult(0.55);
+        const ctrl1 = p5.Vector.lerp(p0, meio, 0.5).add(createVector(random(-12, 12), random(-12, 12), random(-12, 12)));
+        const ctrl2 = p5.Vector.lerp(meio, p3, 0.5).add(createVector(random(-12, 12), random(-12, 12), random(-12, 12)));
+
+        const pts = [];
+        for (let s = 0; s <= 24; s++) {
+          const t = s / 24;
+          pts.push(createVector(
+            bezierPoint(p0.x, ctrl1.x, ctrl2.x, p3.x, t),
+            bezierPoint(p0.y, ctrl1.y, ctrl2.y, p3.y, t),
+            bezierPoint(p0.z, ctrl1.z, ctrl2.z, p3.z, t)
+          ));
+        }
+        n.axonioPontos = pts;
+      }
+    }
+
+    function gerarGalhosDendriticos(origem, direcao, comprimento, profundidade, listaRamos) {
+      if (profundidade <= 0) return;
+
+      const fim = p5.Vector.add(origem, p5.Vector.mult(direcao, comprimento));
+      const espinhos = [];
+      const qtdEspinhos = profundidade === 1 ? 4 : 2;
+      for (let k = 0; k < qtdEspinhos; k++) {
+        const frac = random(0.25, 0.92);
+        const posEsp = p5.Vector.lerp(origem, fim, frac);
+        const perp = p5.Vector.random3D().mult(2.4);
+        espinhos.push({ base: posEsp, ponta: p5.Vector.add(posEsp, perp), nivel: profundidade });
+      }
+
+      listaRamos.push({
+        inicio: origem.copy(),
+        fim: fim.copy(),
+        nivel: profundidade,
+        espinhos: espinhos
+      });
+
+      for (let b = 0; b < 2; b++) {
+        const desvio = p5.Vector.random3D().mult(0.68);
+        const novaDir = p5.Vector.add(direcao, desvio).normalize();
+        gerarGalhosDendriticos(fim, novaDir, comprimento * 0.72, profundidade - 1, listaRamos);
+      }
+    }
+
+    function criarPotencialDeAcao(neuronio, emitirSom = true) {
+      potenciaisAcao.push({
+        neuronio: neuronio,
+        progresso: 0.0,
+        velocidade: modo === "estresse" ? random(0.032, 0.05) : modo === "normal" ? 0.022 : 0.014
+      });
+      if (emitirSom) {
+        tocarSpikeSonoro();
+      }
+    }
+
+    function draw() {
+      background(6, 10, 20);
+
+      const alvoArb = modo === "normal" ? 1.0 : modo === "estresse" ? 0.72 : 0.38;
+      const alvoEsp = modo === "normal" ? 1.0 : modo === "estresse" ? 0.68 : 0.25;
+      fatorArborizacao = lerp(fatorArborizacao, alvoArb, 0.06);
+      densidadeEspinhos = lerp(densidadeEspinhos, alvoEsp, 0.06);
+
+      orbitControl(1.2, 1.2, 0.6);
+
+      ambientLight(95);
+      directionalLight(220, 235, 255, 0.4, 0.8, -0.5);
+      directionalLight(140, 170, 230, -0.5, -0.4, 0.6);
+      pointLight(255, 255, 255, 0, -180, 120);
+
+      atualizarDroneAmbiente();
+
+      const probDisparo = modo === "estresse" ? 0.14 : modo === "normal" ? 0.055 : 0.015;
+      if (random() < probDisparo && neuronios.length > 0) {
+        const idx = floor(random(neuronios.length));
+        const escolhido = neuronios[idx];
+        if (!(modo === "depressao" && escolhido.regiao === "frontal" && random() > 0.2)) {
+          criarPotencialDeAcao(escolhido, true);
+        }
+      }
+
+      desenharNeuronios();
+      atualizarPotenciaisAcao();
+
+      if (mostrarCortex) {
+        desenharCortexTranslucido();
+      }
+    }
+
+    function desenharNeuronios() {
+      for (let n of neuronios) {
+        const fatorRegiao = (modo === "depressao" && n.regiao === "frontal") ? 0.65 : 1.0;
+        const arbLocal = fatorArborizacao * fatorRegiao;
+
+        let corSoma, corDendrito, corAxonio;
+        if (modo === "normal") {
+          corSoma = color(52, 211, 153);
+          corDendrito = color(16, 185, 129, 210);
+          corAxonio = color(56, 189, 248, 95);
+        } else if (modo === "estresse") {
+          const pulsoCor = 0.5 + 0.5 * sin(frameCount * 0.25 + n.fase);
+          corSoma = color(251, 191, 36);
+          corDendrito = color(245, 158, 11, 170 + 70 * pulsoCor);
+          corAxonio = color(251, 146, 60, 125);
+        } else {
+          corSoma = color(220, 38, 38);
+          corDendrito = color(185, 28, 28, 145);
+          corAxonio = color(127, 29, 29, 65);
+        }
+
+        push();
+        translate(n.soma.x, n.soma.y, n.soma.z);
+        noStroke();
+        fill(corSoma);
+        sphere(4.6);
+        fill(255, 255, 255, 180);
+        sphere(2.0);
+        pop();
+
+        for (let tronco of n.dendritos) {
+          for (let ramo of tronco) {
+            if (arbLocal < 0.52 && ramo.nivel === 1) continue;
+
+            const pIni = p5.Vector.lerp(n.soma, ramo.inicio, arbLocal);
+            const pFim = p5.Vector.lerp(n.soma, ramo.fim, arbLocal);
+
+            stroke(corDendrito);
+            strokeWeight(ramo.nivel * 0.85);
+            line(pIni.x, pIni.y, pIni.z, pFim.x, pFim.y, pFim.z);
+
+            if (densidadeEspinhos > 0.35) {
+              strokeWeight(1.1);
+              for (let esp of ramo.espinhos) {
+                if (esp.nivel === 1 && densidadeEspinhos < 0.75) continue;
+                const bEsp = p5.Vector.lerp(n.soma, esp.base, arbLocal);
+                const tEsp = p5.Vector.lerp(n.soma, esp.ponta, arbLocal);
+                line(bEsp.x, bEsp.y, bEsp.z, tEsp.x, tEsp.y, tEsp.z);
+
+                push();
+                translate(tEsp.x, tEsp.y, tEsp.z);
+                noStroke();
+                fill(255, 255, 255, 190 * densidadeEspinhos);
+                sphere(0.95);
+                pop();
+              }
+            }
+          }
+        }
+
+        noFill();
+        stroke(corAxonio);
+        strokeWeight(1.2);
+        beginShape();
+        for (let pt of n.axonioPontos) {
+          vertex(pt.x, pt.y, pt.z);
+        }
+        endShape();
+      }
+    }
+
+    function atualizarPotenciaisAcao() {
+      for (let i = potenciaisAcao.length - 1; i >= 0; i--) {
+        const pa = potenciaisAcao[i];
+        pa.progresso += pa.velocidade;
+
+        if (pa.progresso >= 1.0) {
+          potenciaisAcao.splice(i, 1);
+          continue;
+        }
+
+        const pts = pa.neuronio.axonioPontos;
+        const idxFloat = pa.progresso * (pts.length - 1);
+        const idx0 = floor(idxFloat);
+        const idx1 = min(idx0 + 1, pts.length - 1);
+        const frac = idxFloat - idx0;
+
+        const pos = p5.Vector.lerp(pts[idx0], pts[idx1], frac);
+
+        push();
+        translate(pos.x, pos.y, pos.z);
+        noStroke();
+        if (modo === "normal") {
+          fill(167, 243, 208, 240);
+          sphere(2.8);
+        } else if (modo === "estresse") {
+          fill(254, 240, 138, 255);
+          sphere(3.4);
+        } else {
+          fill(252, 165, 165, 200);
+          sphere(2.2);
+        }
+        pop();
+      }
+    }
+
+    function desenharCortexTranslucido() {
+      const detU = 34;
+      const detV = 24;
+      const escala = 1.68;
+
+      noStroke();
+
+      for (let hemisferio of [-1, 1]) {
+        push();
+        translate(hemisferio * 4.5, 0, 0);
+
+        for (let i = 0; i < detU; i++) {
+          const u1 = map(i, 0, detU, 0, PI);
+          const u2 = map(i + 1, 0, detU, 0, PI);
+
+          beginShape(TRIANGLE_STRIP);
+          for (let j = 0; j <= detV; j++) {
+            const v = map(j, 0, detV, 0, TWO_PI);
+
+            const p1 = pontoAnatomicoCerebro(u1, v, hemisferio, escala);
+            const p2 = pontoAnatomicoCerebro(u2, v, hemisferio, escala);
+
+            aplicarMaterialCortex(p1.sulco, p1.zNorm);
+            vertex(p1.x, p1.y, p1.z);
+
+            aplicarMaterialCortex(p2.sulco, p2.zNorm);
+            vertex(p2.x, p2.y, p2.z);
+          }
+          endShape();
+        }
+        pop();
+      }
+    }
+
+    function pontoAnatomicoCerebro(u, v, hemisferio, escala) {
+      let nx = sin(u) * cos(v);
+      let ny = sin(u) * sin(v);
+      let nz = cos(u);
+
+      if (hemisferio === 1 && nx < 0) nx *= 0.14;
+      if (hemisferio === -1 && nx > 0) nx *= 0.14;
+
+      if (ny > 0.22) {
+        ny *= 0.56;
+      }
+
+      const sulco =
+        sin(u * 9.0 + cos(v * 4.0)) * cos(v * 7.0 + sin(u * 5.0)) * 0.055 +
+        sin(u * 15.0 - v * 11.0) * 0.022;
+
+      const r = (1.0 + sulco) * escala;
+
+      const x = nx * 56 * r;
+      const y = ny * 48 * r;
+      const z = nz * 76 * r;
+
+      return { x, y, z, sulco, zNorm: nz };
+    }
+
+    function aplicarMaterialCortex(sulco, zNorm) {
+      const relevo = map(sulco, -0.08, 0.08, 0.72, 1.25);
+
+      if (modo === "normal") {
+        fill(45 * relevo, 165 * relevo, 145 * relevo, 46);
+      } else if (modo === "estresse") {
+        fill(210 * relevo, 125 * relevo, 35 * relevo, 50);
+      } else {
+        const f = zNorm > 0 ? 0.75 : 1.0;
+        fill(175 * relevo * f, 55 * relevo, 75 * relevo, 48);
+      }
+    }
+  </script>
+</body>
+</html>

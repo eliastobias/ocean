@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulação Dinâmica (Chart.js): Normal vs Estresse vs Depressão</title>
+  <script src="js/chart.js"></script>
+  <script>
+    if (typeof Chart === 'undefined') {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>');
+    }
+  </script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f4f6f9;
+      color: #222;
+      margin: 0;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 960px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px 24px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #64748b; }
+    button.secondary:hover { background: #475569; }
+    .chart-wrapper {
+      position: relative;
+      height: 440px;
+      width: 100%;
+    }
+    .notes {
+      margin-top: 16px;
+      font-size: 0.9rem;
+      color: #555;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="controls">
+      <button id="btnTrigger">Aplicar Gatilho Estressor</button>
+      <button id="btnToggle" class="secondary">Pausar / Retomar</button>
+      <button id="btnReset" class="secondary">Reiniciar</button>
+    </div>
+
+    <div class="chart-wrapper">
+      <canvas id="brainChart"></canvas>
+    </div>
+
+    <div class="notes">
+      <strong>Modelo Matemático Embutido (Integração de Euler Δt):</strong><br>
+      • <strong>Cérebro Normal:</strong> Alta taxa de recuperação (<em>feedback</em> negativo eficiente); retorna rapidamente à linha de base.<br>
+      • <strong>Estresse:</strong> Maior reatividade ao gatilho + recuperação lenta e oscilações de alerta.<br>
+      • <strong>Depressão:</strong> Dinâmica biestável (potencial de poço duplo); ao cruzar o limiar crítico durante um estímulo, o sistema migra para um novo atrator elevado e persiste nele mesmo após o fim do gatilho.
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener("DOMContentLoaded", function () {
+      // Parâmetros da simulação
+      let t = 0;
+      const dt = 0.2;
+      const maxPoints = 150;
+      let running = true;
+
+      // Estados iniciais (0 = homeostase)
+      let xNormal = 0.0;
+      let xEstresse = 0.0;
+      let xDepressao = 0.0;
+
+      // Controle dos pulsos estressores I(t)
+      let pulseRemaining = 0;
+      const stressZones = [];
+
+      function triggerStressPulse(duration = 4.0) {
+        pulseRemaining = duration;
+        stressZones.push({
+          start: t,
+          end: t + duration
+        });
+      }
+
+      // Plugin do Chart.js para desenhar a faixa amarela de gatilho no fundo do gráfico
+      const stressZonePlugin = {
+        id: "stressZonePlugin",
+        beforeDatasetsDraw(chart) {
+          const { ctx, chartArea, scales } = chart;
+          if (!chartArea || !scales.x) return;
+
+          const xScale = scales.x;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
+          ctx.clip();
+
+          stressZones.forEach((zone) => {
+            const xStart = xScale.getPixelForValue(zone.start);
+            const xEnd = xScale.getPixelForValue(zone.end);
+            const width = Math.max(xEnd - xStart, 2);
+
+            ctx.fillStyle = "rgba(254, 240, 138, 0.55)";
+            ctx.fillRect(xStart, chartArea.top, width, chartArea.height);
+
+            ctx.fillStyle = "#854d0e";
+            ctx.font = "600 11px sans-serif";
+            ctx.fillText("Gatilho Estressor", xStart + 6, chartArea.top + 16);
+          });
+
+          ctx.restore();
+        }
+      };
+
+      const ctx = document.getElementById("brainChart").getContext("2d");
+
+      const chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          datasets: [
+            {
+              label: "Cérebro Normal (Homeostase)",
+              data: [],
+              borderColor: "#16a34a",
+              backgroundColor: "rgba(22, 163, 74, 0.12)",
+              borderWidth: 3,
+              pointRadius: 0,
+              tension: 0.35
+            },
+            {
+              label: "Estresse (Sobrecarga / Recuperação Lenta)",
+              data: [],
+              borderColor: "#f59e0b",
+              backgroundColor: "rgba(245, 158, 11, 0.12)",
+              borderWidth: 3,
+              pointRadius: 0,
+              tension: 0.35
+            },
+            {
+              label: "Depressão (Atrator Crônico / Biestabilidade)",
+              data: [],
+              borderColor: "#dc2626",
+              backgroundColor: "rgba(220, 38, 38, 0.12)",
+              borderWidth: 3,
+              pointRadius: 0,
+              tension: 0.35
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false, // Desativa animação entre frames para fluidez em tempo real
+          parsing: false,   // Usa objetos {x, y} diretamente para melhor performance
+          interaction: {
+            mode: "nearest",
+            axis: "x",
+            intersect: false
+          },
+          plugins: {
+            title: {
+              display: true,
+              text: "Dinâmica Temporal em Tempo Real: Resposta ao Estresse e Transição de Estado",
+              font: { size: 16 }
+            },
+            legend: {
+              position: "top"
+            }
+          },
+          scales: {
+            x: {
+              type: "linear",
+              title: {
+                display: true,
+                text: "Tempo (unidades simuladas)"
+              },
+              ticks: {
+                callback: (val) => Number(val).toFixed(1)
+              }
+            },
+            y: {
+              title: {
+                display: true,
+                text: "Desvio da Homeostase / Carga Alostática"
+              },
+              min: -0.2,
+              max: 3.2
+            }
+          }
+        },
+        plugins: [stressZonePlugin]
+      });
+
+      function stepSimulation() {
+        const I = pulseRemaining > 0 ? 1.4 : 0.0;
+        if (pulseRemaining > 0) pulseRemaining -= dt;
+
+        // 1. Cérebro Normal: decaimento rápido
+        const dxNormal = -0.85 * xNormal + 0.55 * I;
+        xNormal += dxNormal * dt;
+
+        // 2. Cérebro com Estresse: ganho maior, recuperação lenta + oscilação
+        const noise = 0.08 * Math.sin(t * 2.5);
+        const dxEstresse = -0.22 * xEstresse + 0.95 * I + noise;
+        xEstresse = Math.max(0, xEstresse + dxEstresse * dt);
+
+        // 3. Cérebro com Depressão: dinâmica biestável dx/dt = -k*x*(x - a)*(x - b) + I(t)
+        const a = 0.75; // limiar crítico
+        const b = 2.4;  // ponto de equilíbrio depressivo crônico
+        const dxDepressao = -0.6 * xDepressao * (xDepressao - a) * (xDepressao - b) + 0.85 * I;
+        xDepressao = Math.max(0, xDepressao + dxDepressao * dt);
+
+        const xVal = Number(t.toFixed(1));
+        const ds = chart.data.datasets;
+
+        ds[0].data.push({ x: xVal, y: Number(xNormal.toFixed(3)) });
+        ds[1].data.push({ x: xVal, y: Number(xEstresse.toFixed(3)) });
+        ds[2].data.push({ x: xVal, y: Number(xDepressao.toFixed(3)) });
+
+        if (ds[0].data.length > maxPoints) {
+          ds[0].data.shift();
+          ds[1].data.shift();
+          ds[2].data.shift();
+        }
+
+        // Atualiza limites do eixo X para acompanhar a janela deslizante
+        const minX = ds[0].data[0].x;
+        const maxX = Math.max(minX + maxPoints * dt, xVal);
+        chart.options.scales.x.min = minX;
+        chart.options.scales.x.max = maxX;
+
+        // Remove zonas antigas fora da janela visível
+        while (stressZones.length > 0 && stressZones[0].end < minX) {
+          stressZones.shift();
+        }
+
+        t += dt;
+      }
+
+      // Disparo automático inicial após 2,5 segundos para demonstrar a transição
+      setTimeout(() => {
+        if (running) triggerStressPulse(4.2);
+      }, 2500);
+
+      // Atualização em tempo real a cada 100 ms
+      setInterval(() => {
+        if (!running) return;
+        stepSimulation();
+        chart.update("none");
+      }, 100);
+
+      // Controles
+      document.getElementById("btnTrigger").onclick = () => triggerStressPulse(4.0);
+      document.getElementById("btnToggle").onclick = () => { running = !running; };
+      document.getElementById("btnReset").onclick = () => {
+        t = 0;
+        xNormal = 0;
+        xEstresse = 0;
+        xDepressao = 0;
+        pulseRemaining = 0;
+        stressZones.length = 0;
+        chart.data.datasets.forEach((d) => (d.data.length = 0));
+        chart.options.scales.x.min = 0;
+        chart.options.scales.x.max = maxPoints * dt;
+        chart.update("none");
+      };
+    });
+  </script>
+</body>
+</html>

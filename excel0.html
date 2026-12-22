@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leitor de Planilhas (CSV / XLS / XLSX) com Grid.js</title>
+
+  <!-- Bibliotecas locais da sua pasta js/ -->
+  <script src="js/xlsx.full.min.js"></script>
+  <script src="js/gridjs.umd.js"></script>
+
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f4f6f9;
+      color: #1e293b;
+      margin: 0;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 1060px;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.07);
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.35rem;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 18px;
+      padding: 14px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+    }
+    input[type="file"] { font-size: 0.9rem; }
+    select {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: 0.9rem;
+    }
+    .status {
+      font-size: 0.85rem;
+      color: #64748b;
+      margin-left: auto;
+    }
+
+    /* Estilo completo do Grid.js embutido (dispensa CSS externo) */
+    .gridjs-container { color: #1e293b; font-size: 0.9rem; }
+    .gridjs-search { margin-bottom: 12px; }
+    .gridjs-search-input {
+      width: 260px;
+      max-width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    .gridjs-search-input:focus { border-color: #2563eb; }
+    .gridjs-wrapper {
+      overflow-x: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    .gridjs-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    .gridjs-th {
+      background-color: #f1f5f9;
+      color: #0f172a;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-bottom: 1px solid #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+    .gridjs-th:hover { background-color: #e2e8f0; }
+    .gridjs-td {
+      padding: 9px 14px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .gridjs-tr:hover .gridjs-td { background-color: #f8fafc; }
+    .gridjs-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: #475569;
+    }
+    .gridjs-pages { display: flex; gap: 4px; }
+    .gridjs-pages button {
+      padding: 5px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      background: #fff;
+      color: #1e293b;
+      cursor: pointer;
+    }
+    .gridjs-pages button:hover:not(:disabled) { background: #f1f5f9; }
+    .gridjs-pages button.gridjs-currentPage {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    .gridjs-pages button:disabled { opacity: 0.5; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Importar Dados da Pesquisa (CSV, XLS ou XLSX)</h2>
+
+    <div class="toolbar">
+      <input type="file" id="arquivoInput" accept=".csv, .xls, .xlsx" />
+      <label id="labelAba" style="display: none;">
+        Aba:
+        <select id="seletorAba"></select>
+      </label>
+      <span class="status" id="statusTexto">Nenhum arquivo selecionado</span>
+    </div>
+
+    <div id="grid-wrapper"></div>
+  </div>
+
+  <script>
+    let workbookAtual = null;
+    let instanciaGrid = null;
+    let dadosExtraidos = [];
+
+    const inputArquivo = document.getElementById("arquivoInput");
+    const seletorAba = document.getElementById("seletorAba");
+    const labelAba = document.getElementById("labelAba");
+    const statusTexto = document.getElementById("statusTexto");
+
+    inputArquivo.addEventListener("change", function (evento) {
+      const arquivo = evento.target.files[0];
+      if (!arquivo) return;
+
+      statusTexto.textContent = "Lendo " + arquivo.name + "...";
+
+      const leitor = new FileReader();
+      leitor.onload = function (e) {
+        const buffer = new Uint8Array(e.target.result);
+        workbookAtual = XLSX.read(buffer, { type: "array" });
+
+        seletorAba.innerHTML = "";
+        workbookAtual.SheetNames.forEach((nomeAba) => {
+          const opt = document.createElement("option");
+          opt.value = nomeAba;
+          opt.textContent = nomeAba;
+          seletorAba.appendChild(opt);
+        });
+
+        labelAba.style.display = workbookAtual.SheetNames.length > 1 ? "inline-block" : "none";
+        renderizarAba(workbookAtual.SheetNames[0], arquivo.name);
+      };
+
+      leitor.readAsArrayBuffer(arquivo);
+    });
+
+    seletorAba.addEventListener("change", function () {
+      if (workbookAtual) {
+        renderizarAba(this.value, inputArquivo.files[0]?.name || "Planilha");
+      }
+    });
+
+    function renderizarAba(nomeAba, nomeArquivo) {
+      const planilha = workbookAtual.Sheets[nomeAba];
+      const matriz = XLSX.utils.sheet_to_json(planilha, { header: 1, defval: "" });
+
+      if (matriz.length === 0) {
+        statusTexto.textContent = "A aba selecionada está vazia.";
+        return;
+      }
+
+      const colunas = matriz[0].map((col, idx) =>
+        col !== "" ? String(col) : `Coluna ${idx + 1}`
+      );
+      const linhas = matriz.slice(1);
+      dadosExtraidos = XLSX.utils.sheet_to_json(planilha, { defval: null });
+
+      statusTexto.textContent = `${nomeArquivo} • ${linhas.length} registros carregados`;
+
+      if (instanciaGrid) {
+        instanciaGrid.updateConfig({
+          columns: colunas,
+          data: linhas
+        }).forceRender();
+      } else {
+        instanciaGrid = new gridjs.Grid({
+          columns: colunas,
+          data: linhas,
+          search: true,
+          sort: true,
+          pagination: {
+            enabled: true,
+            limit: 12
+          },
+          language: {
+            search: { placeholder: "Filtrar registros..." },
+            pagination: {
+              previous: "Anterior",
+              next: "Próxima",
+              showing: "Exibindo",
+              results: () => "registros"
+            }
+          }
+        }).render(document.getElementById("grid-wrapper"));
+      }
+    }
+  </script>
+</body>
+</html>

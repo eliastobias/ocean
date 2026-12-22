@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neuroplasticidade e Morfologia Neuronal 3D (p5.js WEBGL)</title>
+  <script src="js/p5.min.js"></script>
+  <script src="js/p5.sound.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #060a14;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .header {
+      max-width: 1020px;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 9px 15px;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    button:hover { background: #1e293b; }
+    button.active-normal { background: #059669; border-color: #10b981; color: #fff; }
+    button.active-estresse { background: #d97706; border-color: #f59e0b; color: #fff; }
+    button.active-depressao { background: #dc2626; border-color: #ef4444; color: #fff; }
+    button.action { background: #2563eb; border-color: #3b82f6; color: #fff; }
+    button.action:hover { background: #1d4ed8; }
+    #canvas-container {
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+      border: 1px solid #1e293b;
+    }
+    .panel-info {
+      max-width: 1020px;
+      width: 100%;
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 14px 18px;
+      box-sizing: border-box;
+    }
+    @media (max-width: 768px) {
+      .panel-info { grid-template-columns: 1fr; }
+    }
+    .desc {
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+    .metrics {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      border-left: 1px solid #1e293b;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+    .metrics span strong {
+      color: #f8fafc;
+    }
+    .hint {
+      max-width: 1020px;
+      width: 100%;
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-top: 8px;
+      text-align: right;
+    }
+    .aviso-lib {
+      max-width: 1020px;
+      width: 100%;
+      background: #7f1d1d;
+      color: #fecaca;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      display: none;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div id="aviso-lib" class="aviso-lib">
+    Atenção: O arquivo <strong>js/p5.min.js</strong> não foi encontrado. Verifique se a pasta <code>js/</code> está no mesmo diretório deste arquivo HTML.
+  </div>
+
+  <div class="header">
+    <div class="controls">
+      <button id="btn-normal" class="active-normal" onclick="mudarModo('normal')">1. Cérebro Normal</button>
+      <button id="btn-estresse" onclick="mudarModo('estresse')">2. Estresse</button>
+      <button id="btn-depressao" onclick="mudarModo('depressao')">3. Depressão</button>
+    </div>
+    <div class="controls">
+      <button class="action" onclick="dispararEstimulo()">Aplicar Estímulo Sináptico</button>
+      <button id="btn-cortex" onclick="alternarCortex()">Ocultar/Mostrar Córtex</button>
+    </div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <div class="panel-info">
+    <div class="desc" id="descricao-modelo"></div>
+    <div class="metrics" id="metricas-modelo"></div>
+  </div>
+  <div class="hint">Interação 3D: Arraste com o botão esquerdo para girar • Scroll para zoom • Botão direito para mover</div>
+
+  <script>
+    if (typeof p5 === 'undefined') {
+      document.getElementById('aviso-lib').style.display = 'block';
+    }
+
+    let modo = "normal";
+    let mostrarCortex = true;
+    let neuronios = [];
+    let potenciaisAcao = [];
+
+    // Parâmetros morfológicos e eletrofisiológicos interpolados suavemente
+    let fatorArborizacao = 1.0;   // Comprimento e abertura dos dendritos
+    let densidadeEspinhos = 1.0;  // Espinhos dendríticos (sinapses ativas)
+    let frequenciaDisparo = 1.0;  // Taxa de potenciais de ação
+
+    const infoEstados = {
+      normal: {
+        desc: "<strong>Cérebro Normal (Arborização Dendrítica Íntegra e Homeostase):</strong> Neurônios piramidais do córtex pré-frontal e hipocampo apresentam árvore dendrítica extensa, alta densidade de espinhos sinápticos e propagação rítmica e sincronizada de potenciais de ação.",
+        metricas: `
+          <span><strong>Arborização Dendrítica:</strong> 100% (Íntegra)</span>
+          <span><strong>Espinhos Sinápticos:</strong> Alta densidade</span>
+          <span><strong>Condução Axonal:</strong> Rítmica / Sincronizada</span>
+        `
+      },
+      estresse: {
+        desc: "<strong>Estresse (Hiperexcitabilidade e Retração Inicial):</strong> Exposição elevada a glicocorticoides (cortisol) provoca disparos rápidos, desordenados e hiperativos (pulsos intensos), iniciando o encurtamento dos dendritos apicais no córtex pré-frontal.",
+        metricas: `
+          <span><strong>Arborização Dendrítica:</strong> ~72% (Retração apical)</span>
+          <span><strong>Espinhos Sinápticos:</strong> Instáveis / Hiperativos</span>
+          <span><strong>Condução Axonal:</strong> Taquifrenia / Descargas rápidas</span>
+        `
+      },
+      depressao: {
+        desc: "<strong>Depressão (Atrofia Dendrítica e Perda de Conectividade):</strong> Redução severa de fatores neurotróficos (como o BDNF) leva à poda/atrofia das ramificações dendríticas, perda de espinhos sinápticos e baixa taxa de disparos entre o córtex frontal e estruturas límbicas.",
+        metricas: `
+          <span><strong>Arborização Dendrítica:</strong> ~38% (Atrofia severa)</span>
+          <span><strong>Espinhos Sinápticos:</strong> Redução acentuada</span>
+          <span><strong>Condução Axonal:</strong> Hipoatividade / Falha sináptica</span>
+        `
+      }
+    };
+
+    function setup() {
+      const canvas = createCanvas(1020, 580, WEBGL);
+      canvas.parent("canvas-container");
+      camera(230, -140, 340, 0, 0, 0, 0, 1, 0);
+
+      construirRedeNeuronal();
+      mudarModo("normal");
+    }
+
+    function mudarModo(novoModo) {
+      modo = novoModo;
+      document.getElementById("btn-normal").className = modo === "normal" ? "active-normal" : "";
+      document.getElementById("btn-estresse").className = modo === "estresse" ? "active-estresse" : "";
+      document.getElementById("btn-depressao").className = modo === "depressao" ? "active-depressao" : "";
+
+      document.getElementById("descricao-modelo").innerHTML = infoEstados[modo].desc;
+      document.getElementById("metricas-modelo").innerHTML = infoEstados[modo].metricas;
+    }
+
+    function alternarCortex() {
+      mostrarCortex = !mostrarCortex;
+    }
+
+    function dispararEstimulo() {
+      // Gera uma onda de potenciais de ação nos neurônios
+      for (let n of neuronios) {
+        if (modo === "depressao" && n.regiao === "frontal" && random() > 0.35) continue;
+        criarPotencialDeAcao(n);
+      }
+    }
+
+    // Constrói neurônios com soma, axônio mielinizado e árvore dendrítica fractal 3D
+    function construirRedeNeuronal() {
+      neuronios = [];
+      const posicoes = [
+        // Córtex Pré-Frontal (Z positivo)
+        { x: -38, y: -22, z: 78, regiao: "frontal" },
+        { x: 38, y: -22, z: 78, regiao: "frontal" },
+        { x: -52, y: 8, z: 58, regiao: "frontal" },
+        { x: 52, y: 8, z: 58, regiao: "frontal" },
+        // Córtex Parietal / Motor (Z central)
+        { x: -46, y: -42, z: 5, regiao: "parietal" },
+        { x: 46, y: -42, z: 5, regiao: "parietal" },
+        { x: -64, y: -5, z: -10, regiao: "temporal" },
+        { x: 64, y: -5, z: -10, regiao: "temporal" },
+        // Sistema Límbico / Hipocampo (região profunda central)
+        { x: -24, y: 12, z: 12, regiao: "limbico" },
+        { x: 24, y: 12, z: 12, regiao: "limbico" },
+        // Córtex Occipital (Z negativo)
+        { x: -36, y: -18, z: -76, regiao: "occipital" },
+        { x: 36, y: -18, z: -76, regiao: "occipital" }
+      ];
+
+      randomSeed(42); // Mantém anatomia consistente
+
+      for (let i = 0; i < posicoes.length; i++) {
+        const p = posicoes[i];
+        const soma = createVector(p.x, p.y, p.z);
+
+        // Gera 4 a 5 troncos dendríticos primários com sub-ramificações recursivas
+        const dendritos = [];
+        const numTroncos = 5;
+        for (let t = 0; t < numTroncos; t++) {
+          const dirBase = p5.Vector.random3D();
+          // Orienta levemente para fora do centro do cérebro
+          dirBase.add(soma.copy().normalize().mult(0.6)).normalize();
+          const ramos = [];
+          gerarGalhosDendriticos(soma, dirBase, 24, 3, ramos);
+          dendritos.push(ramos);
+        }
+
+        neuronios.push({
+          id: i,
+          soma: soma,
+          regiao: p.regiao,
+          dendritos: dendritos,
+          axonioPontos: [],
+          alvoId: (i + 2) % posicoes.length,
+          fase: random(TWO_PI)
+        });
+      }
+
+      // Constrói curvas de axônios conectando os neurônios (tratos de substância branca)
+      for (let n of neuronios) {
+        const alvo = neuronios[n.alvoId];
+        const p0 = n.soma.copy();
+        const p3 = alvo.soma.copy();
+        const meio = p5.Vector.lerp(p0, p3, 0.5);
+        // Curva suave passando pelo interior do cérebro
+        meio.mult(0.55);
+        const ctrl1 = p5.Vector.lerp(p0, meio, 0.5).add(createVector(random(-12, 12), random(-12, 12), random(-12, 12)));
+        const ctrl2 = p5.Vector.lerp(meio, p3, 0.5).add(createVector(random(-12, 12), random(-12, 12), random(-12, 12)));
+
+        const pts = [];
+        const passos = 24;
+        for (let s = 0; s <= passos; s++) {
+          const t = s / passos;
+          const x = bezierPoint(p0.x, ctrl1.x, ctrl2.x, p3.x, t);
+          const y = bezierPoint(p0.y, ctrl1.y, ctrl2.y, p3.y, t);
+          const z = bezierPoint(p0.z, ctrl1.z, ctrl2.z, p3.z, t);
+          pts.push(createVector(x, y, z));
+        }
+        n.axonioPontos = pts;
+      }
+    }
+
+    // Gera recursivamente os segmentos dos dendritos e posições dos espinhos sinápticos
+    function gerarGalhosDendriticos(origem, direcao, comprimento, profundidade, listaRamos) {
+      if (profundidade <= 0) return;
+
+      const fim = p5.Vector.add(origem, p5.Vector.mult(direcao, comprimento));
+      // Gera espinhos sinápticos ao longo do segmento
+      const espinhos = [];
+      const qtdEspinhos = profundidade === 1 ? 4 : 2;
+      for (let k = 0; k < qtdEspinhos; k++) {
+        const frac = random(0.25, 0.92);
+        const posEsp = p5.Vector.lerp(origem, fim, frac);
+        const perp = p5.Vector.random3D().mult(2.4);
+        espinhos.push({ base: posEsp, ponta: p5.Vector.add(posEsp, perp), nivel: profundidade });
+      }
+
+      listaRamos.push({
+        inicio: origem.copy(),
+        fim: fim.copy(),
+        nivel: profundidade, // 3 = primário, 2 = secundário, 1 = terminal
+        espinhos: espinhos
+      });
+
+      // Bifurcação dicotômica típica de dendritos
+      const numFilhos = 2;
+      for (let b = 0; b < numFilhos; b++) {
+        const desvio = p5.Vector.random3D().mult(0.68);
+        const novaDir = p5.Vector.add(direcao, desvio).normalize();
+        gerarGalhosDendriticos(fim, novaDir, comprimento * 0.72, profundidade - 1, listaRamos);
+      }
+    }
+
+    function criarPotencialDeAcao(neuronio) {
+      potenciaisAcao.push({
+        neuronio: neuronio,
+        progresso: 0.0,
+        velocidade: modo === "estresse" ? random(0.032, 0.05) : modo === "normal" ? 0.022 : 0.014
+      });
+    }
+
+    function draw() {
+      background(6, 10, 20);
+
+      // Atualiza transições suaves dos parâmetros neurobiológicos
+      const alvoArb = modo === "normal" ? 1.0 : modo === "estresse" ? 0.72 : 0.38;
+      const alvoEsp = modo === "normal" ? 1.0 : modo === "estresse" ? 0.68 : 0.25;
+      fatorArborizacao = lerp(fatorArborizacao, alvoArb, 0.06);
+      densidadeEspinhos = lerp(densidadeEspinhos, alvoEsp, 0.06);
+
+      // Controles de câmera 3D com mouse
+      orbitControl(1.2, 1.2, 0.6);
+
+      // Iluminação volumétrica suave (sem grades)
+      ambientLight(95);
+      directionalLight(220, 235, 255, 0.4, 0.8, -0.5);
+      directionalLight(140, 170, 230, -0.5, -0.4, 0.6);
+      pointLight(255, 255, 255, 0, -180, 120);
+
+      // Disparo espontâneo de potenciais de ação conforme o estado clínico
+      const probDisparo = modo === "estresse" ? 0.14 : modo === "normal" ? 0.055 : 0.015;
+      if (random() < probDisparo && neuronios.length > 0) {
+        const idx = floor(random(neuronios.length));
+        const escolhido = neuronios[idx];
+        // Na depressão, neurônios frontais disparam muito raramente
+        if (!(modo === "depressao" && escolhido.regiao === "frontal" && random() > 0.2)) {
+          criarPotencialDeAcao(escolhido);
+        }
+      }
+
+      // 1. Desenha a rede neuronal interna (somas, dendritos ramificados, espinhos e axônios)
+      desenharNeuronios();
+
+      // 2. Atualiza e desenha os potenciais de ação viajando pelos axônios
+      atualizarPotenciaisAcao();
+
+      // 3. Desenha o envoltório anatômico translúcido do cérebro (sem grade quadriculada)
+      if (mostrarCortex) {
+        desenharCortexTranslucido();
+      }
+    }
+
+    function desenharNeuronios() {
+      for (let n of neuronios) {
+        const fatorRegiao = (modo === "depressao" && n.regiao === "frontal") ? 0.65 : 1.0;
+        const arbLocal = fatorArborizacao * fatorRegiao;
+
+        // Cor base do neurônio
+        let corSoma, corDendrito, corAxonio;
+        if (modo === "normal") {
+          corSoma = color(52, 211, 153);
+          corDendrito = color(16, 185, 129, 210);
+          corAxonio = color(56, 189, 248, 95);
+        } else if (modo === "estresse") {
+          const pulsoCor = 0.5 + 0.5 * sin(frameCount * 0.25 + n.fase);
+          corSoma = color(251, 191, 36);
+          corDendrito = color(245, 158, 11, 170 + 70 * pulsoCor);
+          corAxonio = color(251, 146, 60, 125);
+        } else {
+          corSoma = color(220, 38, 38);
+          corDendrito = color(185, 28, 28, 145);
+          corAxonio = color(127, 29, 29, 65);
+        }
+
+        // Corpo celular (Soma)
+        push();
+        translate(n.soma.x, n.soma.y, n.soma.z);
+        noStroke();
+        fill(corSoma);
+        sphere(4.6);
+        // Núcleo luminoso interno
+        fill(255, 255, 255, 180);
+        sphere(2.0);
+        pop();
+
+        // Ramificações Dendríticas (escaladas pelo fator de arborização/atrofia)
+        for (let tronco of n.dendritos) {
+          for (let ramo of tronco) {
+            // Na depressão severa, ramos terminais (nível 1) retraem até desaparecer
+            if (arbLocal < 0.52 && ramo.nivel === 1) continue;
+
+            const pIni = p5.Vector.lerp(n.soma, ramo.inicio, arbLocal);
+            const pFim = p5.Vector.lerp(n.soma, ramo.fim, arbLocal);
+
+            stroke(corDendrito);
+            strokeWeight(ramo.nivel * 0.85);
+            line(pIni.x, pIni.y, pIni.z, pFim.x, pFim.y, pFim.z);
+
+            // Espinhos dendríticos (botões sinápticos)
+            if (densidadeEspinhos > 0.35) {
+              strokeWeight(1.1);
+              for (let esp of ramo.espinhos) {
+                if (esp.nivel === 1 && densidadeEspinhos < 0.75) continue;
+                const bEsp = p5.Vector.lerp(n.soma, esp.base, arbLocal);
+                const tEsp = p5.Vector.lerp(n.soma, esp.ponta, arbLocal);
+                line(bEsp.x, bEsp.y, bEsp.z, tEsp.x, tEsp.y, tEsp.z);
+
+                push();
+                translate(tEsp.x, tEsp.y, tEsp.z);
+                noStroke();
+                fill(255, 255, 255, 190 * densidadeEspinhos);
+                sphere(0.95);
+                pop();
+              }
+            }
+          }
+        }
+
+        // Axônio (fibra de projeção longa conectando regiões)
+        noFill();
+        stroke(corAxonio);
+        strokeWeight(1.2);
+        beginShape();
+        for (let pt of n.axonioPontos) {
+          vertex(pt.x, pt.y, pt.z);
+        }
+        endShape();
+      }
+    }
+
+    function atualizarPotenciaisAcao() {
+      for (let i = potenciaisAcao.length - 1; i >= 0; i--) {
+        const pa = potenciaisAcao[i];
+        pa.progresso += pa.velocidade;
+
+        if (pa.progresso >= 1.0) {
+          potenciaisAcao.splice(i, 1);
+          continue;
+        }
+
+        const pts = pa.neuronio.axonioPontos;
+        const idxFloat = pa.progresso * (pts.length - 1);
+        const idx0 = floor(idxFloat);
+        const idx1 = min(idx0 + 1, pts.length - 1);
+        const frac = idxFloat - idx0;
+
+        const pos = p5.Vector.lerp(pts[idx0], pts[idx1], frac);
+
+        push();
+        translate(pos.x, pos.y, pos.z);
+        noStroke();
+        if (modo === "normal") {
+          fill(167, 243, 208, 240);
+          sphere(2.8);
+        } else if (modo === "estresse") {
+          fill(254, 240, 138, 255);
+          sphere(3.4);
+        } else {
+          fill(252, 165, 165, 200);
+          sphere(2.2);
+        }
+        pop();
+      }
+    }
+
+    // Desenha o cérebro anatômico liso e semitransparente (sem wireframe/grade)
+    function desenharCortexTranslucido() {
+      const detU = 34;
+      const detV = 24;
+      const escala = 1.68;
+
+      // Sem linhas de grade
+      noStroke();
+
+      for (let hemisferio of [-1, 1]) {
+        push();
+        translate(hemisferio * 4.5, 0, 0);
+
+        for (let i = 0; i < detU; i++) {
+          const u1 = map(i, 0, detU, 0, PI);
+          const u2 = map(i + 1, 0, detU, 0, PI);
+
+          beginShape(TRIANGLE_STRIP);
+          for (let j = 0; j <= detV; j++) {
+            const v = map(j, 0, detV, 0, TWO_PI);
+
+            const p1 = pontoAnatomicoCerebro(u1, v, hemisferio, escala);
+            const p2 = pontoAnatomicoCerebro(u2, v, hemisferio, escala);
+
+            aplicarMaterialCortex(p1.sulco, p1.zNorm);
+            vertex(p1.x, p1.y, p1.z);
+
+            aplicarMaterialCortex(p2.sulco, p2.zNorm);
+            vertex(p2.x, p2.y, p2.z);
+          }
+          endShape();
+        }
+        pop();
+      }
+    }
+
+    function pontoAnatomicoCerebro(u, v, hemisferio, escala) {
+      let nx = sin(u) * cos(v);
+      let ny = sin(u) * sin(v);
+      let nz = cos(u);
+
+      // Fissura longitudinal medial entre os hemisférios
+      if (hemisferio === 1 && nx < 0) nx *= 0.14;
+      if (hemisferio === -1 && nx > 0) nx *= 0.14;
+
+      // Achatamento basal e curvatura do lobo temporal
+      if (ny > 0.22) {
+        ny *= 0.56;
+      }
+
+      // Sulcos e giros corticais orgânicos
+      const sulco =
+        sin(u * 9.0 + cos(v * 4.0)) * cos(v * 7.0 + sin(u * 5.0)) * 0.055 +
+        sin(u * 15.0 - v * 11.0) * 0.022;
+
+      const r = (1.0 + sulco) * escala;
+
+      const x = nx * 56 * r;
+      const y = ny * 48 * r;
+      const z = nz * 76 * r;
+
+      return { x, y, z, sulco, zNorm: nz };
+    }
+
+    function aplicarMaterialCortex(sulco, zNorm) {
+      const relevo = map(sulco, -0.08, 0.08, 0.72, 1.25);
+
+      // Transparência baixa (alpha ~48) para permitir ver perfeitamente os dendritos lá dentro
+      if (modo === "normal") {
+        fill(45 * relevo, 165 * relevo, 145 * relevo, 46);
+      } else if (modo === "estresse") {
+        fill(210 * relevo, 125 * relevo, 35 * relevo, 50);
+      } else {
+        // Destaca leve hipoperfusão/hipoatividade no lobo frontal (zNorm > 0)
+        const f = zNorm > 0 ? 0.75 : 1.0;
+        fill(175 * relevo * f, 55 * relevo, 75 * relevo, 48);
+      }
+    }
+  </script>
+</body>
+</html>

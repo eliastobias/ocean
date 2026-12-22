@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cérebro 3D + Paisagem de Atratores (p5.js WEBGL)</title>
+  <script src="js/p5.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .header {
+      max-width: 980px;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 8px 14px;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    button:hover { background: #334155; }
+    button.active-normal { background: #16a34a; border-color: #22c55e; }
+    button.active-estresse { background: #d97706; border-color: #f59e0b; }
+    button.active-depressao { background: #dc2626; border-color: #ef4444; }
+    button.action { background: #2563eb; border-color: #3b82f6; }
+    button.action:hover { background: #1d4ed8; }
+    #canvas-container {
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      border: 1px solid #1e293b;
+    }
+    .info {
+      max-width: 980px;
+      width: 100%;
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+    .hint {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+    .aviso-lib {
+      max-width: 980px;
+      width: 100%;
+      background: #7f1d1d;
+      color: #fecaca;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      display: none;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div id="aviso-lib" class="aviso-lib">
+    Atenção: O arquivo <strong>js/p5.min.js</strong> não foi encontrado na pasta local. Certifique-se de que o arquivo esteja no caminho correto ao lado deste HTML.
+  </div>
+
+  <div class="header">
+    <div class="controls">
+      <button id="btn-normal" class="active-normal" onclick="mudarModo('normal')">1. Cérebro Normal</button>
+      <button id="btn-estresse" onclick="mudarModo('estresse')">2. Estresse</button>
+      <button id="btn-depressao" onclick="mudarModo('depressao')">3. Depressão</button>
+    </div>
+    <div class="controls">
+      <button class="action" onclick="aplicarEstressor()">Aplicar Estressor (Impulso)</button>
+      <button onclick="resetarParticula()">Resetar Posição</button>
+    </div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <div class="info">
+    <div id="descricao-modelo"></div>
+    <div class="hint">Controles 3D: Clique e arraste para girar o cérebro e a superfície • Scroll para zoom • Botão direito para mover</div>
+  </div>
+
+  <script>
+    if (typeof p5 === 'undefined') {
+      document.getElementById('aviso-lib').style.display = 'block';
+    }
+
+    let modo = "normal";
+
+    // Estado dinâmico no plano (x, y)
+    let px = 0, py = 0;
+    let vx = 0, vy = 0;
+    let rastro = [];
+    let nosSinapticos = [];
+
+    const descricoes = {
+      normal: "<strong>Cérebro Normal (Homeostase e Sincronia):</strong> Ativação equilibrada nos hemisférios (verde/ciano) com rápida recuperação para o centro do poço de potencial após perturbações.",
+      estresse: "<strong>Cérebro com Estresse (Hiperativação Límbica):</strong> Sobrecarga e disparos acelerados/irregulares (âmbar), com oscilação contínua no vale raso e dificuldade de dissipar a tensão.",
+      depressao: "<strong>Cérebro com Depressão (Hipoatividade Frontal / Atrator Crônico):</strong> Queda de conectividade (vermelho/azul profundo); após cruzar o limiar crítico, o estado fica preso no segundo vale patológico."
+    };
+
+    function setup() {
+      const canvas = createCanvas(980, 560, WEBGL);
+      canvas.parent("canvas-container");
+      camera(190, -290, 410, 0, -10, 0, 0, 1, 0);
+
+      for (let i = 0; i < 45; i++) {
+        const lado = i % 2 === 0 ? 1 : -1;
+        nosSinapticos.push({
+          x: lado * random(12, 46),
+          y: random(-32, 22),
+          z: random(-55, 55),
+          fase: random(TWO_PI),
+          regiao: random()
+        });
+      }
+
+      mudarModo("normal");
+    }
+
+    function mudarModo(novoModo) {
+      modo = novoModo;
+      document.getElementById("btn-normal").className = modo === "normal" ? "active-normal" : "";
+      document.getElementById("btn-estresse").className = modo === "estresse" ? "active-estresse" : "";
+      document.getElementById("btn-depressao").className = modo === "depressao" ? "active-depressao" : "";
+      document.getElementById("descricao-modelo").innerHTML = descricoes[modo];
+      resetarParticula();
+    }
+
+    function resetarParticula() {
+      px = modo === "depressao" ? -0.95 : 0.0;
+      py = 0.0;
+      vx = 0.0;
+      vy = 0.0;
+      rastro = [];
+    }
+
+    function aplicarEstressor() {
+      vx += 1.55;
+      vy += random(-0.45, 0.45);
+    }
+
+    function potencial(x, y) {
+      if (modo === "normal") {
+        return 0.65 * (x * x + y * y);
+      } else if (modo === "estresse") {
+        return 0.22 * (x * x + y * y);
+      } else {
+        return 0.42 * Math.pow(x, 4) - 0.85 * Math.pow(x, 2) - 0.14 * x + 0.55 * (y * y);
+      }
+    }
+
+    function gradienteNegativo(x, y) {
+      const h = 0.001;
+      const dVdx = (potencial(x + h, y) - potencial(x - h, y)) / (2 * h);
+      const dVdy = (potencial(x, y + h) - potencial(x, y - h)) / (2 * h);
+      return { fx: -dVdx, fy: -dVdy };
+    }
+
+    function desenharCerebro3D(escala, pulso) {
+      const detU = 28;
+      const detV = 20;
+
+      for (let hemisferio of [-1, 1]) {
+        push();
+        translate(hemisferio * 4 * escala, 0, 0);
+
+        for (let i = 0; i < detU; i++) {
+          const u1 = map(i, 0, detU, 0, PI);
+          const u2 = map(i + 1, 0, detU, 0, PI);
+
+          beginShape(TRIANGLE_STRIP);
+          for (let j = 0; j <= detV; j++) {
+            const v = map(j, 0, detV, 0, TWO_PI);
+
+            const p1 = pontoSuperficieCerebro(u1, v, hemisferio, escala, pulso);
+            const p2 = pontoSuperficieCerebro(u2, v, hemisferio, escala, pulso);
+
+            definirCorCerebro(p1.sulco, p1.zNorm);
+            vertex(p1.x, p1.y, p1.z);
+
+            definirCorCerebro(p2.sulco, p2.zNorm);
+            vertex(p2.x, p2.y, p2.z);
+          }
+          endShape();
+        }
+        pop();
+      }
+    }
+
+    function pontoSuperficieCerebro(u, v, hemisferio, escala, pulso) {
+      let nx = sin(u) * cos(v);
+      let ny = sin(u) * sin(v);
+      let nz = cos(u);
+
+      if (hemisferio === 1 && nx < 0) nx *= 0.15;
+      if (hemisferio === -1 && nx > 0) nx *= 0.15;
+
+      if (ny > 0.2) {
+        ny *= 0.55;
+      }
+
+      const sulco =
+        sin(u * 9.0 + cos(v * 4.0)) * cos(v * 7.0 + sin(u * 5.0)) * 0.065 +
+        sin(u * 16.0 - v * 11.0) * 0.025;
+
+      const r = (1.0 + sulco + pulso * 0.02) * escala;
+
+      const x = nx * 56 * r;
+      const y = ny * 48 * r;
+      const z = nz * 74 * r;
+
+      return { x, y, z, sulco, zNorm: nz };
+    }
+
+    function definirCorCerebro(sulco, zNorm) {
+      const relevo = map(sulco, -0.09, 0.09, 0.65, 1.25);
+      stroke(255, 255, 255, 28);
+      strokeWeight(0.5);
+
+      if (modo === "normal") {
+        fill(34 * relevo, 197 * relevo, 120 * relevo, 150);
+      } else if (modo === "estresse") {
+        const extra = sin(frameCount * 0.18 + zNorm * 4) * 25;
+        fill((235 + extra) * relevo, 130 * relevo, 20 * relevo, 165);
+      } else {
+        const hipo = zNorm > 0 ? 0.65 : 0.9;
+        fill(185 * relevo * hipo, 45 * relevo, 75 * relevo * (1.2 - hipo * 0.3), 165);
+      }
+    }
+
+    function desenharAtividadeSinaptica() {
+      const velPulso = modo === "estresse" ? 0.22 : modo === "normal" ? 0.08 : 0.03;
+
+      for (let i = 0; i < nosSinapticos.length; i++) {
+        const no = nosSinapticos[i];
+        const ativacao = 0.5 + 0.5 * sin(frameCount * velPulso + no.fase);
+        const fatorFrontal = modo === "depressao" && no.z > 0 ? 0.25 : 1.0;
+
+        push();
+        translate(no.x, no.y, no.z);
+        noStroke();
+        if (modo === "normal") fill(134, 239, 172, 220 * ativacao);
+        else if (modo === "estresse") fill(253, 224, 71, 240 * ativacao);
+        else fill(248, 113, 113, 200 * ativacao * fatorFrontal);
+
+        sphere(2.2 + ativacao * 2.2 * fatorFrontal);
+        pop();
+
+        for (let j = i + 1; j < nosSinapticos.length; j++) {
+          const outro = nosSinapticos[j];
+          const d = dist(no.x, no.y, no.z, outro.x, outro.y, outro.z);
+          if (d < 42) {
+            const alpha = (modo === "depressao" ? 45 : modo === "estresse" ? 130 : 95) * ativacao * fatorFrontal;
+            strokeWeight(modo === "estresse" ? 1.5 : 1.0);
+            if (modo === "normal") stroke(74, 222, 128, alpha);
+            else if (modo === "estresse") stroke(251, 191, 36, alpha);
+            else stroke(239, 68, 68, alpha);
+
+            line(no.x, no.y, no.z, outro.x, outro.y, outro.z);
+          }
+        }
+      }
+    }
+
+    function draw() {
+      background(11, 17, 32);
+
+      orbitControl(1.2, 1.2, 0.5);
+
+      ambientLight(125);
+      directionalLight(255, 255, 255, 0.4, 0.9, -0.5);
+      pointLight(180, 220, 255, 0, -250, 150);
+
+      const escalaXY = 125;
+      const escalaZ = 72;
+
+      const dt = 0.028;
+      const f = gradienteNegativo(px, py);
+      const amortecimento = modo === "estresse" ? 0.32 : 0.88;
+      const ruidoX = modo === "estresse" ? random(-0.55, 0.55) : 0;
+      const ruidoY = modo === "estresse" ? random(-0.55, 0.55) : 0;
+
+      vx += (f.fx - amortecimento * vx + ruidoX) * dt;
+      vy += (f.fy - amortecimento * vy + ruidoY) * dt;
+      px = constrain(px + vx * dt, -1.75, 1.75);
+      py = constrain(py + vy * dt, -1.75, 1.75);
+
+      const pz = potencial(px, py);
+
+      rastro.push({ x: px * escalaXY, y: -pz * escalaZ - 4, z: py * escalaXY });
+      if (rastro.length > 85) rastro.shift();
+
+      const limite = 1.7;
+      const passo = 0.15;
+
+      for (let y = -limite; y < limite; y += passo) {
+        beginShape(TRIANGLE_STRIP);
+        for (let x = -limite; x <= limite + 0.001; x += passo) {
+          const z1 = potencial(x, y);
+          const z2 = potencial(x, y + passo);
+
+          aplicarCorSuperficie(z1);
+          vertex(x * escalaXY, -z1 * escalaZ, y * escalaXY);
+
+          aplicarCorSuperficie(z2);
+          vertex(x * escalaXY, -z2 * escalaZ, (y + passo) * escalaXY);
+        }
+        endShape();
+      }
+
+      noFill();
+      strokeWeight(3);
+      if (modo === "normal") stroke(74, 222, 128);
+      else if (modo === "estresse") stroke(251, 191, 36);
+      else stroke(248, 113, 113);
+
+      beginShape();
+      for (let p of rastro) {
+        vertex(p.x, p.y, p.z);
+      }
+      endShape();
+
+      push();
+      translate(px * escalaXY, -pz * escalaZ - 34, py * escalaXY);
+      rotateZ(-vx * 0.18);
+      rotateX(vy * 0.18);
+
+      const pulso = sin(frameCount * (modo === "estresse" ? 0.2 : 0.07));
+      desenharAtividadeSinaptica();
+      desenharCerebro3D(0.72, pulso);
+      pop();
+    }
+
+    function aplicarCorSuperficie(energia) {
+      stroke(255, 255, 255, 28);
+      strokeWeight(0.7);
+      const t = constrain(map(energia, -0.5, 2.2, 0, 1), 0, 1);
+
+      if (modo === "normal") {
+        fill(lerp(15, 34, t), lerp(65, 197, t), lerp(55, 140, t), 190);
+      } else if (modo === "estresse") {
+        fill(lerp(100, 245, t), lerp(45, 158, t), lerp(15, 11, t), 190);
+      } else {
+        fill(lerp(105, 239, t), lerp(25, 68, t), lerp(35, 68, t), 190);
+      }
+    }
+  </script>
+</body>
+</html>

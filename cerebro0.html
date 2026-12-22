@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paisagem de Atratores 3D (p5.js WEBGL)</title>
+  <script src="js/p5.min.js"></script>
+  <script>
+    if (typeof p5 === 'undefined') {
+      document.write('<script src="https://cloudflare.com"><\/script>');
+    }
+  </script>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .header {
+      max-width: 960px;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 8px 14px;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    button:hover { background: #334155; }
+    button.active-normal { background: #16a34a; border-color: #22c55e; }
+    button.active-estresse { background: #d97706; border-color: #f59e0b; }
+    button.active-depressao { background: #dc2626; border-color: #ef4444; }
+    button.action { background: #2563eb; border-color: #3b82f6; }
+    button.action:hover { background: #1d4ed8; }
+    #canvas-container {
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      border: 1px solid #1e293b;
+    }
+    .info {
+      max-width: 960px;
+      width: 100%;
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+    .hint {
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="controls">
+      <button id="btn-normal" class="active-normal" onclick="mudarModo('normal')">1. Cérebro Normal</button>
+      <button id="btn-estresse" onclick="mudarModo('estresse')">2. Estresse</button>
+      <button id="btn-depressao" onclick="mudarModo('depressao')">3. Depressão</button>
+    </div>
+    <div class="controls">
+      <button class="action" onclick="aplicarEstressor()">Aplicar Estressor (Impulso)</button>
+      <button onclick="resetarParticula()">Resetar Posição</button>
+    </div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <div class="info">
+    <div id="descricao-modelo"></div>
+    <div class="hint">Controles 3D: Clique e arraste para girar • Scroll para zoom • Botão direito para mover</div>
+  </div>
+
+  <script>
+    let modo = "normal";
+
+    // Estado da partícula (estado neural) no plano (x, y)
+    // x = Ativação Límbica / Emocional | y = Regulação Pré-Frontal
+    let px = 0, py = 0;
+    let vx = 0, vy = 0;
+    let rastro = [];
+
+    const descricoes = {
+      normal: "<strong>Cérebro Normal (Atrator Único Profundo):</strong> Potencial quadrático V(x,y) = k(x² + y²). Qualquer perturbação estressora desloca o estado, mas a forte regulação traz o sistema de volta ao centro de equilíbrio.",
+      estresse: "<strong>Cérebro com Estresse (Vale Raso + Ruído Térmico):</strong> Potencial achatado com baixa força restauradora e flutuações contínuas. O sistema orbita longe do equilíbrio e demora a dissipar energia.",
+      depressao: "<strong>Cérebro com Depressão (Superfície Biestável / Poço Duplo):</strong> V(x,y) = 0.4x⁴ - 0.9x² - 0.15x + 0.5y². Um impulso forte faz a partícula cruzar a barreira e ficar presa no vale patológico (à direita)."
+    };
+
+    function setup() {
+      const canvas = createCanvas(960, 520, WEBGL);
+      canvas.parent("canvas-container");
+      // Posição inicial da câmera 3D inclinada para boa visualização da superfície
+      camera(0, -340, 380, 0, 20, 0, 0, 1, 0);
+      mudarModo("normal");
+    }
+
+    function mudarModo(novoModo) {
+      modo = novoModo;
+      document.getElementById("btn-normal").className = modo === "normal" ? "active-normal" : "";
+      document.getElementById("btn-estresse").className = modo === "estresse" ? "active-estresse" : "";
+      document.getElementById("btn-depressao").className = modo === "depressao" ? "active-depressao" : "";
+      document.getElementById("descricao-modelo").innerHTML = descricoes[modo];
+      resetarParticula();
+    }
+
+    function resetarParticula() {
+      px = modo === "depressao" ? -0.95 : 0.0;
+      py = 0.0;
+      vx = 0.0;
+      vy = 0.0;
+      rastro = [];
+    }
+
+    function aplicarEstressor() {
+      // Empurra o estado em direção à região positiva de ativação
+      vx += 1.55;
+      vy += random(-0.45, 0.45);
+    }
+
+    // Função de energia potencial V(x, y) que define a altura da superfície 3D
+    function potencial(x, y) {
+      if (modo === "normal") {
+        return 0.65 * (x * x + y * y);
+      } else if (modo === "estresse") {
+        return 0.22 * (x * x + y * y);
+      } else {
+        // Poço duplo em X (vale saudável em x ≈ -1.0, vale depressivo em x ≈ +1.15)
+        return 0.42 * Math.pow(x, 4) - 0.85 * Math.pow(x, 2) - 0.14 * x + 0.55 * (y * y);
+      }
+    }
+
+    // Gradiente negativo -∇V(x, y) calculado numericamente
+    function gradienteNegativo(x, y) {
+      const h = 0.001;
+      const dVdx = (potencial(x + h, y) - potencial(x - h, y)) / (2 * h);
+      const dVdy = (potencial(x, y + h) - potencial(x, y - h)) / (2 * h);
+      return { fx: -dVdx, fy: -dVdy };
+    }
+
+    function draw() {
+      background(15, 23, 42);
+
+      // Habilita rotação, zoom e pan com o mouse
+      orbitControl(1.2, 1.2, 0.5);
+
+      // Iluminação 3D
+      ambientLight(110);
+      directionalLight(255, 255, 255, 0.4, 0.8, -0.5);
+
+      const escalaXY = 120;
+      const escalaZ = 75;
+
+      // Atualiza física da partícula (Euler semi-implícito)
+      const dt = 0.028;
+      const f = gradienteNegativo(px, py);
+      const amortecimento = modo === "estresse" ? 0.32 : 0.88;
+      const ruidoX = modo === "estresse" ? random(-0.55, 0.55) : 0;
+      const ruidoY = modo === "estresse" ? random(-0.55, 0.55) : 0;
+
+      vx += (f.fx - amortecimento * vx + ruidoX) * dt;
+      vy += (f.fy - amortecimento * vy + ruidoY) * dt;
+      px = constrain(px + vx * dt, -1.75, 1.75);
+      py = constrain(py + vy * dt, -1.75, 1.75);
+
+      const pz = potencial(px, py);
+
+      // Guarda histórico da trajetória 3D
+      rastro.push({ x: px * escalaXY, y: -pz * escalaZ - 6, z: py * escalaXY });
+      if (rastro.length > 90) rastro.shift();
+
+      // Desenha a malha 3D da superfície de potencial V(x, y)
+      const limite = 1.7;
+      const passo = 0.14;
+
+      for (let y = -limite; y < limite; y += passo) {
+        beginShape(TRIANGLE_STRIP);
+        for (let x = -limite; x <= limite + 0.001; x += passo) {
+          const z1 = potencial(x, y);
+          const z2 = potencial(x, y + passo);
+
+          aplicarCorMalha(z1);
+          // No p5 WEBGL, o eixo Y aponta para baixo; usamos -z para altura
+          vertex(x * escalaXY, -z1 * escalaZ, y * escalaXY);
+
+          aplicarCorMalha(z2);
+          vertex(x * escalaXY, -z2 * escalaZ, (y + passo) * escalaXY);
+        }
+        endShape();
+      }
+
+      // Desenha o rastro da trajetória recente
+      noFill();
+      strokeWeight(3);
+      if (modo === "normal") stroke(74, 222, 128);
+      else if (modo === "estresse") stroke(251, 191, 36);
+      else stroke(248, 113, 113);
+
+      beginShape();
+      for (let p of rastro) {
+        vertex(p.x, p.y, p.z);
+      }
+      endShape();
+
+      // Desenha a esfera representando o estado atual do cérebro
+      push();
+      translate(px * escalaXY, -pz * escalaZ - 10, py * escalaXY);
+      noStroke();
+      if (modo === "normal") fill(34, 197, 94);
+      else if (modo === "estresse") fill(245, 158, 11);
+      else fill(239, 68, 68);
+      sphere(11);
+      pop();
+    }
+
+    // Colore a superfície conforme a altura (energia potencial) e o modo ativo
+    function aplicarCorMalha(energia) {
+      stroke(255, 255, 255, 38); // Grade sutil sobre a superfície
+      strokeWeight(0.8);
+      const t = constrain(map(energia, -0.5, 2.2, 0, 1), 0, 1);
+
+      if (modo === "normal") {
+        fill(lerp(20, 56, t), lerp(83, 189, t), lerp(45, 248, t), 215);
+      } else if (modo === "estresse") {
+        fill(lerp(120, 245, t), lerp(53, 158, t), lerp(15, 11, t), 215);
+      } else {
+        fill(lerp(127, 239, t), lerp(29, 68, t), lerp(29, 68, t), 215);
+      }
+    }
+  </script>
+</body>
+</html>
+

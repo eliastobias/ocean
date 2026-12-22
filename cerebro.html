@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>p5.js - Atratores: Normal, Estresse e Depressão</title>
+  <script src="js/p5.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: sans-serif;
+      background: #f4f6f9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .controls { margin-bottom: 12px; display: flex; gap: 10px; }
+    button {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <button onclick="aplicarPerturbacao()">Aplicar Estressor (Empurrão)</button>
+    <button onclick="resetar()">Resetar Estados</button>
+  </div>
+
+  <script>
+    // Estados (posição x na paisagem de energia) e velocidades
+    let estados = [
+      { nome: "Normal (Vale Único Profundo)", x: 0, v: 0, cor: "#16a34a", tipo: "normal" },
+      { nome: "Estresse (Vale Raso + Ruído)", x: 0, v: 0, cor: "#f59e0b", tipo: "estresse" },
+      { nome: "Depressão (Poço Duplo / Atrator)", x: 0, v: 0, cor: "#dc2626", tipo: "depressao" }
+    ];
+
+    function setup() {
+      createCanvas(900, 360);
+    }
+
+    // Potencial V(x) para cada perfil
+    function potencial(x, tipo) {
+      if (tipo === "normal") {
+        return 0.8 * x * x; // Parábola firme: volta rápido ao centro
+      } else if (tipo === "estresse") {
+        return 0.25 * x * x; // Parábola aberta: oscila longe do centro
+      } else {
+        // Poço duplo assimétrico: vale saudável (x ≈ -1) e vale depressivo (x ≈ +1.2)
+        return 0.45 * Math.pow(x, 4) - 0.9 * Math.pow(x, 2) - 0.15 * x;
+      }
+    }
+
+    // Derivada -dV/dx (força restauradora)
+    function forca(x, tipo) {
+      const h = 0.001;
+      return -(potencial(x + h, tipo) - potencial(x - h, tipo)) / (2 * h);
+    }
+
+    function aplicarPerturbacao() {
+      estados.forEach(e => { e.v += 1.45; });
+    }
+
+    function resetar() {
+      estados.forEach(e => {
+        e.x = e.tipo === "depressao" ? -0.95 : 0;
+        e.v = 0;
+      });
+    }
+
+    function draw() {
+      background(255);
+      const larguraPainel = width / 3;
+
+      estados.forEach((e, idx) => {
+        const cx = idx * larguraPainel + larguraPainel / 2;
+        const cy = height * 0.65;
+
+        // Física (Euler semi-implícito)
+        const dt = 0.03;
+        const ruido = e.tipo === "estresse" ? random(-0.4, 0.4) : 0;
+        const amortecimento = e.tipo === "estresse" ? 0.35 : 0.85;
+
+        const a = forca(e.x, e.tipo) - amortecimento * e.v + ruido;
+        e.v += a * dt;
+        e.x = constrain(e.x + e.v * dt, -1.8, 1.8);
+
+        // Desenha divisória e título
+        stroke(230);
+        if (idx > 0) line(idx * larguraPainel, 20, idx * larguraPainel, height - 20);
+        noStroke();
+        fill(30);
+        textAlign(CENTER);
+        textSize(14);
+        text(e.nome, cx, 35);
+
+        // Desenha curva de energia V(x)
+        noFill();
+        stroke(120);
+        strokeWeight(2);
+        beginShape();
+        for (let px = -1.7; px <= 1.7; px += 0.05) {
+          const sx = cx + px * 75;
+          const sy = cy - potencial(px, e.tipo) * 55;
+          vertex(sx, sy);
+        }
+        endShape();
+
+        // Desenha a "bolinha" do estado neural
+        const bx = cx + e.x * 75;
+        const by = cy - potencial(e.x, e.tipo) * 55 - 10;
+        fill(e.cor);
+        noStroke();
+        circle(bx, by, 18);
+      });
+    }
+
+    resetar();
+  </script>
+</body>
+</html>
