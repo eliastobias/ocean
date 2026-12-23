@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leitor de Planilhas e Gráficos (CSV / XLS / XLSX)</title>
+  <style>
+    :root {
+      --bg-color: #f4f6f9;
+      --card-bg: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --border: #e2e8f0;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      padding: 24px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+
+    h2 {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: flex-end;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 200px;
+    }
+
+    label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    input[type="file"],
+    select,
+    input[type="text"] {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--text-main);
+    }
+
+    input[type="file"] {
+      padding: 6px;
+    }
+
+    button {
+      padding: 9px 16px;
+      background-color: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background-color: var(--primary-hover);
+    }
+
+    button:disabled {
+      background-color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    .status-text {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin-top: 10px;
+    }
+
+    /* Área do Gráfico */
+    .chart-section {
+      display: none;
+    }
+
+    .chart-canvas-wrapper {
+      margin-top: 20px;
+      width: 100%;
+      overflow-x: auto;
+      display: flex;
+      justify-content: center;
+      background: #fafbfc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    canvas {
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Tabela e Paginação Centralizada */
+    .table-section {
+      display: none;
+    }
+
+    .table-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      background-color: #f8fafc;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    th:hover {
+      background-color: #f1f5f9;
+    }
+
+    tr:hover td {
+      background-color: #f8fafc;
+    }
+
+    /* Paginação com Sumário à esquerda e Botões perfeitamente centralizados */
+    .pagination-bar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      margin-top: 16px;
+      gap: 12px;
+    }
+
+    .pagination-summary {
+      grid-column: 1;
+      justify-self: start;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .pagination-pages {
+      grid-column: 2;
+      justify-self: center;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .page-btn {
+      padding: 6px 12px;
+      background: #fff;
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .page-btn:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+
+    .page-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .page-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      background: #f8fafc;
+    }
+
+    @media (max-width: 768px) {
+      .pagination-bar {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Leitor de Planilhas e Gráficos (CSV / XML / XLSX)</h1>
+      <h2>Importar Dados da Pesquisa e Plotar Gráficos Interativos</h2>
+    </header>
+
+    <!-- Card de Importação -->
+    <div class="card">
+      <div class="controls-row">
+        <div class="control-group" style="flex: 1;">
+          <label for="fileInput">Selecione o arquivo (.csv, .xls, .xlsx):</label>
+          <input type="file" id="fileInput" accept=".csv,.xls,.xlsx,.xml,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        </div>
+        <div class="control-group">
+          <label for="sheetSelect">Aba / Planilha:</label>
+          <select id="sheetSelect" disabled>
+            <option value="">Aguardando arquivo...</option>
+          </select>
+        </div>
+      </div>
+      <div id="fileStatus" class="status-text">Nenhum arquivo selecionado. (Dica: Suporta arquivos CSV e planilhas Excel .xlsx / .xls nativamente no navegador).</div>
+    </div>
+
+    <!-- Card do Gráfico -->
+    <div class="card chart-section" id="chartSection">
+      <h3 style="margin-bottom: 14px; font-size: 1.05rem;">Configuração do Gráfico</h3>
+      <div class="controls-row">
+        <div class="control-group">
+          <label for="chartType">Tipo de Gráfico:</label>
+          <select id="chartType">
+            <option value="bar">Colunas / Barras Verticais</option>
+            <option value="line">Linhas</option>
+            <option value="pie">Pizza (Proporção)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="xAxisCol">Eixo X (Categorias / Rótulos):</label>
+          <select id="xAxisCol"></select>
+        </div>
+        <div class="control-group">
+          <label for="yAxisCol">Eixo Y (Valores Numéricos):</label>
+          <select id="yAxisCol"></select>
+        </div>
+        <div class="control-group">
+          <label for="aggType">Agrupamento:</label>
+          <select id="aggType">
+            <option value="sum">Somar valores iguais</option>
+            <option value="avg">Média dos valores</option>
+            <option value="count">Contar ocorrências</option>
+            <option value="raw">Valores diretos (sem agrupar)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <button id="renderChartBtn" type="button">Atualizar Gráfico</button>
+        </div>
+      </div>
+
+      <div class="chart-canvas-wrapper">
+        <canvas id="chartCanvas" width="960" height="420"></canvas>
+      </div>
+    </div>
+
+    <!-- Card da Tabela com Paginação Centralizada -->
+    <div class="card table-section" id="tableSection">
+      <div class="table-toolbar">
+        <h3 style="font-size: 1.05rem;">Visualização dos Dados</h3>
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <input type="text" id="searchInput" placeholder="Buscar na tabela...">
+          <select id="rowsPerPage">
+            <option value="10">10 linhas</option>
+            <option value="25">25 linhas</option>
+            <option value="50">50 linhas</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table id="dataTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="pagination-bar">
+        <div class="pagination-summary" id="paginationSummary">Mostrando 0 a 0 de 0 resultados</div>
+        <div class="pagination-pages" id="paginationPages"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Estado global da aplicação
+    let workbookSheets = {}; // { sheetName: [ {col1: val1, ...}, ... ] }
+    let currentHeaders = [];
+    let currentData = [];
+    let filteredData = [];
+    let currentPage = 1;
+    let rowsPerPage = 10;
+    let sortCol = null;
+    let sortAsc = true;
+
+    const fileInput = document.getElementById('fileInput');
+    const sheetSelect = document.getElementById('sheetSelect');
+    const fileStatus = document.getElementById('fileStatus');
+    const chartSection = document.getElementById('chartSection');
+    const tableSection = document.getElementById('tableSection');
+    const xAxisCol = document.getElementById('xAxisCol');
+    const yAxisCol = document.getElementById('yAxisCol');
+    const chartType = document.getElementById('chartType');
+    const aggType = document.getElementById('aggType');
+    const renderChartBtn = document.getElementById('renderChartBtn');
+    const searchInput = document.getElementById('searchInput');
+    const rowsPerPageSelect = document.getElementById('rowsPerPage');
+
+    // Leitura de arquivo (CSV ou XLSX/ZIP nativo sem dependências externas)
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      fileStatus.textContent = `Carregando "${file.name}"...`;
+      workbookSheets = {};
+
+      try {
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (ext === 'csv' || ext === 'txt') {
+          const text = await file.text();
+          const parsed = parseCSV(text);
+          workbookSheets['Planilha1'] = parsed;
+        } else if (ext === 'xlsx') {
+          const buffer = await file.arrayBuffer();
+          workbookSheets = await parseXLSX(buffer);
+        } else {
+          // Tentativa de fallback para texto/XML Spreadsheet 2003 (.xls XML) ou CSV disfarçado
+          const text = await file.text();
+          if (text.includes('<Workbook') || text.includes('<Table')) {
+            workbookSheets = parseSpreadsheetML(text);
+          } else {
+            workbookSheets['Planilha1'] = parseCSV(text);
+          }
+        }
+
+        const sheetNames = Object.keys(workbookSheets);
+        if (sheetNames.length === 0) {
+          throw new Error('Nenhuma aba com dados encontrada.');
+        }
+
+        sheetSelect.innerHTML = '';
+        sheetNames.forEach(name => {
+          const opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name;
+          sheetSelect.appendChild(opt);
+        });
+        sheetSelect.disabled = false;
+
+        fileStatus.textContent = `Arquivo carregado: ${file.name} (${sheetNames.length} aba(s)).`;
+        loadSheet(sheetNames[0]);
+      } catch (err) {
+        console.error(err);
+        fileStatus.textContent = `Erro ao ler o arquivo: ${err.message}. Verifique se é um CSV válido ou XLSX padrão.`;
+      }
+    });
+
+    sheetSelect.addEventListener('change', () => {
+      loadSheet(sheetSelect.value);
+    });
+
+    function loadSheet(sheetName) {
+      const rows = workbookSheets[sheetName] || [];
+      if (rows.length === 0) {
+        fileStatus.textContent = `A aba "${sheetName}" está vazia.`;
+        return;
+      }
+
+      currentHeaders = Object.keys(rows[0]);
+      currentData = rows;
+      filteredData = [...currentData];
+      currentPage = 1;
+      sortCol = null;
+
+      populateAxisSelectors();
+      chartSection.style.display = 'block';
+      tableSection.style.display = 'block';
+
+      renderTable();
+      drawChart();
+    }
+
+    function populateAxisSelectors() {
+      xAxisCol.innerHTML = '';
+      yAxisCol.innerHTML = '';
+
+      let defaultY = currentHeaders[0];
+      // Tenta detectar automaticamente uma coluna numérica para o eixo Y
+      for (const h of currentHeaders) {
+        const sample = currentData.slice(0, 15).map(r => parseNumber(r[h])).filter(v => !isNaN(v));
+        if (sample.length > 0) {
+          defaultY = h;
+          break;
+        }
+      }
+
+      currentHeaders.forEach(header => {
+        const optX = document.createElement('option');
+        optX.value = header;
+        optX.textContent = header;
+        xAxisCol.appendChild(optX);
+
+        const optY = document.createElement('option');
+        optY.value = header;
+        optY.textContent = header;
+        if (header === defaultY) optY.selected = true;
+        yAxisCol.appendChild(optY);
+      });
+    }
+
+    // Conversor numérico flexível (suporta formato BR 1.234,56 e US 1,234.56)
+    function parseNumber(val) {
+      if (typeof val === 'number') return val;
+      if (val === null || val === undefined || val === '') return NaN;
+      let str = String(val).trim().replace(/[R$\s%]/g, '');
+      if (str.includes(',') && str.includes('.')) {
+        if (str.lastIndexOf(',') > str.lastIndexOf('.')) {
+          str = str.replace(/\./g, '').replace(',', '.');
+        } else {
+          str = str.replace(/,/g, '');
+        }
+      } else if (str.includes(',')) {
+        str = str.replace(',', '.');
+      }
+      return parseFloat(str);
+    }
+
+    // ==========================================
+    // RENDERIZAÇÃO DO GRÁFICO (HTML5 CANVAS)
+    // ==========================================
+    renderChartBtn.addEventListener('click', drawChart);
+    chartType.addEventListener('change', drawChart);
+    xAxisCol.addEventListener('change', drawChart);
+    yAxisCol.addEventListener('change', drawChart);
+    aggType.addEventListener('change', drawChart);
+
+    function prepareChartData() {
+      const xKey = xAxisCol.value;
+      const yKey = yAxisCol.value;
+      const mode = aggType.value;
+
+      if (mode === 'raw') {
+        return filteredData.slice(0, 50).map(row => ({
+          label: String(row[xKey] ?? '(Vazio)'),
+          value: parseNumber(row[yKey]) || 0
+        }));
+      }
+
+      const groups = new Map();
+      filteredData.forEach(row => {
+        const label = String(row[xKey] ?? '(Vazio)');
+        const num = parseNumber(row[yKey]);
+        if (!groups.has(label)) {
+          groups.set(label, { sum: 0, count: 0, validCount: 0 });
+        }
+        const entry = groups.get(label);
+        entry.count += 1;
+        if (!isNaN(num)) {
+          entry.sum += num;
+          entry.validCount += 1;
+        }
+      });
+
+      const result = [];
+      groups.forEach((stats, label) => {
+        let val = 0;
+        if (mode === 'sum') val = stats.sum;
+        else if (mode === 'avg') val = stats.validCount > 0 ? stats.sum / stats.validCount : 0;
+        else if (mode === 'count') val = stats.count;
+        result.push({ label, value: val });
+      });
+
+      return result.slice(0, 40); // Limita a 40 categorias para legibilidade
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById('chartCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+
+      ctx.clearRect(0, 0, W, H);
+
+      const data = prepareChartData();
+      if (data.length === 0) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Sem dados suficientes para exibir o gráfico.', W / 2, H / 2);
+        return;
+      }
+
+      const type = chartType.value;
+      const palette = [
+        '#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6',
+        '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#6366f1'
+      ];
+
+      // Título do gráfico
+      ctx.fillStyle = '#1e293b';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${yAxisCol.value} por ${xAxisCol.value}`, W / 2, 26);
+
+      if (type === 'pie') {
+        drawPieChart(ctx, W, H, data, palette);
+      } else {
+        drawCartesianChart(ctx, W, H, data, type, palette);
+      }
+    }
+
+    function drawCartesianChart(ctx, W, H, data, type, palette) {
+      const padLeft = 75;
+      const padRight = 30;
+      const padTop = 50;
+      const padBottom = 85;
+      const chartW = W - padLeft - padRight;
+      const chartH = H - padTop - padBottom;
+
+      const values = data.map(d => d.value);
+      const maxVal = Math.max(...values, 0);
+      const minVal = Math.min(...values, 0);
+      const range = (maxVal - minVal) || 1;
+
+      // Linhas de grade horizontais (5 divisões)
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#64748b';
+      ctx.font = '12px sans-serif';
+      ctx.textAlign = 'right';
+
+      const steps = 5;
+      for (let i = 0; i <= steps; i++) {
+        const val = minVal + (range * i) / steps;
+        const y = padTop + chartH - (chartH * i) / steps;
+
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(padLeft + chartW, y);
+        ctx.stroke();
+
+        ctx.fillText(formatCompactNumber(val), padLeft - 10, y + 4);
+      }
+
+      // Eixos principais
+      ctx.strokeStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(padLeft, padTop);
+      ctx.lineTo(padLeft, padTop + chartH);
+      ctx.lineTo(padLeft + chartW, padTop + chartH);
+      ctx.stroke();
+
+      const zeroY = padTop + chartH - ((0 - minVal) / range) * chartH;
+      const stepX = chartW / data.length;
+
+      if (type === 'bar') {
+        const barW = Math.min(48, stepX * 0.65);
+        data.forEach((item, idx) => {
+          const x = padLeft + idx * stepX + (stepX - barW) / 2;
+          const valY = padTop + chartH - ((item.value - minVal) / range) * chartH;
+          const barTop = Math.min(valY, zeroY);
+          const barH = Math.max(Math.abs(zeroY - valY), 2);
+
+          ctx.fillStyle = palette[idx % palette.length];
+          ctx.fillRect(x, barTop, barW, barH);
+
+          // Valor acima da barra
+          if (data.length <= 20) {
+            ctx.fillStyle = '#334155';
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(formatCompactNumber(item.value), x + barW / 2, barTop - 5);
+          }
+        });
+      } else if (type === 'line') {
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        const points = data.map((item, idx) => ({
+          x: padLeft + idx * stepX + stepX / 2,
+          y: padTop + chartH - ((item.value - minVal) / range) * chartH,
+          val: item.value
+        }));
+
+        points.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+
+        points.forEach(pt => {
+          ctx.fillStyle = '#1d4ed8';
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (data.length <= 20) {
+            ctx.fillStyle = '#334155';
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(formatCompactNumber(pt.val), pt.x, pt.y - 8);
+          }
+        });
+      }
+
+      // Rótulos do Eixo X
+      ctx.fillStyle = '#475569';
+      ctx.font = '11px sans-serif';
+      data.forEach((item, idx) => {
+        const cx = padLeft + idx * stepX + stepX / 2;
+        const cy = padTop + chartH + 14;
+        const shortLabel = item.label.length > 14 ? item.label.slice(0, 13) + '…' : item.label;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (data.length > 8) {
+          ctx.rotate(-Math.PI / 5);
+          ctx.textAlign = 'right';
+        } else {
+          ctx.textAlign = 'center';
+        }
+        ctx.fillText(shortLabel, 0, 0);
+        ctx.restore();
+      });
+    }
+
+    function drawPieChart(ctx, W, H, data, palette) {
+      const positiveData = data.filter(d => d.value > 0);
+      const total = positiveData.reduce((acc, d) => acc + d.value, 0);
+
+      if (total <= 0) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('O gráfico de pizza requer valores positivos.', W / 2, H / 2);
+        return;
+      }
+
+      const centerX = W * 0.36;
+      const centerY = H * 0.54;
+      const radius = Math.min(W * 0.25, H * 0.36);
+
+      let startAngle = -Math.PI / 2;
+      positiveData.forEach((item, idx) => {
+        const sliceAngle = (item.value / total) * Math.PI * 2;
+        ctx.fillStyle = palette[idx % palette.length];
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, startAngle, startAngle + sliceAngle);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        startAngle += sliceAngle;
+      });
+
+      // Legenda lateral
+      const legendX = W * 0.64;
+      let legendY = 65;
+      ctx.font = '12px sans-serif';
+      ctx.textAlign = 'left';
+
+      positiveData.slice(0, 14).forEach((item, idx) => {
+        const pct = ((item.value / total) * 100).toFixed(1);
+        ctx.fillStyle = palette[idx % palette.length];
+        ctx.fillRect(legendX, legendY - 10, 12, 12);
+
+        ctx.fillStyle = '#334155';
+        const label = item.label.length > 22 ? item.label.slice(0, 21) + '…' : item.label;
+        ctx.fillText(`${label} (${pct}%)`, legendX + 18, legendY);
+        legendY += 22;
+      });
+    }
+
+    function formatCompactNumber(num) {
+      if (Math.abs(num) >= 1e6) return (num / 1e6).toFixed(1) + 'M';
+      if (Math.abs(num) >= 1e3) return (num / 1e3).toFixed(1) + 'k';
+      return Number.isInteger(num) ? String(num) : num.toFixed(2);
+    }
+
+    // ==========================================
+    // TABELA E PAGINAÇÃO CENTRALIZADA
+    // ==========================================
+    searchInput.addEventListener('input', () => {
+      const term = searchInput.value.toLowerCase().trim();
+      if (!term) {
+        filteredData = [...currentData];
+      } else {
+        filteredData = currentData.filter(row =>
+          currentHeaders.some(h => String(row[h] ?? '').toLowerCase().includes(term))
+        );
+      }
+      currentPage = 1;
+      renderTable();
+      drawChart();
+    });
+
+    rowsPerPageSelect.addEventListener('change', () => {
+      rowsPerPage = parseInt(rowsPerPageSelect.value, 10);
+      currentPage = 1;
+      renderTable();
+    });
+
+    function renderTable() {
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+      thead.innerHTML = '';
+      tbody.innerHTML = '';
+
+      // Cabeçalho
+      const trHead = document.createElement('tr');
+      currentHeaders.forEach(h => {
+        const th = document.createElement('th');
+        const arrow = sortCol === h ? (sortAsc ? ' ▲' : ' ▼') : '';
+        th.textContent = h + arrow;
+        th.addEventListener('click', () => sortByColumn(h));
+        trHead.appendChild(th);
+      });
+      thead.appendChild(trHead);
+
+      // Fatia da página atual
+      const totalItems = filteredData.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const startIdx = (currentPage - 1) * rowsPerPage;
+      const endIdx = Math.min(startIdx + rowsPerPage, totalItems);
+      const pageRows = filteredData.slice(startIdx, endIdx);
+
+      pageRows.forEach(row => {
+        const tr = document.createElement('tr');
+        currentHeaders.forEach(h => {
+          const td = document.createElement('td');
+          td.textContent = row[h] ?? '';
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+
+      // Atualiza sumário e botões centralizados
+      const summaryEl = document.getElementById('paginationSummary');
+      if (totalItems === 0) {
+        summaryEl.textContent = 'Mostrando 0 resultados';
+      } else {
+        summaryEl.textContent = `Mostrando ${startIdx + 1} a ${endIdx} de ${totalItems} resultados`;
+      }
+
+      renderPaginationButtons(totalPages);
+    }
+
+    function sortByColumn(col) {
+      if (sortCol === col) {
+        sortAsc = !sortAsc;
+      } else {
+        sortCol = col;
+        sortAsc = true;
+      }
+
+      filteredData.sort((a, b) => {
+        const valA = a[col] ?? '';
+        const valB = b[col] ?? '';
+        const numA = parseNumber(valA);
+        const numB = parseNumber(valB);
+
+        if (!isNaN(numA) && !isNaN(numB)) {
+          return sortAsc ? numA - numB : numB - numA;
+        }
+        return sortAsc
+          ? String(valA).localeCompare(String(valB), 'pt-BR')
+          : String(valB).localeCompare(String(valA), 'pt-BR');
+      });
+
+      renderTable();
+    }
+
+    function renderPaginationButtons(totalPages) {
+      const container = document.getElementById('paginationPages');
+      container.innerHTML = '';
+
+      const createBtn = (label, page, disabled = false, active = false) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'page-btn' + (active ? ' active' : '');
+        btn.textContent = label;
+        btn.disabled = disabled;
+        btn.addEventListener('click', () => {
+          currentPage = page;
+          renderTable();
+        });
+        return btn;
+      };
+
+      container.appendChild(createBtn('Anterior', currentPage - 1, currentPage === 1));
+
+      const maxButtons = 5;
+      let startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
+      let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+      if (endPage - startPage + 1 < maxButtons) {
+        startPage = Math.max(1, endPage - maxButtons + 1);
+      }
+
+      for (let p = startPage; p <= endPage; p++) {
+        container.appendChild(createBtn(String(p), p, false, p === currentPage));
+      }
+
+      container.appendChild(createBtn('Próximo', currentPage + 1, currentPage === totalPages));
+    }
+
+    // ==========================================
+    // PARSERS NATIVOS (CSV, XML E XLSX SEM CDN)
+    // ==========================================
+    function parseCSV(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+      if (lines.length === 0) return [];
+
+      // Detecta delimitador (; ou , ou \t)
+      const firstLine = lines[0];
+      const semiCount = (firstLine.match(/;/g) || []).length;
+      const commaCount = (firstLine.match(/,/g) || []).length;
+      const tabCount = (firstLine.match(/\t/g) || []).length;
+      let sep = ',';
+      if (semiCount > commaCount && semiCount >= tabCount) sep = ';';
+      else if (tabCount > commaCount && tabCount > semiCount) sep = '\t';
+
+      const splitLine = (line) => {
+        const result = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+              cur += '"';
+              i++;
+            } else {
+              inQuotes = !inQuotes;
+            }
+          } else if (ch === sep && !inQuotes) {
+            result.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        result.push(cur.trim());
+        return result;
+      };
+
+      const headers = splitLine(lines[0]).map((h, i) => h || `Coluna_${i + 1}`);
+      const rows = [];
+      for (let i = 1; i < lines.length; i++) {
+        const vals = splitLine(lines[i]);
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = vals[idx] !== undefined ? vals[idx] : '';
+        });
+        rows.push(obj);
+      }
+      return rows;
+    }
+
+    function parseSpreadsheetML(xmlText) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlText, 'text/xml');
+      const worksheets = doc.getElementsByTagName('Worksheet');
+      const sheets = {};
+
+      for (let w = 0; w < worksheets.length; w++) {
+        const ws = worksheets[w];
+        const name = ws.getAttribute('ss:Name') || `Aba_${w + 1}`;
+        const xmlRows = ws.getElementsByTagName('Row');
+        if (xmlRows.length === 0) continue;
+
+        const matrix = [];
+        for (let r = 0; r < xmlRows.length; r++) {
+          const cells = xmlRows[r].getElementsByTagName('Cell');
+          const rowArr = [];
+          let colIdx = 0;
+          for (let c = 0; c < cells.length; c++) {
+            const indexAttr = cells[c].getAttribute('ss:Index');
+            if (indexAttr) colIdx = parseInt(indexAttr, 10) - 1;
+            const dataEl = cells[c].getElementsByTagName('Data')[0];
+            rowArr[colIdx] = dataEl ? dataEl.textContent : '';
+            colIdx++;
+          }
+          matrix.push(rowArr);
+        }
+
+        const headers = matrix[0].map((h, i) => h || `Coluna_${i + 1}`);
+        const rows = [];
+        for (let r = 1; r < matrix.length; r++) {
+          const obj = {};
+          headers.forEach((h, idx) => {
+            obj[h] = matrix[r][idx] !== undefined ? matrix[r][idx] : '';
+          });
+          rows.push(obj);
+        }
+        sheets[name] = rows;
+      }
+      return sheets;
+    }
+
+    // Leitor nativo de XLSX usando DecompressionStream do navegador
+    async function parseXLSX(arrayBuffer) {
+      const files = await extractZipEntries(arrayBuffer);
+      const decoder = new TextDecoder('utf-8');
+      const parser = new DOMParser();
+
+      // 1. Shared Strings
+      const sharedStrings = [];
+      if (files['xl/sharedStrings.xml']) {
+        const ssXml = decoder.decode(files['xl/sharedStrings.xml']);
+        const ssDoc = parser.parseFromString(ssXml, 'text/xml');
+        const siList = ssDoc.getElementsByTagName('si');
+        for (let i = 0; i < siList.length; i++) {
+          const tNodes = siList[i].getElementsByTagName('t');
+          let text = '';
+          for (let j = 0; j < tNodes.length; j++) {
+            text += tNodes[j].textContent;
+          }
+          sharedStrings.push(text);
+        }
+      }
+
+      // 2. Nomes das abas (workbook.xml + workbook.xml.rels)
+      const sheetMap = [];
+      if (files['xl/workbook.xml'] && files['xl/_rels/workbook.xml.rels']) {
+        const wbDoc = parser.parseFromString(decoder.decode(files['xl/workbook.xml']), 'text/xml');
+        const relsDoc = parser.parseFromString(decoder.decode(files['xl/_rels/workbook.xml.rels']), 'text/xml');
+
+        const relMap = {};
+        const rels = relsDoc.getElementsByTagName('Relationship');
+        for (let i = 0; i < rels.length; i++) {
+          const id = rels[i].getAttribute('Id');
+          let target = rels[i].getAttribute('Target');
+          if (!target.startsWith('xl/')) target = 'xl/' + target.replace(/^\//, '');
+          relMap[id] = target;
+        }
+
+        const sheetEls = wbDoc.getElementsByTagName('sheet');
+        for (let i = 0; i < sheetEls.length; i++) {
+          const name = sheetEls[i].getAttribute('name');
+          const rId = sheetEls[i].getAttribute('r:id');
+          if (relMap[rId]) sheetMap.push({ name, path: relMap[rId] });
+        }
+      }
+
+      if (sheetMap.length === 0) {
+        Object.keys(files).filter(k => k.startsWith('xl/worksheets/sheet') && k.endsWith('.xml'))
+          .sort()
+          .forEach((path, idx) => sheetMap.push({ name: `Planilha_${idx + 1}`, path }));
+      }
+
+      // 3. Parse de cada planilha
+      const resultSheets = {};
+      for (const item of sheetMap) {
+        if (!files[item.path]) continue;
+        const sheetXml = decoder.decode(files[item.path]);
+        const sheetDoc = parser.parseFromString(sheetXml, 'text/xml');
+        const rowEls = sheetDoc.getElementsByTagName('row');
+        if (rowEls.length === 0) continue;
+
+        const matrix = [];
+        let maxCols = 0;
+
+        for (let r = 0; r < rowEls.length; r++) {
+          const cellEls = rowEls[r].getElementsByTagName('c');
+          const rowArr = [];
+          for (let c = 0; c < cellEls.length; c++) {
+            const ref = cellEls[c].getAttribute('r') || '';
+            const colLetters = ref.replace(/[0-9]/g, '');
+            const colIdx = colLetters ? colLettersToIndex(colLetters) : c;
+            const type = cellEls[c].getAttribute('t');
+            const vNode = cellEls[c].getElementsByTagName('v')[0];
+            const isNode = cellEls[c].getElementsByTagName('is')[0];
+
+            let val = '';
+            if (type === 's' && vNode) {
+              val = sharedStrings[parseInt(vNode.textContent, 10)] ?? '';
+            } else if (type === 'inlineStr' && isNode) {
+              val = isNode.textContent;
+            } else if (vNode) {
+              val = vNode.textContent;
+            }
+            rowArr[colIdx] = val;
+            if (colIdx + 1 > maxCols) maxCols = colIdx + 1;
+          }
+          matrix.push(rowArr);
+        }
+
+        if (matrix.length === 0) continue;
+        const headers = [];
+        for (let c = 0; c < maxCols; c++) {
+          headers.push(matrix[0][c] ? String(matrix[0][c]) : `Coluna_${c + 1}`);
+        }
+
+        const rows = [];
+        for (let r = 1; r < matrix.length; r++) {
+          const obj = {};
+          headers.forEach((h, idx) => {
+            obj[h] = matrix[r][idx] !== undefined ? matrix[r][idx] : '';
+          });
+          rows.push(obj);
+        }
+        resultSheets[item.name] = rows;
+      }
+
+      return resultSheets;
+    }
+
+    function colLettersToIndex(letters) {
+      let col = 0;
+      for (let i = 0; i < letters.length; i++) {
+        col = col * 26 + (letters.charCodeAt(i) - 64);
+      }
+      return col - 1;
+    }
+
+    // Extrator ZIP nativo via Central Directory (suporta arquivos XLSX gerados pelo Excel/LibreOffice)
+    async function extractZipEntries(arrayBuffer) {
+      const view = new DataView(arrayBuffer);
+      const bytes = new Uint8Array(arrayBuffer);
+      const decoder = new TextDecoder('utf-8');
+
+      // Localiza End of Central Directory (EOCD)
+      let eocdOffset = -1;
+      for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) {
+          eocdOffset = i;
+          break;
+        }
+      }
+      if (eocdOffset === -1) throw new Error('Arquivo XLSX/ZIP inválido.');
+
+      const totalEntries = view.getUint16(eocdOffset + 10, true);
+      let cdOffset = view.getUint32(eocdOffset + 16, true);
+      const entries = {};
+
+      for (let i = 0; i < totalEntries; i++) {
+        if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+        const compression = view.getUint16(cdOffset + 10, true);
+        const compSize = view.getUint32(cdOffset + 20, true);
+        const fileNameLen = view.getUint16(cdOffset + 28, true);
+        const extraLen = view.getUint16(cdOffset + 30, true);
+        const commentLen = view.getUint16(cdOffset + 32, true);
+        const localHeaderOffset = view.getUint32(cdOffset + 42, true);
+
+        const fileName = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + fileNameLen));
+        cdOffset += 46 + fileNameLen + extraLen + commentLen;
+
+        if (fileName.endsWith('/')) continue;
+
+        const localNameLen = view.getUint16(localHeaderOffset + 26, true);
+        const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
+        const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+        const compData = bytes.subarray(dataStart, dataStart + compSize);
+
+        if (compression === 0) {
+          entries[fileName] = compData;
+        } else if (compression === 8) {
+          const ds = new DecompressionStream('deflate-raw');
+          const writer = ds.writable.getWriter();
+          writer.write(compData);
+          writer.close();
+          const resp = new Response(ds.readable);
+          entries[fileName] = new Uint8Array(await resp.arrayBuffer());
+        }
+      }
+
+      return entries;
+    }
+  </script>
+</body>
+</html>

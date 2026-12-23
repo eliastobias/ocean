@@ -120,6 +120,30 @@
       color: #fff;
       border-color: #2563eb;
     }
+    /* Transforma o rodapé em 3 colunas iguais */
+    .gridjs-pagination {
+      display: grid !important;
+      grid-template-columns: 1fr auto 1fr !important;
+      align-items: center !important;
+      width: 100% !important;
+    }
+
+    /* Mantém o sumário alinhado à esquerda (1ª coluna) */
+    .gridjs-summary {
+      grid-column: 1 !important;
+      justify-self: start !important;
+      float: none !important;
+    }
+
+    /* Centraliza os botões na 2ª coluna (meio exato da tela) */
+    .gridjs-pages {
+      grid-column: 2 !important;
+      justify-self: center !important;
+      float: none !important;
+      display: flex !important;
+    }
+
+    .gridjs-pagination {
     .gridjs-pages button:disabled { opacity: 0.5; cursor: not-allowed; }
   </style>
 </head>
@@ -211,7 +235,7 @@
           sort: true,
           pagination: {
             enabled: true,
-            limit: 12
+            limit: 10
           },
           language: {
             search: { placeholder: "Filtrar registros..." },
