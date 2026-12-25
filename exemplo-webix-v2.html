@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exemplo Webix UI — Painel de Gestão</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f1f5f9;
+      color: #1e293b;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Webix Dark Toolbar */
+    .webix-toolbar {
+      background-color: #2b303b;
+      color: #ffffff;
+      height: 52px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      flex-shrink: 0;
+    }
+
+    .webix-toolbar-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .webix-toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .webix-search {
+      height: 34px;
+      width: 260px;
+      padding: 0 12px;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      background-color: #1e293b;
+      color: #ffffff;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .webix-search::placeholder {
+      color: #94a3b8;
+    }
+
+    .webix-search:focus {
+      border-color: #1ca1c1;
+    }
+
+    .webix-btn {
+      height: 34px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+
+    .webix-btn-primary {
+      background-color: #1ca1c1;
+      color: #ffffff;
+    }
+
+    .webix-btn-primary:hover {
+      background-color: #1789a5;
+    }
+
+    .webix-btn-danger {
+      background-color: #ef4444;
+      color: #ffffff;
+    }
+
+    .webix-btn-danger:hover {
+      background-color: #dc2626;
+    }
+
+    .webix-btn-default {
+      background-color: #e2e8f0;
+      color: #334155;
+    }
+
+    .webix-btn-default:hover {
+      background-color: #cbd5e1;
+    }
+
+    /* Layout Cols */
+    .webix-layout-cols {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* DataTable */
+    .webix-datatable-wrapper {
+      flex: 1;
+      background-color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+    }
+
+    table.webix-datatable {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    table.webix-datatable thead {
+      background-color: #f8fafc;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    table.webix-datatable th {
+      text-align: left;
+      padding: 12px 14px;
+      font-weight: 600;
+      color: #475569;
+      border-bottom: 2px solid #e2e8f0;
+      border-right: 1px solid #f1f5f9;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    table.webix-datatable th:hover {
+      background-color: #f1f5f9;
+    }
+
+    table.webix-datatable td {
+      padding: 11px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      border-right: 1px solid #f8fafc;
+      color: #334155;
+    }
+
+    table.webix-datatable tbody tr {
+      cursor: pointer;
+      transition: background-color 0.1s;
+    }
+
+    table.webix-datatable tbody tr:hover {
+      background-color: #f1f5f9;
+    }
+
+    table.webix-datatable tbody tr.selected {
+      background-color: #e0f2fe;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .status-ativo {
+      background-color: #dcfce7;
+      color: #166534;
+    }
+
+    .status-pendente {
+      background-color: #fef9c3;
+      color: #854d0e;
+    }
+
+    .status-inativo {
+      background-color: #fee2e2;
+      color: #991b1b;
+    }
+
+    /* Resizer visual */
+    .webix-resizer {
+      width: 5px;
+      background-color: #e2e8f0;
+      flex-shrink: 0;
+    }
+
+    /* Form Panel */
+    .webix-form-panel {
+      width: 340px;
+      background-color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow-y: auto;
+    }
+
+    .webix-header-template {
+      background-color: #f8fafc;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #1e293b;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .webix-form {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .webix-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .webix-field label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    .webix-field input,
+    .webix-field select {
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 14px;
+      color: #1e293b;
+      outline: none;
+    }
+
+    .webix-field input:focus,
+    .webix-field select:focus {
+      border-color: #1ca1c1;
+    }
+
+    .webix-form-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    /* Toast Notification */
+    #webix-toast {
+      position: fixed;
+      top: 64px;
+      right: 16px;
+      background-color: #1e293b;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 4px;
+      font-size: 13px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 1000;
+    }
+
+    #webix-toast.show {
+      opacity: 1;
+    }
+
+    #webix-toast.error {
+      background-color: #dc2626;
+    }
+
+    @media (max-width: 768px) {
+      .webix-layout-cols {
+        flex-direction: column;
+        overflow-y: auto;
+      }
+      .webix-form-panel {
+        width: 100%;
+      }
+      .webix-resizer {
+        height: 5px;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="webix-toast"></div>
+
+  <!-- Toolbar -->
+  <header class="webix-toolbar">
+    <div class="webix-toolbar-title">Webix UI — Painel de Colaboradores</div>
+    <div class="webix-toolbar-actions">
+      <input type="text" id="campoBusca" class="webix-search" placeholder="Filtrar por nome, cidade ou cargo..." />
+      <button type="button" id="btnExcluir" class="webix-btn webix-btn-danger">Excluir Selecionado</button>
+    </div>
+  </header>
+
+  <!-- Main Layout -->
+  <main class="webix-layout-cols">
+    <section class="webix-datatable-wrapper">
+      <table class="webix-datatable" id="tabelaColaboradores">
+        <thead>
+          <tr>
+            <th data-sort="id" style="width: 55px;">#</th>
+            <th data-sort="nome">Nome</th>
+            <th data-sort="cidade">Cidade</th>
+            <th data-sort="cargo">Cargo</th>
+            <th data-sort="salario" style="width: 140px;">Salário</th>
+            <th data-sort="status" style="width: 120px;">Status</th>
+          </tr>
+        </thead>
+        <tbody id="tabelaCorpo"></tbody>
+      </table>
+    </section>
+
+    <div class="webix-resizer"></div>
+
+    <aside class="webix-form-panel">
+      <div class="webix-header-template">Adicionar / Editar Registro</div>
+      <form class="webix-form" id="formCadastro">
+        <input type="hidden" id="fieldId" />
+
+        <div class="webix-field">
+          <label for="fieldNome">Nome *</label>
+          <input type="text" id="fieldNome" placeholder="Ex: João Silva" required />
+        </div>
+
+        <div class="webix-field">
+          <label for="fieldCidade">Cidade *</label>
+          <input type="text" id="fieldCidade" placeholder="Ex: Contagem - MG" required />
+        </div>
+
+        <div class="webix-field">
+          <label for="fieldCargo">Cargo *</label>
+          <input type="text" id="fieldCargo" placeholder="Ex: Desenvolvedor" required />
+        </div>
+
+        <div class="webix-field">
+          <label for="fieldSalario">Salário (R$)</label>
+          <input type="number" id="fieldSalario" value="5000" step="500" min="1000" required />
+        </div>
+
+        <div class="webix-field">
+          <label for="fieldStatus">Status</label>
+          <select id="fieldStatus">
+            <option value="Ativo">Ativo</option>
+            <option value="Pendente">Pendente</option>
+            <option value="Inativo">Inativo</option>
+          </select>
+        </div>
+
+        <div class="webix-form-buttons">
+          <button type="submit" class="webix-btn webix-btn-primary">Salvar</button>
+          <button type="button" id="btnLimpar" class="webix-btn webix-btn-default">Limpar</button>
+        </div>
+      </form>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      let dados = [
+        { id: 1, nome: "Ana Paula Silva", cidade: "Contagem - MG", cargo: "Analista de Sistemas", salario: 6800, status: "Ativo" },
+        { id: 2, nome: "Carlos Eduardo Souza", cidade: "Belo Horizonte - MG", cargo: "Desenvolvedor Front-end", salario: 7400, status: "Ativo" },
+        { id: 3, nome: "Mariana Oliveira", cidade: "Betim - MG", cargo: "Product Owner", salario: 8900, status: "Pendente" },
+        { id: 4, nome: "Rafael Mendes", cidade: "Nova Lima - MG", cargo: "Engenheiro de Dados", salario: 9500, status: "Ativo" },
+        { id: 5, nome: "Fernanda Costa", cidade: "Contagem - MG", cargo: "UX Designer", salario: 6200, status: "Inativo" },
+        { id: 6, nome: "Lucas Almeida", cidade: "Belo Horizonte - MG", cargo: "QA Automation", salario: 5900, status: "Ativo" }
+      ];
+
+      let idSelecionado = null;
+      let termoBusca = "";
+      let sortCol = "id";
+      let sortAsc = true;
+
+      const tbody = document.getElementById("tabelaCorpo");
+      const campoBusca = document.getElementById("campoBusca");
+      const formCadastro = document.getElementById("formCadastro");
+      const toastEl = document.getElementById("webix-toast");
+
+      function showMessage(text, isError = false) {
+        toastEl.textContent = text;
+        toastEl.className = isError ? "show error" : "show";
+        clearTimeout(toastEl._timer);
+        toastEl._timer = setTimeout(() => {
+          toastEl.className = "";
+        }, 2500);
+      }
+
+      function formatarMoeda(valor) {
+        return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      }
+
+      function classeStatus(status) {
+        if (status === "Ativo") return "status-ativo";
+        if (status === "Pendente") return "status-pendente";
+        return "status-inativo";
+      }
+
+      function renderTabela() {
+        const filtrados = dados
+          .filter((item) => {
+            if (!termoBusca) return true;
+            const t = termoBusca.toLowerCase();
+            return (
+              item.nome.toLowerCase().includes(t) ||
+              item.cidade.toLowerCase().includes(t) ||
+              item.cargo.toLowerCase().includes(t)
+            );
+          })
+          .sort((a, b) => {
+            let valA = a[sortCol];
+            let valB = b[sortCol];
+            if (typeof valA === "string") {
+              valA = valA.toLowerCase();
+              valB = valB.toLowerCase();
+            }
+            if (valA < valB) return sortAsc ? -1 : 1;
+            if (valA > valB) return sortAsc ? 1 : -1;
+            return 0;
+          });
+
+        tbody.innerHTML = "";
+        filtrados.forEach((item) => {
+          const tr = document.createElement("tr");
+          if (item.id === idSelecionado) tr.classList.add("selected");
+
+          tr.innerHTML = `
+            <td>${item.id}</td>
+            <td>${item.nome}</td>
+            <td>${item.cidade}</td>
+            <td>${item.cargo}</td>
+            <td>${formatarMoeda(item.salario)}</td>
+            <td><span class="status-badge ${classeStatus(item.status)}">${item.status}</span></td>
+          `;
+
+          tr.addEventListener("click", () => {
+            idSelecionado = item.id;
+            document.getElementById("fieldId").value = item.id;
+            document.getElementById("fieldNome").value = item.nome;
+            document.getElementById("fieldCidade").value = item.cidade;
+            document.getElementById("fieldCargo").value = item.cargo;
+            document.getElementById("fieldSalario").value = item.salario;
+            document.getElementById("fieldStatus").value = item.status;
+            renderTabela();
+          });
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      function limparFormulario() {
+        idSelecionado = null;
+        formCadastro.reset();
+        document.getElementById("fieldId").value = "";
+        document.getElementById("fieldSalario").value = 5000;
+        document.getElementById("fieldStatus").value = "Ativo";
+        renderTabela();
+      }
+
+      campoBusca.addEventListener("input", (e) => {
+        termoBusca = e.target.value;
+        renderTabela();
+      });
+
+      document.querySelectorAll("table.webix-datatable th[data-sort]").forEach((th) => {
+        th.addEventListener("click", () => {
+          const col = th.dataset.sort;
+          if (sortCol === col) {
+            sortAsc = !sortAsc;
+          } else {
+            sortCol = col;
+            sortAsc = true;
+          }
+          renderTabela();
+        });
+      });
+
+      formCadastro.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const idVal = document.getElementById("fieldId").value;
+        const novoItem = {
+          id: idVal ? Number(idVal) : (dados.length ? Math.max(...dados.map((d) => d.id)) + 1 : 1),
+          nome: document.getElementById("fieldNome").value.trim(),
+          cidade: document.getElementById("fieldCidade").value.trim(),
+          cargo: document.getElementById("fieldCargo").value.trim(),
+          salario: Number(document.getElementById("fieldSalario").value) || 5000,
+          status: document.getElementById("fieldStatus").value
+        };
+
+        if (!novoItem.nome || !novoItem.cidade || !novoItem.cargo) {
+          showMessage("Preencha todos os campos obrigatórios.", true);
+          return;
+        }
+
+        const idx = dados.findIndex((d) => d.id === novoItem.id);
+        if (idx >= 0) {
+          dados[idx] = novoItem;
+          showMessage("Registro atualizado!");
+        } else {
+          dados.push(novoItem);
+          showMessage("Novo registro adicionado!");
+        }
+
+        limparFormulario();
+      });
+
+      document.getElementById("btnLimpar").addEventListener("click", limparFormulario);
+
+      document.getElementById("btnExcluir").addEventListener("click", () => {
+        if (idSelecionado === null) {
+          showMessage("Selecione uma linha na tabela primeiro.", true);
+          return;
+        }
+        dados = dados.filter((d) => d.id !== idSelecionado);
+        showMessage("Registro removido com sucesso.");
+        limparFormulario();
+      });
+
+      renderTabela();
+    })();
+  </script>
+</body>
+</html>

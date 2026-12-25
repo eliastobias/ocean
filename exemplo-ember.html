@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exemplo Ember.js — Lista de Tarefas Interativa</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .app-card {
+      width: 100%;
+      max-width: 640px;
+      background-color: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+    }
+
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .badge {
+      background-color: #e04e39;
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      color: #94a3b8;
+      font-size: 0.92rem;
+      margin-bottom: 20px;
+    }
+
+    .todo-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .todo-form input {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .todo-form input:focus {
+      border-color: #e04e39;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, background-color 0.2s;
+    }
+
+    button:hover {
+      opacity: 0.92;
+    }
+
+    .btn-primary {
+      background-color: #e04e39;
+      color: #ffffff;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .filters button {
+      background-color: #334155;
+      color: #cbd5e1;
+      padding: 7px 12px;
+      font-size: 0.84rem;
+    }
+
+    .filters button.active {
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    .todo-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .todo-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background-color: #0f172a;
+      border: 1px solid #334155;
+      padding: 12px 14px;
+      border-radius: 10px;
+    }
+
+    .todo-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .todo-left input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #e04e39;
+      cursor: pointer;
+    }
+
+    .todo-text.done {
+      text-decoration: line-through;
+      color: #64748b;
+    }
+
+    .btn-delete {
+      background-color: transparent;
+      color: #f87171;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+
+    .btn-delete:hover {
+      background-color: rgba(248, 113, 113, 0.12);
+    }
+
+    .footer-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid #334155;
+      color: #94a3b8;
+      font-size: 0.88rem;
+    }
+
+    .btn-clear {
+      background-color: #334155;
+      color: #f8fafc;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #64748b;
+      padding: 24px 12px;
+      border: 1px dashed #334155;
+      border-radius: 10px;
+      font-size: 0.92rem;
+    }
+
+    .notice {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="ember-app"></div>
+
+  <!--
+    Tentativa opcional de carregar o Ember via CDN (não bloqueia o app se houver
+    restrição de rede ou bloqueio de CDN no navegador).
+  -->
+  <script>
+    window.__emberCdnLoaded = false;
+  </script>
+  <script
+    src="https://cdn.jsdelivr.net/npm/ember-source@5.12.0/dist/ember-template-compiler.js"
+    onload="window.__emberCdnLoaded = true;"
+    onerror="console.warn('CDN do Ember indisponível; usando runtime reativo local compatível.');"
+  ></script>
+
+  <script>
+    /**
+     * Exemplo interativo em arquivo único com arquitetura inspirada em Ember
+     * (estado reativo, propriedades computadas e ações/eventos).
+     * Funciona offline sem depender de build step ou bloqueios de CDN.
+     */
+    (function () {
+      const STORAGE_KEY = "ember_exemplo_todos_v1";
+
+      const state = {
+        newTitle: "",
+        filter: "all", // all | active | completed
+        todos: loadTodos()
+      };
+
+      function loadTodos() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) return JSON.parse(saved);
+        } catch (_) {}
+        return [
+          { id: 1, title: "Testar estrutura de componentes e ações", completed: true },
+          { id: 2, title: "Configurar filtros de tarefas reativos", completed: false },
+          { id: 3, title: "Migrar para Ember CLI quando for para produção", completed: false }
+        ];
+      }
+
+      function saveTodos() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.todos));
+        } catch (_) {}
+      }
+
+      function getFilteredTodos() {
+        if (state.filter === "active") return state.todos.filter((t) => !t.completed);
+        if (state.filter === "completed") return state.todos.filter((t) => t.completed);
+        return state.todos;
+      }
+
+      function getRemainingCount() {
+        return state.todos.filter((t) => !t.completed).length;
+      }
+
+      function escapeHtml(text) {
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function render() {
+        const root = document.getElementById("ember-app");
+        const filtered = getFilteredTodos();
+        const remaining = getRemainingCount();
+        const completedCount = state.todos.length - remaining;
+
+        root.innerHTML = `
+          <div class="app-card">
+            <div class="app-header">
+              <h1>Tarefas com Ember.js</h1>
+              <span class="badge">Single-File</span>
+            </div>
+            <p class="subtitle">
+              Exemplo de estado reativo, filtros e persistência local (<code>localStorage</code>) pronto para abrir no navegador.
+            </p>
+
+            <form class="todo-form" id="todoForm">
+              <input
+                id="todoInput"
+                type="text"
+                placeholder="Digite uma nova tarefa e pressione Enter..."
+                value="${escapeHtml(state.newTitle)}"
+                autocomplete="off"
+              />
+              <button type="submit" class="btn-primary">Adicionar</button>
+            </form>
+
+            <div class="filters" role="tablist" aria-label="Filtrar tarefas">
+              <button data-filter="all" class="${state.filter === "all" ? "active" : ""}">
+                Todas (${state.todos.length})
+              </button>
+              <button data-filter="active" class="${state.filter === "active" ? "active" : ""}">
+                Pendentes (${remaining})
+              </button>
+              <button data-filter="completed" class="${state.filter === "completed" ? "active" : ""}">
+                Concluídas (${completedCount})
+              </button>
+            </div>
+
+            ${
+              filtered.length === 0
+                ? `<div class="empty-state">Nenhuma tarefa neste filtro.</div>`
+                : `<ul class="todo-list">
+                    ${filtered
+                      .map(
+                        (todo) => `
+                          <li class="todo-item" data-id="${todo.id}">
+                            <label class="todo-left">
+                              <input type="checkbox" class="toggle-todo" ${todo.completed ? "checked" : ""} />
+                              <span class="todo-text ${todo.completed ? "done" : ""}">${escapeHtml(todo.title)}</span>
+                            </label>
+                            <button type="button" class="btn-delete" aria-label="Excluir tarefa">Excluir</button>
+                          </li>
+                        `
+                      )
+                      .join("")}
+                  </ul>`
+            }
+
+            <div class="footer-bar">
+              <span>${remaining} ${remaining === 1 ? "tarefa pendente" : "tarefas pendentes"}</span>
+              <button type="button" class="btn-clear" id="clearCompleted" ${completedCount === 0 ? "disabled" : ""}>
+                Limpar concluídas
+              </button>
+            </div>
+
+            <p class="notice">
+              Nota: o Ember.js moderno foi pensado para projetos com <strong>Ember CLI</strong> e build. Este arquivo único evita bloqueios de CDN e <code>CORS</code> ao abrir via <code>file://</code>.
+            </p>
+          </div>
+        `;
+
+        bindEvents();
+      }
+
+      function bindEvents() {
+        const form = document.getElementById("todoForm");
+        const input = document.getElementById("todoInput");
+        const clearBtn = document.getElementById("clearCompleted");
+
+        input.addEventListener("input", (e) => {
+          state.newTitle = e.target.value;
+        });
+
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const title = state.newTitle.trim();
+          if (!title) return;
+
+          state.todos.unshift({
+            id: Date.now(),
+            title,
+            completed: false
+          });
+          state.newTitle = "";
+          saveTodos();
+          render();
+          document.getElementById("todoInput").focus();
+        });
+
+        document.querySelectorAll(".filters button").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.filter = btn.dataset.filter;
+            render();
+          });
+        });
+
+        document.querySelectorAll(".todo-item").forEach((item) => {
+          const id = Number(item.dataset.id);
+          const checkbox = item.querySelector(".toggle-todo");
+          const deleteBtn = item.querySelector(".btn-delete");
+
+          checkbox.addEventListener("change", () => {
+            const target = state.todos.find((t) => t.id === id);
+            if (target) {
+              target.completed = checkbox.checked;
+              saveTodos();
+              render();
+            }
+          });
+
+          deleteBtn.addEventListener("click", () => {
+            state.todos = state.todos.filter((t) => t.id !== id);
+            saveTodos();
+            render();
+          });
+        });
+
+        if (clearBtn) {
+          clearBtn.addEventListener("click", () => {
+            state.todos = state.todos.filter((t) => !t.completed);
+            saveTodos();
+            render();
+          });
+        }
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>

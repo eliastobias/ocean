@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exemplo fullPage.js — Rolagem em Tela Cheia</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #ffffff;
+    }
+
+    #fullpage {
+      width: 100%;
+      height: 100%;
+      transition: transform 0.7s cubic-bezier(0.645, 0.045, 0.355, 1);
+      will-change: transform;
+    }
+
+    .section {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .section h1 {
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      margin-bottom: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .section p {
+      font-size: clamp(1rem, 2vw, 1.35rem);
+      max-width: 650px;
+      line-height: 1.6;
+      opacity: 0.92;
+    }
+
+    .sec-1 { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); }
+    .sec-2 { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+    .sec-3 { background: linear-gradient(135deg, #ee0979 0%, #ff6a00 100%); }
+    .sec-4 { background: linear-gradient(135deg, #4b134f 0%, #c94b4b 100%); }
+
+    /* Slides horizontais dentro da Seção 2 */
+    .slides-wrapper {
+      display: flex;
+      width: 300vw;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      transition: transform 0.6s cubic-bezier(0.645, 0.045, 0.355, 1);
+    }
+
+    .slide {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .slide-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255, 255, 255, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.6);
+      color: #fff;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      font-size: 1.5rem;
+      cursor: pointer;
+      z-index: 10;
+      transition: background 0.2s;
+    }
+
+    .slide-arrow:hover {
+      background: rgba(255, 255, 255, 0.4);
+    }
+
+    .slide-arrow.prev { left: 24px; }
+    .slide-arrow.next { right: 24px; }
+
+    /* Menu superior */
+    nav#menu {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      display: flex;
+      gap: 10px;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 8px 16px;
+      border-radius: 999px;
+      backdrop-filter: blur(6px);
+    }
+
+    nav#menu button {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.75);
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    nav#menu button.active,
+    nav#menu button:hover {
+      background: #ffffff;
+      color: #111111;
+    }
+
+    /* Indicadores laterais (dots) */
+    #fp-nav {
+      position: fixed;
+      right: 22px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #fp-nav button {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    #fp-nav button.active {
+      background: #ffffff;
+      transform: scale(1.3);
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Menu de Navegação -->
+  <nav id="menu" aria-label="Navegação de seções">
+    <button data-index="0" class="active">Início</button>
+    <button data-index="1">Slides</button>
+    <button data-index="2">Recursos</button>
+    <button data-index="3">Contato</button>
+  </nav>
+
+  <!-- Indicadores laterais -->
+  <div id="fp-nav" aria-label="Indicadores de página">
+    <button data-index="0" class="active" title="Seção 1"></button>
+    <button data-index="1" title="Seção 2"></button>
+    <button data-index="2" title="Seção 3"></button>
+    <button data-index="3" title="Seção 4"></button>
+  </div>
+
+  <!-- Container Principal (estrutura padrão fullPage.js) -->
+  <main id="fullpage">
+    <section class="section sec-1" data-anchor="inicio">
+      <span class="badge">Seção 1 de 4</span>
+      <h1>Bem-vindo ao fullPage.js</h1>
+      <p>Use a roda do mouse, as setas do teclado (↑ ↓) ou deslize na tela para navegar entre as seções em tela cheia.</p>
+    </section>
+
+    <section class="section sec-2" data-anchor="slides">
+      <button class="slide-arrow prev" id="prevSlide" aria-label="Slide anterior">&#10094;</button>
+      <button class="slide-arrow next" id="nextSlide" aria-label="Próximo slide">&#10095;</button>
+
+      <div class="slides-wrapper" id="slidesWrapper">
+        <div class="slide">
+          <span class="badge">Seção 2 — Slide 1 / 3</span>
+          <h1>Slides Horizontais</h1>
+          <p>Além da rolagem vertical, você pode navegar lateralmente usando as setas ← → ou os botões nas laterais.</p>
+        </div>
+        <div class="slide">
+          <span class="badge">Seção 2 — Slide 2 / 3</span>
+          <h1>Transições Suaves</h1>
+          <p>Ideal para apresentar portfólios, etapas de um produto ou galerias interativas.</p>
+        </div>
+        <div class="slide">
+          <span class="badge">Seção 2 — Slide 3 / 3</span>
+          <h1>100% Responsivo</h1>
+          <p>Funciona em desktop e dispositivos móveis com suporte a gestos de toque (swipe).</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section sec-3" data-anchor="recursos">
+      <span class="badge">Seção 3 de 4</span>
+      <h1>Ancoragem e Menu</h1>
+      <p>Cada seção atualiza automaticamente o menu superior, os indicadores laterais e a âncora (#) na URL.</p>
+    </section>
+
+    <section class="section sec-4" data-anchor="contato">
+      <span class="badge">Seção 4 de 4</span>
+      <h1>Pronto para Customizar</h1>
+      <p>Abra este arquivo em qualquer editor de código para adaptar textos, cores e estrutura ao seu projeto.</p>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Implementação autônoma inspirada na API do fullPage.js
+     * (permite abrir o arquivo diretamente offline sem dependências externas).
+     */
+    (function () {
+      const container = document.getElementById("fullpage");
+      const sections = Array.from(document.querySelectorAll(".section"));
+      const menuButtons = Array.from(document.querySelectorAll("#menu button"));
+      const navDots = Array.from(document.querySelectorAll("#fp-nav button"));
+
+      const slidesWrapper = document.getElementById("slidesWrapper");
+      const totalSlides = 3;
+      let currentSection = 0;
+      let currentSlide = 0;
+      let isAnimating = false;
+      const animationDuration = 700;
+
+      function updateUI() {
+        container.style.transform = `translateY(-${currentSection * 100}vh)`;
+
+        menuButtons.forEach((btn, idx) => {
+          btn.classList.toggle("active", idx === currentSection);
+        });
+        navDots.forEach((dot, idx) => {
+          dot.classList.toggle("active", idx === currentSection);
+        });
+
+        const anchor = sections[currentSection].dataset.anchor;
+        if (anchor) {
+          history.replaceState(null, "", `#${anchor}`);
+        }
+      }
+
+      function moveTo(index) {
+        if (index < 0 || index >= sections.length || index === currentSection || isAnimating) return;
+        isAnimating = true;
+        currentSection = index;
+        updateUI();
+        setTimeout(() => {
+          isAnimating = false;
+        }, animationDuration);
+      }
+
+      function moveSlide(direction) {
+        if (currentSection !== 1) return;
+        currentSlide = (currentSlide + direction + totalSlides) % totalSlides;
+        slidesWrapper.style.transform = `translateX(-${currentSlide * 100}vw)`;
+      }
+
+      // Navegação por roda do mouse
+      window.addEventListener("wheel", (e) => {
+        if (Math.abs(e.deltaY) < 20) return;
+        if (e.deltaY > 0) {
+          moveTo(currentSection + 1);
+        } else {
+          moveTo(currentSection - 1);
+        }
+      }, { passive: true });
+
+      // Navegação por teclado
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown" || e.key === "PageDown") {
+          moveTo(currentSection + 1);
+        } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+          moveTo(currentSection - 1);
+        } else if (e.key === "ArrowRight") {
+          moveSlide(1);
+        } else if (e.key === "ArrowLeft") {
+          moveSlide(-1);
+        }
+      });
+
+      // Cliques no menu e nos dots laterais
+      menuButtons.forEach((btn) => {
+        btn.addEventListener("click", () => moveTo(Number(btn.dataset.index)));
+      });
+      navDots.forEach((dot) => {
+        dot.addEventListener("click", () => moveTo(Number(dot.dataset.index)));
+      });
+
+      // Setas dos slides horizontais
+      document.getElementById("prevSlide").addEventListener("click", () => moveSlide(-1));
+      document.getElementById("nextSlide").addEventListener("click", () => moveSlide(1));
+
+      // Suporte a toque (mobile)
+      let touchStartY = 0;
+      let touchStartX = 0;
+      window.addEventListener("touchstart", (e) => {
+        touchStartY = e.touches[0].clientY;
+        touchStartX = e.touches[0].clientX;
+      }, { passive: true });
+
+      window.addEventListener("touchend", (e) => {
+        const diffY = touchStartY - e.changedTouches[0].clientY;
+        const diffX = touchStartX - e.changedTouches[0].clientX;
+
+        if (Math.abs(diffY) > Math.abs(diffX) && Math.abs(diffY) > 40) {
+          moveTo(diffY > 0 ? currentSection + 1 : currentSection - 1);
+        } else if (Math.abs(diffX) > 40 && currentSection === 1) {
+          moveSlide(diffX > 0 ? 1 : -1);
+        }
+      }, { passive: true });
+    })();
+  </script>
+</body>
+</html>

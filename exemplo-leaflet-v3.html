@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exemplo Leaflet.js — 100% Gratuito sem API Key</title>
+
+  <!-- CSS oficial do Leaflet via jsDelivr -->
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin="anonymous"
+  />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background-color: #f4f6f8;
+      color: #1f2937;
+    }
+
+    header {
+      background-color: #1e293b;
+      color: #ffffff;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+      z-index: 1000;
+    }
+
+    header h1 {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .controls button {
+      background-color: #3b82f6;
+      color: #ffffff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    .controls button:hover {
+      background-color: #2563eb;
+    }
+
+    .controls button.secondary {
+      background-color: #475569;
+    }
+
+    .controls button.secondary:hover {
+      background-color: #334155;
+    }
+
+    #map {
+      flex: 1;
+      width: 100%;
+    }
+
+    .info-bar {
+      background-color: #ffffff;
+      border-top: 1px solid #e2e8f0;
+      padding: 8px 24px;
+      font-size: 0.85rem;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Exemplo Prático — Leaflet.js (Sem API Key)</h1>
+    <div class="controls">
+      <button id="btnCentro">Centralizar em BH / Contagem</button>
+      <button id="btnLimpar" class="secondary">Limpar Marcadores Extras</button>
+    </div>
+  </header>
+
+  <div id="map"></div>
+
+  <div class="info-bar">
+    <span>Clique em qualquer ponto do mapa para adicionar um marcador personalizado.</span>
+    <span id="coordsDisplay">Coordenadas: -19.92450, -43.99360</span>
+  </div>
+
+  <!-- JavaScript oficial do Leaflet via jsDelivr -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin="anonymous"
+  ></script>
+
+  <script>
+    // 1. Inicializa o mapa centralizado na Região Metropolitana de Belo Horizonte / Contagem
+    const coordenadasIniciais = [-19.9245, -43.9936];
+    const zoomInicial = 12;
+
+    const map = L.map("map").setView(coordenadasIniciais, zoomInicial);
+
+    // 2. Provedores de tiles 100% públicos e gratuitos (NÃO exigem API Key nem Referer)
+    const mapaEsriRua = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19,
+      attribution: "Tiles &copy; Esri"
+    }).addTo(map);
+
+    const mapaEsriSatelite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19,
+      attribution: "Tiles &copy; Esri"
+    });
+
+    const mapaOpenTopo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+      maxZoom: 17,
+      attribution: "Map data: &copy; OpenStreetMap, SRTM | Map style: &copy; OpenTopoMap"
+    });
+
+    // Controle para alternar camadas no canto superior direito
+    L.control.layers({
+      "Ruas (Esri World Street)": mapaEsriRua,
+      "Satélite (Esri Imagery)": mapaEsriSatelite,
+      "Topográfico (OpenTopoMap)": mapaOpenTopo
+    }).addTo(map);
+
+    // 3. Marcadores fixos de exemplo com Popups
+    const locais = [
+      {
+        nome: "Praça da Liberdade (Belo Horizonte)",
+        coords: [-19.9320, -43.9380],
+        descricao: "Conjunto arquitetônico e cultural no centro de BH."
+      },
+      {
+        nome: "Parque Municipal Gentil Diniz (Contagem)",
+        coords: [-19.9135, -44.0815],
+        descricao: "Área verde histórica e espaço de lazer em Contagem."
+      },
+      {
+        nome: "Lagoa da Pampulha",
+        coords: [-19.8516, -43.9789],
+        descricao: "Conjunto Moderno da Pampulha."
+      }
+    ];
+
+    locais.forEach((local) => {
+      L.marker(local.coords)
+        .addTo(map)
+        .bindPopup(`<strong>${local.nome}</strong><br>${local.descricao}`);
+    });
+
+    // 4. Exemplo de Círculo (área de destaque)
+    L.circle([-19.9320, -43.9380], {
+      color: "#2563eb",
+      fillColor: "#3b82f6",
+      fillOpacity: 0.15,
+      radius: 1500
+    })
+      .addTo(map)
+      .bindPopup("Raio de 1,5 km ao redor da Praça da Liberdade.");
+
+    // 5. Grupo para armazenar marcadores adicionados pelo usuário ao clicar
+    const marcadoresExtras = L.layerGroup().addTo(map);
+
+    map.on("click", function (e) {
+      const lat = e.latlng.lat.toFixed(5);
+      const lng = e.latlng.lng.toFixed(5);
+
+      L.marker(e.latlng)
+        .addTo(marcadoresExtras)
+        .bindPopup(`<strong>Novo Marcador</strong><br>Lat: ${lat}<br>Lng: ${lng}`)
+        .openPopup();
+    });
+
+    // Atualiza coordenadas na barra inferior ao mover o mouse
+    const coordsDisplay = document.getElementById("coordsDisplay");
+    map.on("mousemove", function (e) {
+      coordsDisplay.textContent = `Coordenadas: ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`;
+    });
+
+    // Botões de ação no cabeçalho
+    document.getElementById("btnCentro").addEventListener("click", () => {
+      map.setView(coordenadasIniciais, zoomInicial);
+    });
+
+    document.getElementById("btnLimpar").addEventListener("click", () => {
+      marcadoresExtras.clearLayers();
+    });
+  </script>
+</body>
+</html>
