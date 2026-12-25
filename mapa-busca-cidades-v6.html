@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mapa Interativo — Leaflet.js + Autocomplete + Distância (100% Sem API Key)</title>
+  <link rel="stylesheet" href="css/leaflet.min.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: #f4f6f9;
+      color: #1f2937;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      padding: 24px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: 16px;
+      color: #111827;
+    }
+
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .autocomplete-wrapper {
+      position: relative;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .autocomplete-wrapper input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .autocomplete-wrapper input:focus {
+      border-color: #2563eb;
+    }
+
+    .suggestions-list {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+      list-style: none;
+      max-height: 240px;
+      overflow-y: auto;
+      z-index: 1000;
+      display: none;
+    }
+
+    .suggestions-list.active {
+      display: block;
+    }
+
+    .suggestions-list li {
+      padding: 10px 14px;
+      cursor: pointer;
+      border-bottom: 1px solid #f3f4f6;
+      font-size: 0.92rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .suggestions-list li:last-child {
+      border-bottom: none;
+    }
+
+    .suggestions-list li:hover,
+    .suggestions-list li.highlighted {
+      background-color: #eff6ff;
+    }
+
+    .suggestion-main {
+      font-weight: 600;
+      color: #111827;
+    }
+
+    .suggestion-sub {
+      font-size: 0.8rem;
+      color: #6b7280;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background-color: #2563eb;
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background-color: #1d4ed8;
+    }
+
+    .btn-secondary {
+      background-color: #e5e7eb;
+      color: #1f2937;
+    }
+
+    .btn-secondary:hover {
+      background-color: #d1d5db;
+    }
+
+    .btn-measure {
+      background-color: #059669;
+      color: #ffffff;
+    }
+
+    .btn-measure:hover {
+      background-color: #047857;
+    }
+
+    .btn-measure.active {
+      background-color: #065f46;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.35);
+    }
+
+    .btn-danger {
+      background-color: #ef4444;
+      color: #ffffff;
+    }
+
+    .btn-danger:hover {
+      background-color: #dc2626;
+    }
+
+    select {
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background-color: #ffffff;
+      color: #1f2937;
+      cursor: pointer;
+    }
+
+    .distance-panel {
+      display: none;
+      background-color: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.92rem;
+      color: #065f46;
+    }
+
+    .distance-panel.visible {
+      display: flex;
+    }
+
+    .distance-value {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #047857;
+    }
+
+    #status-msg {
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+      min-height: 20px;
+      color: #4b5563;
+    }
+
+    #status-msg.error {
+      color: #dc2626;
+    }
+
+    #status-msg.success {
+      color: #059669;
+    }
+
+    #map {
+      width: 100%;
+      height: 480px;
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
+      z-index: 1;
+      background-color: #e5e3df;
+    }
+
+    #map.measuring-cursor {
+      cursor: crosshair;
+    }
+
+    .footer-info {
+      margin-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.9rem;
+      color: #4b5563;
+    }
+
+    .coords-badge {
+      background: #f3f4f6;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-weight: 600;
+      color: #111827;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Exemplo Prático — Leaflet.js (100% Sem API Key)</h1>
+
+    <div class="search-bar">
+      <div class="autocomplete-wrapper">
+        <input
+          type="text"
+          id="city-input"
+          placeholder="Digite o nome da cidade (ex: Belo Horizonte, Contagem, Curitiba)..."
+          aria-label="Nome da cidade"
+          autocomplete="off"
+        />
+        <ul class="suggestions-list" id="suggestions-list" role="listbox"></ul>
+      </div>
+      <button class="btn-primary" id="btn-search">Buscar Cidade</button>
+    </div>
+
+    <div class="controls">
+      <button class="btn-secondary" id="btn-center-bh">Centralizar em BH / Contagem</button>
+      <button class="btn-measure" id="btn-measure">Medir Distância (2 Pontos)</button>
+      <button class="btn-danger" id="btn-clear">Limpar Marcadores Extras</button>
+      <select id="layer-select" aria-label="Estilo do mapa">
+        <option value="esri-street">Mapa de Ruas (Esri)</option>
+        <option value="esri-satellite">Satélite (Esri)</option>
+        <option value="wikimedia">Mapa Claro (Wikimedia)</option>
+      </select>
+    </div>
+
+    <div class="distance-panel" id="distance-panel">
+      <span id="distance-instructions">Clique no <b>Ponto A</b> no mapa para iniciar a medição.</span>
+      <span class="distance-value" id="distance-result"></span>
+    </div>
+
+    <div id="status-msg"></div>
+
+    <div id="map"></div>
+
+    <div class="footer-info">
+      <span>Clique em qualquer ponto do mapa para adicionar um marcador personalizado.</span>
+      <span class="coords-badge">Coordenadas: <span id="coords">-19.92450, -43.99360</span></span>
+    </div>
+  </div>
+
+  <script src="js/leaflet.min.js"></script>
+  <script>
+    const INITIAL_LAT = -19.92450;
+    const INITIAL_LNG = -43.99360;
+    const INITIAL_ZOOM = 12;
+
+    const layers = {
+      'esri-street': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri'
+      }),
+      'esri-satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri'
+      }),
+      'wikimedia': L.tileLayer('https://maps.wikimedia.org/osm-intl/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; Wikimedia & OpenStreetMap contributors'
+      })
+    };
+
+    const map = L.map('map', {
+      center: [INITIAL_LAT, INITIAL_LNG],
+      zoom: INITIAL_ZOOM,
+      layers: [layers['esri-street']]
+    });
+
+    let currentLayer = layers['esri-street'];
+
+    document.getElementById('layer-select').addEventListener('change', function (e) {
+      map.removeLayer(currentLayer);
+      currentLayer = layers[e.target.value];
+      currentLayer.addTo(map);
+    });
+
+    function createPinIcon(color, labelText = '') {
+      const inner = labelText
+        ? `<text x="14" y="18" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="bold" font-family="sans-serif">${labelText}</text>`
+        : `<circle cx="14" cy="14" r="5" fill="#ffffff"/>`;
+
+      return L.divIcon({
+        className: 'custom-pin',
+        html: `<svg width="28" height="40" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg">
+                 <path d="M14 0C6.27 0 0 6.27 0 14c0 10.5 14 26 14 26s14-15.5 14-26C28 6.27 21.73 0 14 0z" fill="${color}"/>
+                 ${inner}
+               </svg>`,
+        iconSize: [28, 40],
+        iconAnchor: [14, 40],
+        popupAnchor: [0, -36]
+      });
+    }
+
+    const blueIcon = createPinIcon('#2563eb');
+    const pointAIcon = createPinIcon('#059669', 'A');
+    const pointBIcon = createPinIcon('#d97706', 'B');
+
+    const initialMarker = L.marker([INITIAL_LAT, INITIAL_LNG], { icon: blueIcon })
+      .addTo(map)
+      .bindPopup('<b>BH / Contagem</b><br>Localização inicial.')
+      .openPopup();
+
+    let extraMarkers = [];
+    let searchMarker = null;
+
+    // Estado da medição de distância
+    let isMeasuring = false;
+    let measurePoints = [];
+    let measureMarkers = [];
+    let measureLine = null;
+
+    const coordsDisplay = document.getElementById('coords');
+    const statusMsg = document.getElementById('status-msg');
+    const cityInput = document.getElementById('city-input');
+    const suggestionsList = document.getElementById('suggestions-list');
+    const btnMeasure = document.getElementById('btn-measure');
+    const distancePanel = document.getElementById('distance-panel');
+    const distanceInstructions = document.getElementById('distance-instructions');
+    const distanceResult = document.getElementById('distance-result');
+    const mapContainer = document.getElementById('map');
+
+    let currentSuggestions = [];
+    let highlightedIndex = -1;
+    let debounceTimer = null;
+
+    function updateCoords(lat, lng) {
+      coordsDisplay.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    }
+
+    function setStatus(text, type = '') {
+      statusMsg.textContent = text;
+      statusMsg.className = type;
+    }
+
+    function formatDistance(meters) {
+      if (meters < 1000) {
+        return `${meters.toFixed(0)} metros`;
+      }
+      const km = meters / 1000;
+      return `${km.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km`;
+    }
+
+    function clearMeasurementLayers() {
+      measureMarkers.forEach(m => map.removeLayer(m));
+      measureMarkers = [];
+      measurePoints = [];
+      if (measureLine) {
+        map.removeLayer(measureLine);
+        measureLine = null;
+      }
+      distanceResult.textContent = '';
+    }
+
+    function toggleMeasureMode() {
+      isMeasuring = !isMeasuring;
+      clearMeasurementLayers();
+
+      if (isMeasuring) {
+        btnMeasure.classList.add('active');
+        btnMeasure.textContent = 'Cancelar Medição';
+        distancePanel.classList.add('visible');
+        distanceInstructions.innerHTML = 'Clique no <b>Ponto A</b> no mapa para iniciar a medição.';
+        mapContainer.classList.add('measuring-cursor');
+        setStatus('Modo de medição ativo: selecione dois pontos no mapa.');
+      } else {
+        btnMeasure.classList.remove('active');
+        btnMeasure.textContent = 'Medir Distância (2 Pontos)';
+        distancePanel.classList.remove('visible');
+        mapContainer.classList.remove('measuring-cursor');
+        setStatus('Modo de medição desativado.');
+      }
+    }
+
+    btnMeasure.addEventListener('click', toggleMeasureMode);
+
+    function handleMeasureClick(latlng) {
+      if (measurePoints.length === 2) {
+        clearMeasurementLayers();
+      }
+
+      measurePoints.push(latlng);
+      updateCoords(latlng.lat, latlng.lng);
+
+      if (measurePoints.length === 1) {
+        const markerA = L.marker(latlng, { icon: pointAIcon })
+          .addTo(map)
+          .bindPopup(`<b>Ponto A</b><br>Lat: ${latlng.lat.toFixed(5)}, Lng: ${latlng.lng.toFixed(5)}`)
+          .openPopup();
+        measureMarkers.push(markerA);
+        distanceInstructions.innerHTML = 'Agora clique no <b>Ponto B</b> no mapa para calcular a distância.';
+        distanceResult.textContent = '';
+      } else if (measurePoints.length === 2) {
+        const markerB = L.marker(latlng, { icon: pointBIcon })
+          .addTo(map)
+          .bindPopup(`<b>Ponto B</b><br>Lat: ${latlng.lat.toFixed(5)}, Lng: ${latlng.lng.toFixed(5)}`)
+          .openPopup();
+        measureMarkers.push(markerB);
+
+        const distMeters = measurePoints[0].distanceTo(measurePoints[1]);
+        const formatted = formatDistance(distMeters);
+
+        measureLine = L.polyline(measurePoints, {
+          color: '#059669',
+          weight: 4,
+          dashArray: '8, 8'
+        }).addTo(map);
+
+        measureLine.bindPopup(`<b>Distância em linha reta:</b><br>${formatted}`).openPopup();
+
+        distanceInstructions.innerHTML = 'Distância calculada (clique no mapa para medir novos pontos):';
+        distanceResult.textContent = `📏 ${formatted}`;
+        setStatus(`Distância entre Ponto A e Ponto B: ${formatted}`, 'success');
+      }
+    }
+
+    function selectLocation(location) {
+      const { lat, lng, label } = location;
+
+      if (searchMarker) {
+        map.removeLayer(searchMarker);
+      }
+
+      map.setView([lat, lng], 12);
+      searchMarker = L.marker([lat, lng], { icon: blueIcon })
+        .addTo(map)
+        .bindPopup(`<b>${label}</b><br>Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)}`)
+        .openPopup();
+
+      cityInput.value = label;
+      hideSuggestions();
+      updateCoords(lat, lng);
+      setStatus(`Local selecionado: ${label}`, 'success');
+    }
+
+    function hideSuggestions() {
+      suggestionsList.classList.remove('active');
+      suggestionsList.innerHTML = '';
+      currentSuggestions = [];
+      highlightedIndex = -1;
+    }
+
+    function renderSuggestions(items) {
+      suggestionsList.innerHTML = '';
+      currentSuggestions = items;
+      highlightedIndex = -1;
+
+      if (!items || items.length === 0) {
+        hideSuggestions();
+        return;
+      }
+
+      items.forEach((item) => {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'option');
+
+        const mainSpan = document.createElement('span');
+        mainSpan.className = 'suggestion-main';
+        mainSpan.textContent = item.name;
+
+        const subSpan = document.createElement('span');
+        subSpan.className = 'suggestion-sub';
+        subSpan.textContent = item.subtitle;
+
+        li.appendChild(mainSpan);
+        if (item.subtitle) {
+          li.appendChild(subSpan);
+        }
+
+        li.addEventListener('mousedown', function (e) {
+          e.preventDefault();
+          selectLocation(item);
+        });
+
+        suggestionsList.appendChild(li);
+      });
+
+      suggestionsList.classList.add('active');
+    }
+
+    function updateHighlight() {
+      const items = suggestionsList.querySelectorAll('li');
+      items.forEach((li, idx) => {
+        li.classList.toggle('highlighted', idx === highlightedIndex);
+      });
+    }
+
+    async function fetchSuggestionsOpenMeteo(query) {
+      const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=6&language=pt&format=json`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Falha no Open-Meteo');
+      const data = await response.json();
+      if (!data.results || data.results.length === 0) return [];
+
+      return data.results.map(item => {
+        const subtitleParts = [item.admin2, item.admin1, item.country].filter(Boolean);
+        const fullParts = [item.name, item.admin1, item.country].filter(Boolean);
+        return {
+          name: item.name,
+          subtitle: subtitleParts.join(', '),
+          label: fullParts.join(', '),
+          lat: item.latitude,
+          lng: item.longitude
+        };
+      });
+    }
+
+    async function fetchSuggestionsArcGIS(query) {
+      const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/suggest?text=${encodeURIComponent(query)}&f=json&maxSuggestions=6`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Falha no ArcGIS');
+      const data = await response.json();
+      if (!data.suggestions || data.suggestions.length === 0) return [];
+
+      const detailed = await Promise.all(
+        data.suggestions.slice(0, 5).map(async (s) => {
+          const findUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(s.text)}&magicKey=${encodeURIComponent(s.magicKey)}&f=json&maxLocations=1`;
+          const res = await fetch(findUrl);
+          const geo = await res.json();
+          if (geo.candidates && geo.candidates.length > 0) {
+            const c = geo.candidates[0];
+            const parts = s.text.split(',').map(p => p.trim());
+            return {
+              name: parts[0] || s.text,
+              subtitle: parts.slice(1).join(', '),
+              label: c.address || s.text,
+              lat: c.location.y,
+              lng: c.location.x
+            };
+          }
+          return null;
+        })
+      );
+
+      return detailed.filter(Boolean);
+    }
+
+    async function handleAutocomplete(query) {
+      if (query.length < 2) {
+        hideSuggestions();
+        return;
+      }
+
+      try {
+        let results = await fetchSuggestionsOpenMeteo(query);
+        if (results.length === 0) {
+          results = await fetchSuggestionsArcGIS(query);
+        }
+        renderSuggestions(results);
+      } catch (e) {
+        try {
+          const fallback = await fetchSuggestionsArcGIS(query);
+          renderSuggestions(fallback);
+        } catch (err) {
+          hideSuggestions();
+        }
+      }
+    }
+
+    cityInput.addEventListener('input', function () {
+      const query = cityInput.value.trim();
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        handleAutocomplete(query);
+      }, 250);
+    });
+
+    cityInput.addEventListener('keydown', function (e) {
+      const isVisible = suggestionsList.classList.contains('active');
+
+      if (isVisible && currentSuggestions.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          highlightedIndex = (highlightedIndex + 1) % currentSuggestions.length;
+          updateHighlight();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          highlightedIndex = (highlightedIndex - 1 + currentSuggestions.length) % currentSuggestions.length;
+          updateHighlight();
+          return;
+        }
+        if (e.key === 'Enter' && highlightedIndex >= 0) {
+          e.preventDefault();
+          selectLocation(currentSuggestions[highlightedIndex]);
+          return;
+        }
+        if (e.key === 'Escape') {
+          hideSuggestions();
+          return;
+        }
+      }
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        searchCity();
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.autocomplete-wrapper')) {
+        hideSuggestions();
+      }
+    });
+
+    async function searchCity() {
+      const query = cityInput.value.trim();
+      if (!query) {
+        setStatus('Por favor, digite o nome de uma cidade.', 'error');
+        return;
+      }
+
+      hideSuggestions();
+      setStatus('Buscando cidade...');
+
+      try {
+        let results = await fetchSuggestionsOpenMeteo(query);
+        if (results.length === 0) {
+          results = await fetchSuggestionsArcGIS(query);
+        }
+
+        if (!results || results.length === 0) {
+          setStatus(`Nenhuma cidade encontrada para "${query}".`, 'error');
+          return;
+        }
+
+        selectLocation(results[0]);
+      } catch (error) {
+        setStatus('Não foi possível conectar ao serviço de busca.', 'error');
+      }
+    }
+
+    document.getElementById('btn-search').addEventListener('click', searchCity);
+
+    map.on('click', function (e) {
+      if (isMeasuring) {
+        handleMeasureClick(e.latlng);
+        return;
+      }
+
+      const { lat, lng } = e.latlng;
+      const marker = L.marker([lat, lng], { icon: blueIcon })
+        .addTo(map)
+        .bindPopup(`<b>Marcador Personalizado</b><br>Lat: ${lat.toFixed(5)}<br>Lng: ${lng.toFixed(5)}`)
+        .openPopup();
+
+      extraMarkers.push(marker);
+      updateCoords(lat, lng);
+      setStatus('Marcador personalizado adicionado ao mapa.', 'success');
+    });
+
+    document.getElementById('btn-center-bh').addEventListener('click', function () {
+      map.setView([INITIAL_LAT, INITIAL_LNG], INITIAL_ZOOM);
+      initialMarker.openPopup();
+      updateCoords(INITIAL_LAT, INITIAL_LNG);
+      setStatus('Mapa centralizado em BH / Contagem.');
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', function () {
+      extraMarkers.forEach(marker => map.removeLayer(marker));
+      extraMarkers = [];
+      if (searchMarker) {
+        map.removeLayer(searchMarker);
+        searchMarker = null;
+      }
+      clearMeasurementLayers();
+      if (isMeasuring) {
+        distanceInstructions.innerHTML = 'Clique no <b>Ponto A</b> no mapa para iniciar a medição.';
+      }
+      setStatus('Marcadores extras e medições removidos.');
+    });
+  </script>
+</body>
+</html>
