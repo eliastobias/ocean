@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fisiologia Sistêmica 3D com Crânio Anatômico e ECG (p5.js)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      background-color: #050810;
+      color: #e2e8f0;
+      overflow: hidden;
+      user-select: none;
+    }
+    #ui-container {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 10;
+      background: rgba(10, 15, 26, 0.88);
+      backdrop-filter: blur(14px);
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      max-width: 410px;
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.75);
+    }
+    h1 {
+      font-size: 1.15rem;
+      margin-bottom: 14px;
+      color: #f8fafc;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+    button:hover {
+      background: #334155;
+      color: #ffffff;
+    }
+    button#btn-normal.active {
+      background: #16a34a;
+      color: #ffffff;
+      border-color: #4ade80;
+      box-shadow: 0 0 14px rgba(22, 163, 74, 0.5);
+    }
+    button#btn-stress.active {
+      background: #ea580c;
+      color: #ffffff;
+      border-color: #fb923c;
+      box-shadow: 0 0 14px rgba(234, 88, 12, 0.5);
+    }
+    button#btn-depression.active {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #f87171;
+      box-shadow: 0 0 14px rgba(220, 38, 38, 0.5);
+    }
+    button.action-btn {
+      background: #0f172a;
+      border-color: #475569;
+    }
+    button.action-btn:hover {
+      border-color: #94a3b8;
+    }
+    button.action-btn.toggled {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    #info-panel {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.85rem;
+      line-height: 1.5;
+      color: #94a3b8;
+    }
+    #info-panel strong {
+      color: #f1f5f9;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #38bdf8;
+    }
+    .legend {
+      display: flex;
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      flex-wrap: wrap;
+    }
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    /* Monitor Multiparamétrico */
+    #monitor-container {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 10;
+      background: rgba(8, 12, 20, 0.88);
+      backdrop-filter: blur(12px);
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.75);
+      width: 340px;
+    }
+    .monitor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-family: monospace;
+      font-size: 0.8rem;
+    }
+    .monitor-title {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    #ecg-bpm-badge {
+      font-weight: bold;
+      font-size: 0.92rem;
+      color: #4ade80;
+    }
+    #ecg-canvas {
+      display: block;
+      width: 100%;
+      height: 115px;
+      border-radius: 6px;
+      background: #04070d;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .monitor-footer {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-family: monospace;
+      font-size: 0.72rem;
+      color: #94a3b8;
+    }
+    #instructions {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(10, 15, 26, 0.82);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #disclaimer {
+      margin-top: 10px;
+      font-size: 0.72rem;
+      color: #64748b;
+      line-height: 1.3;
+    }
+    @media (max-width: 840px) {
+      #monitor-container {
+        top: auto;
+        bottom: 52px;
+        right: 20px;
+        width: 280px;
+      }
+      #ecg-canvas {
+        height: 85px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="ui-container">
+    <h1>Fisiologia Sistêmica 3D e Crânio Anatômico</h1>
+    
+    <div class="btn-group">
+      <button id="btn-normal" class="active" onclick="setMode('normal')">1. Normal (Verde)</button>
+      <button id="btn-stress" onclick="setMode('stress')">2. Estresse (Laranja)</button>
+      <button id="btn-depression" onclick="setMode('depression')">3. Depressão (Vermelho)</button>
+    </div>
+
+    <div class="btn-group">
+      <button id="btn-sound" class="action-btn" onclick="toggleSound()">🔇 Ativar Som</button>
+      <button id="btn-skin" class="action-btn toggled" onclick="toggleSkin()">🧍 Corpo Translúcido</button>
+      <button class="action-btn" onclick="triggerAdrenaline()">⚡ Estímulo Autonômico</button>
+    </div>
+
+    <div id="info-panel">
+      <div id="desc-text">
+        <strong>Corpo Humano Normal (Verde — Homeostase):</strong> Crânio anatômico translúcido revelando a atividade cerebral equilibrada, respiração diafragmática profunda e circulação sistêmica fluida.
+      </div>
+      <div class="metrics-grid">
+        <span id="bpm-display">FC: 72 BPM</span>
+        <span id="resp-display">FR: 14 rpm</span>
+        <span id="cortisol-display">Cortisol: Normal</span>
+        <span id="neuro-display">Tônus: Vagal Ativo</span>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:#ff3b4e;"></i> Artérias (O₂)</span>
+        <span><i class="dot" style="background:#3b82f6;"></i> Veias (CO₂)</span>
+        <span><i class="dot" style="background:#facc15;"></i> Rede Neural</span>
+      </div>
+      <div id="disclaimer">
+        This is for informational purposes only. For medical advice or diagnosis, consult a professional. AI responses may include mistakes.
+      </div>
+    </div>
+  </div>
+
+  <!-- Monitor Multiparamétrico Sincronizado -->
+  <div id="monitor-container">
+    <div class="monitor-header">
+      <span class="monitor-title">MONITOR SISTÊMICO • ECG & RESP</span>
+      <span id="ecg-bpm-badge">♥ 72 BPM</span>
+    </div>
+    <canvas id="ecg-canvas" width="308" height="115"></canvas>
+    <div class="monitor-footer">
+      <span id="ecg-wave-label">Homeostase Autonômica</span>
+      <span id="bp-label">PA: 120/80 mmHg</span>
+    </div>
+  </div>
+
+  <div id="instructions">
+    Interação 3D: Arraste com o botão esquerdo para girar • Scroll para zoom • Botão direito para mover
+  </div>
+
+  <script>
+    let currentState = 'normal';
+    let showSkin = true;
+    let soundEnabled = false;
+    let audioCtx = null;
+
+    let heartPhase = 0;
+    let respPhase = 0;
+    let currentBPM = 72;
+    let currentRespRate = 14;
+    let stimulusBoost = 0;
+    let lastBeatPhase = 0;
+
+    let ecgCanvas, ecgCtx;
+    let ecgHistory = [];
+    let respHistory = [];
+    const MONITOR_POINTS = 260;
+
+    let systemicVessels = [];
+    let bloodParticles = [];
+    let neuralImpulses = [];
+
+    const states = {
+      normal: {
+        baseBPM: 72,
+        hrvAmp: 5.5,
+        respRate: 14,
+        respDepth: 1.0,
+        contractionForce: 1.0,
+        flowSpeed: 1.0,
+        neuralSpeed: 1.0,
+        bpText: "PA: 120/80 mmHg",
+        cortisolText: "Cortisol: Normal",
+        neuroText: "Tônus: Vagal Ativo",
+        organColor: [32, 165, 86],
+        skinTint: [120, 210, 160],
+        ecgColor: "#4ade80",
+        ecgGlow: "rgba(74, 222, 128, 0.65)",
+        ecgLabel: "Homeostase Autonômica",
+        desc: "<strong>Corpo Humano Normal (Verde — Homeostase):</strong> Crânio anatômico translúcido revelando a atividade cerebral equilibrada, respiração diafragmática profunda e circulação sistêmica fluida."
+      },
+      stress: {
+        baseBPM: 142,
+        hrvAmp: 13,
+        respRate: 28,
+        respDepth: 0.72,
+        contractionForce: 1.38,
+        flowSpeed: 1.95,
+        neuralSpeed: 2.3,
+        bpText: "PA: 158/96 mmHg",
+        cortisolText: "Cortisol/Adren: Alto",
+        neuroText: "Simpático: Hiperativo",
+        organColor: [238, 102, 20],
+        skinTint: [245, 165, 100],
+        ecgColor: "#fb923c",
+        ecgGlow: "rgba(251, 146, 60, 0.75)",
+        ecgLabel: "Alerta Simpático (Taquicardia)",
+        desc: "<strong>Corpo em Estresse Agudo (Laranja — Luta ou Fuga):</strong> Hiperativação cerebral e descarga de adrenalina/cortisol provocam taquicardia, respiração torácica rápida, vasoconstrição periférica e tensão muscular."
+      },
+      depression: {
+        baseBPM: 55,
+        hrvAmp: 0.7,
+        respRate: 10,
+        respDepth: 0.58,
+        contractionForce: 0.62,
+        flowSpeed: 0.56,
+        neuralSpeed: 0.42,
+        bpText: "PA: 102/64 mmHg",
+        cortisolText: "Serotonina/DA: Baixa",
+        neuroText: "Hipoatividade Neural",
+        organColor: [195, 26, 36],
+        skinTint: [220, 110, 120],
+        ecgColor: "#f87171",
+        ecgGlow: "rgba(248, 113, 113, 0.65)",
+        ecgLabel: "Hipoatividade Autonômica",
+        desc: "<strong>Corpo em Depressão (Vermelho — Desregulação Neurovegetativa):</strong> Hipoatividade pré-frontal e límbica, baixa variabilidade cardíaca, respiração superficial e fluxo sanguíneo lentificado."
+      }
+    };
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight, WEBGL);
+      initMonitor();
+      buildSystemicNetwork();
+      initParticles();
+    }
+
+    function initMonitor() {
+      ecgCanvas = document.getElementById('ecg-canvas');
+      ecgCtx = ecgCanvas.getContext('2d');
+      ecgHistory = new Array(MONITOR_POINTS).fill(0);
+      respHistory = new Array(MONITOR_POINTS).fill(0);
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+    }
+
+    function setMode(mode) {
+      currentState = mode;
+      document.querySelectorAll('.btn-group button').forEach(b => {
+        if (!b.classList.contains('action-btn')) b.classList.remove('active');
+      });
+      document.getElementById('btn-' + mode).classList.add('active');
+      
+      let cfg = states[mode];
+      document.getElementById('desc-text').innerHTML = cfg.desc;
+      document.getElementById('resp-display').innerText = `FR: ${cfg.respRate} rpm`;
+      document.getElementById('cortisol-display').innerText = cfg.cortisolText;
+      document.getElementById('neuro-display').innerText = cfg.neuroText;
+      document.getElementById('ecg-bpm-badge').style.color = cfg.ecgColor;
+      document.getElementById('ecg-wave-label').innerText = cfg.ecgLabel;
+      document.getElementById('bp-label').innerText = cfg.bpText;
+    }
+
+    function toggleSkin() {
+      showSkin = !showSkin;
+      document.getElementById('btn-skin').classList.toggle('toggled', showSkin);
+    }
+
+    function triggerAdrenaline() {
+      stimulusBoost = currentState === 'depression' ? 28 : 35;
+      if (soundEnabled) playSynthTone(540, 0.16, 'sine');
+    }
+
+    function toggleSound() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('btn-sound');
+      btn.innerText = soundEnabled ? '🔊 Desativar Som' : '🔇 Ativar Som';
+    }
+
+    function playHeartSound(type) {
+      if (!soundEnabled || !audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'triangle';
+      
+      if (type === 'lub') {
+        osc.frequency.setValueAtTime(62, now);
+        osc.frequency.exponentialRampToValueAtTime(30, now + 0.14);
+        gain.gain.setValueAtTime(0.6, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      } else {
+        osc.frequency.setValueAtTime(84, now);
+        osc.frequency.exponentialRampToValueAtTime(40, now + 0.10);
+        gain.gain.setValueAtTime(0.45, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      }
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    }
+
+    function playSynthTone(freq, duration, type) {
+      if (!soundEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function buildSystemicNetwork() {
+      systemicVessels = [];
+
+      // 1. Aorta e Veia Cava
+      systemicVessels.push({
+        type: 'artery', radius: 4.2,
+        pts: [createVector(2, -135, 8), createVector(4, -95, -4), createVector(4, -30, -6), createVector(2, 22, -4)]
+      });
+      systemicVessels.push({
+        type: 'vein', radius: 4.5,
+        pts: [createVector(-8, -185, -2), createVector(-10, -142, 4), createVector(-8, -75, -2), createVector(-6, 22, -2)]
+      });
+
+      // 2. Circulação Cerebral
+      for (let side of [-1, 1]) {
+        systemicVessels.push({
+          type: 'artery', radius: 2.3,
+          pts: [createVector(side * 4, -148, 2), createVector(side * 12, -195, 4), createVector(side * 16, -242, 4)]
+        });
+        systemicVessels.push({
+          type: 'vein', radius: 2.5,
+          pts: [createVector(side * 20, -245, -4), createVector(side * 15, -195, -2), createVector(side * 10, -146, 0)]
+        });
+      }
+
+      // 3. Membros Superiores
+      for (let side of [-1, 1]) {
+        systemicVessels.push({
+          type: 'artery', radius: 2.4,
+          pts: [
+            createVector(side * 6, -145, 2),
+            createVector(side * 54, -138, 0),
+            createVector(side * 72, -62, 4),
+            createVector(side * 82, 12, 10)
+          ]
+        });
+        systemicVessels.push({
+          type: 'vein', radius: 2.4,
+          pts: [
+            createVector(side * 85, 14, 6),
+            createVector(side * 76, -60, 0),
+            createVector(side * 56, -134, -4),
+            createVector(side * 10, -142, -2)
+          ]
+        });
+      }
+
+      // 4. Membros Inferiores
+      for (let side of [-1, 1]) {
+        systemicVessels.push({
+          type: 'artery', radius: 2.8,
+          pts: [
+            createVector(2, 22, -4),
+            createVector(side * 24, 42, 2),
+            createVector(side * 28, 138, 6),
+            createVector(side * 28, 238, 2),
+            createVector(side * 30, 255, 16)
+          ]
+        });
+        systemicVessels.push({
+          type: 'vein', radius: 2.9,
+          pts: [
+            createVector(side * 33, 255, 12),
+            createVector(side * 32, 236, -2),
+            createVector(side * 32, 138, 2),
+            createVector(side * 27, 42, -2),
+            createVector(-6, 22, -2)
+          ]
+        });
+      }
+
+      // 5. Sistema Nervoso
+      systemicVessels.push({
+        type: 'nerve', radius: 2.2,
+        pts: [createVector(0, -238, -8), createVector(0, -175, -12), createVector(0, -85, -14), createVector(0, 18, -12)]
+      });
+      for (let side of [-1, 1]) {
+        systemicVessels.push({
+          type: 'nerve', radius: 1.3,
+          pts: [createVector(0, -155, -10), createVector(side * 52, -135, -4), createVector(side * 78, -20, 4)]
+        });
+        systemicVessels.push({
+          type: 'nerve', radius: 1.4,
+          pts: [createVector(0, 14, -10), createVector(side * 24, 48, -4), createVector(side * 30, 210, -2)]
+        });
+      }
+    }
+
+    function initParticles() {
+      bloodParticles = [];
+      neuralImpulses = [];
+
+      for (let vIdx = 0; vIdx < systemicVessels.length; vIdx++) {
+        let v = systemicVessels[vIdx];
+        if (v.type === 'nerve') {
+          for (let k = 0; k < 6; k++) {
+            neuralImpulses.push({
+              vesselIdx: vIdx,
+              progress: random(1),
+              speed: random(0.008, 0.016)
+            });
+          }
+        } else {
+          let count = v.pts.length * 4;
+          for (let k = 0; k < count; k++) {
+            bloodParticles.push({
+              vesselIdx: vIdx,
+              progress: random(1),
+              speed: random(0.004, 0.0075)
+            });
+          }
+        }
+      }
+    }
+
+    function computeECGSignal(p) {
+      let ampScale = currentState === 'stress' ? 1.18 : (currentState === 'depression' ? 0.72 : 1.0);
+      function angDiff(a, b) {
+        let d = a - b;
+        while (d > PI) d -= TWO_PI;
+        while (d < -PI) d += TWO_PI;
+        return d;
+      }
+      let pWave = 0.16 * exp(-pow(angDiff(p, 5.45) / 0.24, 2));
+      let qWave = -0.14 * exp(-pow(angDiff(p, 6.14) / 0.06, 2));
+      let rWave = 1.05 * exp(-pow(angDiff(p, 0.04) / 0.075, 2));
+      let sWave = -0.26 * exp(-pow(angDiff(p, 0.19) / 0.07, 2));
+      let tWave = 0.28 * exp(-pow(angDiff(p, 1.35) / 0.34, 2));
+      let noiseVal = currentState === 'stress' ? random(-0.03, 0.03) : random(-0.007, 0.007);
+      return (pWave + qWave + rWave + sWave + tWave) * ampScale + noiseVal;
+    }
+
+    function updateAndDrawMonitor(hPhase, rPhase, cfg) {
+      if (!ecgCtx) return;
+
+      let ecgVal = computeECGSignal(hPhase);
+      let respVal = sin(rPhase) * cfg.respDepth;
+
+      ecgHistory.push(ecgVal);
+      respHistory.push(respVal);
+      if (ecgHistory.length > MONITOR_POINTS) {
+        ecgHistory.shift();
+        respHistory.shift();
+      }
+
+      let w = ecgCanvas.width;
+      let h = ecgCanvas.height;
+
+      ecgCtx.fillStyle = '#04070d';
+      ecgCtx.fillRect(0, 0, w, h);
+
+      ecgCtx.strokeStyle = 'rgba(56, 189, 248, 0.07)';
+      ecgCtx.lineWidth = 1;
+      for (let x = 0; x < w; x += 15) {
+        ecgCtx.beginPath(); ecgCtx.moveTo(x, 0); ecgCtx.lineTo(x, h); ecgCtx.stroke();
+      }
+      for (let y = 0; y < h; y += 15) {
+        ecgCtx.beginPath(); ecgCtx.moveTo(0, y); ecgCtx.lineTo(w, y); ecgCtx.stroke();
+      }
+
+      // Traçado Respiratório
+      ecgCtx.save();
+      ecgCtx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ecgCtx.lineWidth = 1.5;
+      ecgCtx.beginPath();
+      let respBaseY = h * 0.84;
+      for (let i = 0; i < respHistory.length; i++) {
+        let x = (i / (MONITOR_POINTS - 1)) * (w - 12);
+        let y = respBaseY - respHistory[i] * 11;
+        if (i === 0) ecgCtx.moveTo(x, y);
+        else ecgCtx.lineTo(x, y);
+      }
+      ecgCtx.stroke();
+      ecgCtx.restore();
+
+      // Traçado ECG
+      ecgCtx.save();
+      ecgCtx.strokeStyle = cfg.ecgColor;
+      ecgCtx.shadowColor = cfg.ecgGlow;
+      ecgCtx.shadowBlur = 8;
+      ecgCtx.lineWidth = 2.1;
+      ecgCtx.lineJoin = 'round';
+
+      let ecgBaseY = h * 0.52;
+      ecgCtx.beginPath();
+      let lastX = 0, lastY = ecgBaseY;
+      for (let i = 0; i < ecgHistory.length; i++) {
+        let x = (i / (MONITOR_POINTS - 1)) * (w - 12);
+        let y = ecgBaseY - ecgHistory[i] * (h * 0.42);
+        if (i === 0) ecgCtx.moveTo(x, y);
+        else ecgCtx.lineTo(x, y);
+        lastX = x; lastY = y;
+      }
+      ecgCtx.stroke();
+
+      ecgCtx.fillStyle = '#ffffff';
+      ecgCtx.beginPath();
+      ecgCtx.arc(lastX, lastY, 3, 0, Math.PI * 2);
+      ecgCtx.fill();
+      ecgCtx.restore();
+    }
+
+    function draw() {
+      background(5, 8, 16);
+
+      orbitControl(2, 2, 0.5);
+
+      ambientLight(68, 74, 92);
+      directionalLight(255, 250, 245, 0.45, 0.6, -0.8);
+      directionalLight(90, 145, 245, -0.6, -0.3, 0.6);
+      pointLight(255, 240, 235, 320, -250, 350);
+
+      let cfg = states[currentState];
+      let hrvNoise = (noise(frameCount * 0.02) - 0.5) * 2 * cfg.hrvAmp;
+      
+      if (stimulusBoost > 0) {
+        stimulusBoost = lerp(stimulusBoost, 0, 0.015);
+      }
+
+      let targetBPM = cfg.baseBPM + hrvNoise + stimulusBoost;
+      currentBPM = lerp(currentBPM, targetBPM, 0.08);
+      currentRespRate = lerp(currentRespRate, cfg.respRate + stimulusBoost * 0.25, 0.06);
+
+      if (frameCount % 10 === 0) {
+        let roundedBPM = Math.round(currentBPM);
+        document.getElementById('bpm-display').innerText = `FC: ${roundedBPM} BPM`;
+        document.getElementById('ecg-bpm-badge').innerText = `♥ ${roundedBPM} BPM`;
+        document.getElementById('resp-display').innerText = `FR: ${Math.round(currentRespRate)} rpm`;
+      }
+
+      heartPhase = (heartPhase + ((currentBPM / 60.0) * TWO_PI) / 60.0) % TWO_PI;
+      respPhase = (respPhase + ((currentRespRate / 60.0) * TWO_PI) / 60.0) % TWO_PI;
+
+      updateAndDrawMonitor(heartPhase, respPhase, cfg);
+
+      let systole = pow(max(0, sin(heartPhase)), 3) * cfg.contractionForce;
+      let breathExpand = (sin(respPhase) * 0.5 + 0.5) * cfg.respDepth;
+
+      if (lastBeatPhase > heartPhase) playHeartSound('lub');
+      if (lastBeatPhase < 1.35 && heartPhase >= 1.35) playHeartSound('dub');
+      lastBeatPhase = heartPhase;
+
+      rotateY(sin(frameCount * 0.003) * 0.42);
+
+      push();
+      scale(1.12);
+      translate(0, 8, 0);
+
+      // 1. CÉREBRO (Visível dentro da calota craniana)
+      drawBrain(cfg, systole);
+
+      // 2. ROSTO COMO CAVEIRA ANATÔMICA 3D (Calota craniana, órbitas oculares, cavidade nasal, zigomáticos, maxila, dentes e mandíbula)
+      drawAnatomicalSkullHead(cfg, breathExpand);
+
+      // 3. PULMÕES E DIAFRAGMA
+      drawLungsAndDiaphragm(cfg, breathExpand);
+
+      // 4. CORAÇÃO CENTRAL PULSANTE
+      drawCentralHeart(cfg, systole);
+
+      // 5. ÓRGÃOS ABDOMINAIS E SUPRARRENAIS
+      drawAbdominalOrgans(cfg, systole);
+
+      // 6. REDE VASCULAR SISTÊMICA E NEURAL
+      drawSystemicVesselsAndFlow(cfg, systole);
+
+      // 7. CORPO HUMANO TRANSLÚCIDO (Pescoço, tronco e membros)
+      if (showSkin) {
+        drawHumanBodySilhouette(cfg, breathExpand);
+      }
+
+      pop();
+    }
+
+    // Crânio Anatômico 3D detalhado no lugar do rosto
+    function drawAnatomicalSkullHead(cfg, breathExpand) {
+      push();
+      translate(0, -242, 2);
+      noStroke();
+      shininess(32);
+
+      // Cor de osso marfim translúcido para permitir ver o cérebro dentro do crânio
+      let boneAlpha = showSkin ? 155 : 225;
+      fill(228, 222, 206, boneAlpha);
+
+      // 1. Calota Craniana (Neurocrânio)
+      push();
+      translate(0, -5, -4);
+      scale(0.92, 1.04, 1.18);
+      sphere(29, 24, 20);
+      pop();
+
+      // 2. Arcos Superciliares (Glabela e borda orbital superior)
+      for (let side of [-1, 1]) {
+        push();
+        translate(side * 10.5, -2, 24);
+        rotateZ(side * -0.12);
+        scale(1.35, 0.45, 0.65);
+        sphere(8.5, 14, 12);
+        pop();
+      }
+
+      // 3. Órbitas Oculares Profundas (Cavidades escuras)
+      push();
+      fill(12, 16, 26, 235);
+      for (let side of [-1, 1]) {
+        push();
+        translate(side * 10.5, 5, 23.5);
+        rotateZ(side * 0.14);
+        scale(1.05, 0.92, 0.55);
+        sphere(7.6, 14, 12);
+        pop();
+      }
+      pop();
+
+      // 4. Ossos Zigomáticos (Maçãs do rosto proeminentes) e Arcos Zigomáticos
+      fill(225, 218, 200, boneAlpha + 15);
+      for (let side of [-1, 1]) {
+        push();
+        translate(side * 17.5, 11, 17);
+        scale(0.85, 0.85, 0.95);
+        sphere(7.8, 14, 12);
+        pop();
+
+        // Arco zigomático lateral conectando até a região temporal
+        push();
+        translate(side * 22.5, 9, 4);
+        rotateY(side * 0.18);
+        scale(0.32, 0.42, 1.65);
+        sphere(9, 12, 10);
+        pop();
+      }
+
+      // 5. Osso Nasal e Cavidade Piriforme (Abertura nasal triangular escura)
+      push();
+      translate(0, 6, 26.5);
+      rotateX(-0.28);
+      scale(0.55, 0.85, 0.65);
+      sphere(6.5, 12, 10);
+      pop();
+
+      push();
+      fill(12, 16, 26, 240);
+      translate(0, 12.5, 26.5);
+      scale(0.62, 1.15, 0.55);
+      cone(5.8, 11, 12);
+      pop();
+
+      // 6. Maxila Superior e Arcada Dentária Superior
+      fill(226, 220, 204, boneAlpha + 15);
+      push();
+      translate(0, 20, 21);
+      scale(1.15, 0.72, 0.95);
+      sphere(12.5, 16, 14);
+      pop();
+
+      // Dentes Superiores
+      fill(242, 238, 226, 240);
+      for (let t = -3; t <= 3; t++) {
+        push();
+        let ang = t * 0.22;
+        translate(sin(ang) * 11.5, 26.5, 18 + cos(ang) * 9.5);
+        rotateY(ang);
+        box(2.3, 3.6, 1.8);
+        pop();
+      }
+
+      // 7. Mandíbula Articulada (Maxilar inferior com leve movimento respiratório)
+      let jawDrop = breathExpand * 1.4;
+      push();
+      translate(0, 32 + jawDrop, 14);
+      rotateX(jawDrop * 0.04);
+
+      // Corpo anterior da mandíbula (mento/queixo)
+      fill(222, 215, 198, boneAlpha + 15);
+      push();
+      translate(0, 3, 7);
+      scale(1.08, 0.68, 0.88);
+      sphere(12, 16, 14);
+      pop();
+
+      // Ramos ascendentes da mandíbula (esquerda e direita)
+      for (let side of [-1, 1]) {
+        push();
+        translate(side * 16.5, -9, -4);
+        rotateZ(side * -0.18);
+        rotateX(-0.25);
+        scale(0.35, 1.65, 0.75);
+        sphere(10, 12, 10);
+        pop();
+      }
+
+      // Dentes Inferiores
+      fill(242, 238, 226, 240);
+      for (let t = -3; t <= 3; t++) {
+        push();
+        let ang = t * 0.21;
+        translate(sin(ang) * 10.8, -2.5, 4 + cos(ang) * 9.0);
+        rotateY(ang);
+        box(2.1, 3.4, 1.7);
+        pop();
+      }
+      pop();
+
+      pop();
+    }
+
+    // Cérebro 3D dentro da cavidade craniana
+    function drawBrain(cfg, systole) {
+      push();
+      translate(0, -248, -2);
+      noStroke();
+      shininess(35);
+
+      let r = cfg.organColor[0];
+      let g = cfg.organColor[1];
+      let b = cfg.organColor[2];
+
+      for (let side of [-1, 1]) {
+        push();
+        translate(side * 8.5, 0, 0);
+        scale(0.78, 0.85, 1.08);
+        specularMaterial(r * 0.9 + 30, g * 0.9 + 30, b * 0.9 + 30);
+        sphere(19, 18, 16);
+        pop();
+      }
+
+      let pulseGlow = currentState === 'stress' ? (0.7 + sin(frameCount * 0.25) * 0.3) :
+                      (currentState === 'depression' ? 0.25 : 0.55 + systole * 0.3);
+      emissiveMaterial(r * pulseGlow, g * pulseGlow, b * pulseGlow);
+      sphere(10, 14, 12);
+      pop();
+    }
+
+    function drawLungsAndDiaphragm(cfg, breathExpand) {
+      push();
+      translate(0, -112, 0);
+      noStroke();
+      shininess(25);
+
+      let lungScaleX = 1.0 + breathExpand * 0.14;
+      let lungScaleY = 1.0 + breathExpand * 0.10;
+
+      for (let side of [-1, 1]) {
+        push();
+        translate(side * 25, 0, -2);
+        scale(lungScaleX * 0.78, lungScaleY * 1.45, 0.72);
+        fill(110, 175, 225, 72);
+        sphere(32, 20, 18);
+        pop();
+      }
+
+      push();
+      translate(0, 44 + breathExpand * 6, 0);
+      scale(1.45, 0.35, 0.95);
+      fill(180, 95, 110, 110);
+      sphere(32, 18, 12);
+      pop();
+
+      pop();
+    }
+
+    function drawCentralHeart(cfg, systole) {
+      push();
+      translate(4, -116, 10);
+      rotateZ(-0.28);
+      scale(1.0 + systole * 0.18);
+      noStroke();
+      shininess(45);
+
+      let r = constrain(cfg.organColor[0] + systole * 55, 0, 255);
+      let g = constrain(cfg.organColor[1] + systole * 45, 0, 255);
+      let b = constrain(cfg.organColor[2] + systole * 35, 0, 255);
+
+      specularMaterial(r, g, b);
+      scale(0.85, 1.15, 0.8);
+      sphere(19, 20, 18);
+
+      translate(-3, -12, -2);
+      scale(1.1, 0.65, 1.0);
+      sphere(16, 16, 14);
+      pop();
+    }
+
+    function drawAbdominalOrgans(cfg, systole) {
+      noStroke();
+      shininess(28);
+
+      push();
+      translate(-20, -48, 8);
+      scale(1.3, 0.75, 0.85);
+      fill(135, 55, 50, 135);
+      sphere(22, 16, 14);
+      pop();
+
+      push();
+      translate(14, -36, 8);
+      scale(1.0, 1.15, 0.85);
+      fill(cfg.organColor[0] * 0.7 + 50, cfg.organColor[1] * 0.7 + 40, cfg.organColor[2] * 0.7 + 40, 125);
+      sphere(20, 16, 14);
+      pop();
+
+      for (let side of [-1, 1]) {
+        push();
+        translate(side * 20, -24, -10);
+        scale(0.65, 1.1, 0.6);
+        fill(145, 50, 60, 165);
+        sphere(12, 12, 10);
+
+        translate(0, -11, 0);
+        if (currentState === 'stress') {
+          emissiveMaterial(255, 140, 20);
+        } else {
+          specularMaterial(210, 180, 70);
+        }
+        sphere(5.5 + (currentState === 'stress' ? systole * 2.5 : 0), 10, 8);
+        pop();
+      }
+    }
+
+    function drawSystemicVesselsAndFlow(cfg, systole) {
+      noStroke();
+
+      for (let v of systemicVessels) {
+        if (v.type === 'artery') {
+          fill(225, 45, 58, 165);
+        } else if (v.type === 'vein') {
+          fill(45, 105, 215, 165);
+        } else {
+          fill(235, 195, 55, 120);
+        }
+
+        for (let i = 0; i < v.pts.length - 1; i++) {
+          drawTubeSegment(v.pts[i], v.pts[i + 1], v.radius);
+        }
+      }
+
+      let flowMult = cfg.flowSpeed * (1 + systole * 1.6);
+      for (let bp of bloodParticles) {
+        let vessel = systemicVessels[bp.vesselIdx];
+        bp.progress = (bp.progress + bp.speed * flowMult) % 1.0;
+
+        let pos = getPolylinePoint(vessel.pts, bp.progress);
+        push();
+        translate(pos.x, pos.y, pos.z);
+        if (vessel.type === 'artery') {
+          emissiveMaterial(255, 75, 90);
+        } else {
+          emissiveMaterial(75, 165, 255);
+        }
+        sphere(vessel.radius * 0.78 + systole * 0.5, 6, 6);
+        pop();
+      }
+
+      for (let np of neuralImpulses) {
+        let vessel = systemicVessels[np.vesselIdx];
+        np.progress = (np.progress + np.speed * cfg.neuralSpeed) % 1.0;
+
+        let pos = getPolylinePoint(vessel.pts, np.progress);
+        push();
+        translate(pos.x, pos.y, pos.z);
+        emissiveMaterial(255, 235, 95);
+        sphere(2.2, 6, 6);
+        pop();
+      }
+    }
+
+    function getPolylinePoint(pts, t) {
+      let totalSegs = pts.length - 1;
+      let scaled = t * totalSegs;
+      let idx = min(floor(scaled), totalSegs - 1);
+      let frac = scaled - idx;
+      return p5.Vector.lerp(pts[idx], pts[idx + 1], frac);
+    }
+
+    function drawTubeSegment(p1, p2, radius) {
+      let dir = p5.Vector.sub(p2, p1);
+      let len = dir.mag();
+      if (len < 0.001) return;
+
+      let mid = p5.Vector.add(p1, p2).mult(0.5);
+      push();
+      translate(mid.x, mid.y, mid.z);
+
+      let up = createVector(0, 1, 0);
+      let axis = up.cross(dir);
+      let angle = acos(constrain(up.dot(dir.copy().normalize()), -1, 1));
+      if (axis.mag() > 0.0001) {
+        rotate(angle, axis);
+      }
+      cylinder(radius, len * 1.05, 8, 1);
+      pop();
+    }
+
+    function drawHumanBodySilhouette(cfg, breathExpand) {
+      noStroke();
+      let st = cfg.skinTint;
+      fill(st[0], st[1], st[2], 34);
+
+      // Pescoço (conectando a base do crânio ao tronco)
+      push();
+      translate(0, -188, -2);
+      cylinder(14.5, 36, 18);
+      pop();
+
+      // Tronco Anatômico
+      drawBodyLoft([
+        { y: -170, rx: 38, rz: 20, z: -2 },
+        { y: -152, rx: 56, rz: 28, z: 0 },
+        { y: -115, rx: 52 + breathExpand * 3.5, rz: 31 + breathExpand * 2.5, z: 2 },
+        { y: -65,  rx: 43 + breathExpand * 1.5, rz: 26 + breathExpand * 1.2, z: 2 },
+        { y: -18,  rx: 38, rz: 24, z: 1 },
+        { y: 24,   rx: 46, rz: 27, z: 0 },
+        { y: 46,   rx: 42, rz: 25, z: 0 }
+      ]);
+
+      // Membros Superiores
+      for (let side of [-1, 1]) {
+        push();
+        translate(side * 56, -148, 0);
+        sphere(17, 16, 14);
+        pop();
+
+        drawLimbSegment(createVector(side * 56, -146, 0), createVector(side * 72, -62, 4), 14.5, 11.5);
+        push(); translate(side * 72, -62, 4); sphere(11.5, 12, 10); pop();
+        drawLimbSegment(createVector(side * 72, -62, 4), createVector(side * 83, 12, 10), 11.5, 8.2);
+        push();
+        translate(side * 85, 25, 12);
+        scale(0.65, 1.4, 0.9);
+        sphere(11, 12, 10);
+        pop();
+      }
+
+      // Membros Inferiores
+      for (let side of [-1, 1]) {
+        drawLimbSegment(createVector(side * 24, 42, 0), createVector(side * 28, 138, 4), 21.5, 14.5);
+        push(); translate(side * 28, 138, 4); sphere(14.5, 14, 12); pop();
+        drawLimbSegment(createVector(side * 28, 138, 4), createVector(side * 28, 240, 0), 14.5, 9.5);
+        push();
+        translate(side * 29, 252, 11);
+        scale(0.85, 0.55, 1.75);
+        sphere(12, 14, 10);
+        pop();
+      }
+    }
+
+    function drawBodyLoft(sections) {
+      let segs = 28;
+      for (let s = 0; s < sections.length - 1; s++) {
+        let a = sections[s];
+        let b = sections[s + 1];
+        beginShape(TRIANGLE_STRIP);
+        for (let i = 0; i <= segs; i++) {
+          let ang = map(i, 0, segs, 0, TWO_PI);
+          let ca = cos(ang);
+          let sa = sin(ang);
+          vertex(ca * a.rx, a.y, sa * a.rz + a.z);
+          vertex(ca * b.rx, b.y, sa * b.rz + b.z);
+        }
+        endShape();
+      }
+    }
+
+    function drawLimbSegment(p1, p2, r1, r2) {
+      let dir = p5.Vector.sub(p2, p1);
+      let len = dir.mag();
+      let segs = 16;
+
+      push();
+      let mid = p5.Vector.add(p1, p2).mult(0.5);
+      translate(mid.x, mid.y, mid.z);
+
+      let up = createVector(0, 1, 0);
+      let axis = up.cross(dir);
+      let angle = acos(constrain(up.dot(dir.copy().normalize()), -1, 1));
+      if (axis.mag() > 0.0001) {
+        rotate(angle, axis);
+      }
+
+      beginShape(TRIANGLE_STRIP);
+      for (let i = 0; i <= segs; i++) {
+        let ang = map(i, 0, segs, 0, TWO_PI);
+        let ca = cos(ang);
+        let sa = sin(ang);
+        vertex(ca * r1, -len * 0.5, sa * r1);
+        vertex(ca * r2, len * 0.5, sa * r2);
+      }
+      endShape();
+      pop();
+    }
+  </script>
+</body>
+</html>

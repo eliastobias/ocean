@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlightNav FMS // Airbus A330 GRU x FLL</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #030712;
+    color: #e2e8f0;
+    font-family: 'Segoe UI', Consolas, Monaco, monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    background: linear-gradient(90deg, #090d16 0%, #111827 100%);
+    border-bottom: 1px solid #1e293b;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+  }
+  .title-area h1 {
+    font-size: 1.05rem;
+    letter-spacing: 1px;
+    color: #38bdf8;
+    text-transform: uppercase;
+  }
+  .title-area p {
+    font-size: 0.74rem;
+    color: #94a3b8;
+  }
+  .controls {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+  .control-group label {
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .control-group span {
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  input[type="range"] {
+    accent-color: #38bdf8;
+    width: 110px;
+    cursor: pointer;
+  }
+  button {
+    background: #1e293b;
+    color: #38bdf8;
+    border: 1px solid #38bdf8;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: bold;
+    transition: all 0.2s;
+  }
+  button:hover {
+    background: #38bdf8;
+    color: #030712;
+  }
+  button.active {
+    background: #38bdf8;
+    color: #030712;
+  }
+  button.btn-csv {
+    background: #064e3b;
+    color: #34d399;
+    border-color: #34d399;
+  }
+  button.btn-csv:hover {
+    background: #34d399;
+    color: #030712;
+  }
+  main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - 58px);
+  }
+  #sim-container {
+    flex: 2;
+    position: relative;
+    border-right: 1px solid #1e293b;
+    background: #040914;
+  }
+  #telemetry-panel {
+    flex: 1;
+    min-width: 340px;
+    max-width: 440px;
+    background: #080d19;
+    display: flex;
+    flex-direction: column;
+    padding: 15px;
+    gap: 14px;
+    overflow-y: auto;
+  }
+  .hud-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .hud-card {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 10px;
+  }
+  .hud-card .label {
+    font-size: 0.68rem;
+    color: #94a3b8;
+    text-transform: uppercase;
+  }
+  .hud-card .value {
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: #38bdf8;
+    margin-top: 4px;
+  }
+  .hud-card .sub {
+    font-size: 0.67rem;
+    color: #64748b;
+    margin-top: 2px;
+  }
+  .chart-box {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 10px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 210px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.76rem;
+    color: #e879f9;
+    font-weight: bold;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .overlay-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(3, 7, 18, 0.88);
+    border: 1px solid #1e293b;
+    padding: 7px 11px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    pointer-events: none;
+    line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>Airbus A330-900neo // Rota Internacional SBGR &rarr; KFLL</h1>
+    <p>Navegação LNAV Transcontinental (Guarulhos &times; Fort Lauderdale) + Telemetria ADS-B</p>
+  </div>
+  <div class="controls">
+    <div class="control-group">
+      <label>Potência / Mach <span id="val-mach">M 0.82</span></label>
+      <input type="range" id="ctrl-mach" min="0.72" max="0.86" step="0.01" value="0.82">
+    </div>
+    <div class="control-group">
+      <label>Jet Stream (Vento) <span id="val-wind">35 kt</span></label>
+      <input type="range" id="ctrl-wind" min="0" max="95" step="5" value="35">
+    </div>
+    <div class="control-group">
+      <label>Nível Cruzeiro <span id="val-alt">FL380</span></label>
+      <input type="range" id="ctrl-alt" min="310" max="410" step="10" value="380">
+    </div>
+    <button id="btn-audio">Turbinas: OFF</button>
+    <button id="btn-pause">Pausar</button>
+    <button id="btn-csv" class="btn-csv">Baixar CSV (0)</button>
+  </div>
+</header>
+
+<main>
+  <div id="sim-container">
+    <div class="overlay-badge">
+      <div><strong>AERONAVE:</strong> Airbus A330-900neo (2x Rolls-Royce Trent 7000)</div>
+      <div><strong>PLANO DE VOO:</strong> <span style="color:#e879f9;">SBGR (GRU) &rarr; BGC &rarr; MAN &rarr; CUR &rarr; BGI &rarr; KFLL (FLL)</span></div>
+      <div style="color:#38bdf8; margin-top:2px;">Clique no mapa para inserir um Waypoint dinâmico na rota</div>
+    </div>
+    <canvas id="navCanvas"></canvas>
+  </div>
+
+  <div id="telemetry-panel">
+    <div class="hud-grid">
+      <div class="hud-card">
+        <div class="label">Proa / Deriva (HDG)</div>
+        <div class="value" id="hud-hdg">332°</div>
+        <div class="sub" id="hud-next-wp">Próx. Fixo: BGC (185 NM)</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Velocidade Solo (GS)</div>
+        <div class="value" id="hud-gs">472 kt</div>
+        <div class="sub" id="hud-n1">Motores N1: 88.4% | EGT 745°C</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Desvio Lateral (XTE)</div>
+        <div class="value" id="hud-xte">0.00 NM</div>
+        <div class="sub">Piloto Automático: AP1 + LNAV</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Distância Percorrida</div>
+        <div class="value" id="hud-dist">0 NM</div>
+        <div class="sub" id="hud-rem">Restante: 3.550 NM (GRU-FLL)</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-header">
+        <span>PERFIL VERTICAL & DESVIO DE ROTA (FMS)</span>
+        <span style="color:#38bdf8;">FL / NM</span>
+      </div>
+      <svg id="fms-chart"></svg>
+    </div>
+
+    <div class="chart-box" style="min-height: 160px; flex: 0.7;">
+      <div class="chart-header">
+        <span>ESPECTRO ACÚSTICO TURBINAS TRENT 7000</span>
+        <span style="color:#34d399;">N1 / N2 HARMONICS</span>
+      </div>
+      <svg id="turbine-chart"></svg>
+    </div>
+  </div>
+</main>
+
+<script>
+// ============================================================================
+// SINTETIZADOR DE ÁUDIO REALISTA DE TURBINAS A JATO (ROLLS-ROYCE TRENT 7000)
+// ============================================================================
+class JetEngineAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = false;
+    this.masterGain = null;
+    this.n1Osc = null;
+    this.n2Osc = null;
+    this.whineOsc = null;
+    this.jetFilter = null;
+  }
+
+  toggle() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+      this.setupGraph();
+    }
+    this.enabled = !this.enabled;
+    if (this.enabled) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.masterGain.gain.setTargetAtTime(0.28, this.ctx.currentTime, 0.25);
+    } else {
+      this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15);
+    }
+    return this.enabled;
+  }
+
+  setupGraph() {
+    const now = this.ctx.currentTime;
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.setValueAtTime(0.0001, now);
+    this.masterGain.connect(this.ctx.destination);
+
+    // 1. Ruído rosa/marrom contínuo representando o fluxo de exaustão dos dois motores
+    const bufferSize = this.ctx.sampleRate * 3;
+    const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    let lastOut = 0.0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      output[i] = (lastOut + (0.035 * white)) / 1.035;
+      lastOut = output[i];
+      output[i] *= 2.8;
+    }
+
+    const whiteNoise = this.ctx.createBufferSource();
+    whiteNoise.buffer = noiseBuffer;
+    whiteNoise.loop = true;
+
+    this.jetFilter = this.ctx.createBiquadFilter();
+    this.jetFilter.type = 'lowpass';
+    this.jetFilter.frequency.setValueAtTime(240, now);
+    this.jetFilter.Q.setValueAtTime(0.9, now);
+
+    const rumbleGain = this.ctx.createGain();
+    rumbleGain.gain.setValueAtTime(0.75, now);
+
+    whiteNoise.connect(this.jetFilter);
+    this.jetFilter.connect(rumbleGain);
+    rumbleGain.connect(this.masterGain);
+    whiteNoise.start(now);
+
+    // 2. Ressonância grave das pás do Fan (N1 - ~75-105 Hz)
+    this.n1Osc = this.ctx.createOscillator();
+    this.n1Osc.type = 'sawtooth';
+    this.n1Osc.frequency.setValueAtTime(84, now);
+
+    const n1Filter = this.ctx.createBiquadFilter();
+    n1Filter.type = 'lowpass';
+    n1Filter.frequency.setValueAtTime(160, now);
+
+    const n1Gain = this.ctx.createGain();
+    n1Gain.gain.setValueAtTime(0.22, now);
+
+    this.n1Osc.connect(n1Filter);
+    n1Filter.connect(n1Gain);
+    n1Gain.connect(this.masterGain);
+    this.n1Osc.start(now);
+
+    // 3. Harmônico agudo sutil do compressor de alta pressão (N2 Whine)
+    this.n2Osc = this.ctx.createOscillator();
+    this.n2Osc.type = 'sine';
+    this.n2Osc.frequency.setValueAtTime(420, now);
+
+    const n2Gain = this.ctx.createGain();
+    n2Gain.gain.setValueAtTime(0.025, now);
+
+    this.n2Osc.connect(n2Gain);
+    n2Gain.connect(this.masterGain);
+    this.n2Osc.start(now);
+
+    // 4. Batimento binaural leve entre motor esquerdo (ENG 1) e direito (ENG 2)
+    this.whineOsc = this.ctx.createOscillator();
+    this.whineOsc.type = 'sine';
+    this.whineOsc.frequency.setValueAtTime(421.8, now);
+
+    const whineGain = this.ctx.createGain();
+    whineGain.gain.setValueAtTime(0.02, now);
+
+    this.whineOsc.connect(whineGain);
+    whineGain.connect(this.masterGain);
+    this.whineOsc.start(now);
+  }
+
+  update(mach, paused) {
+    if (!this.enabled || !this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    if (paused) {
+      this.masterGain.gain.setTargetAtTime(0.02, now, 0.2);
+      return;
+    }
+    this.masterGain.gain.setTargetAtTime(0.28, now, 0.2);
+    const powerNorm = (mach - 0.72) / 0.14; // 0.0 a 1.0
+    this.jetFilter.frequency.setTargetAtTime(190 + powerNorm * 160, now, 0.15);
+    this.n1Osc.frequency.setTargetAtTime(72 + powerNorm * 34, now, 0.15);
+    this.n2Osc.frequency.setTargetAtTime(380 + powerNorm * 140, now, 0.15);
+    this.whineOsc.frequency.setTargetAtTime(381.8 + powerNorm * 140, now, 0.15);
+  }
+}
+
+// ============================================================================
+// CONFIGURAÇÃO DO CANVAS E ESTADO DA ROTA GRU x FORT LAUDERDALE
+// ============================================================================
+const canvas = document.getElementById('navCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('sim-container');
+const audio = new JetEngineAudio();
+
+let width = 800, height = 600;
+function resize() {
+  width = container.clientWidth;
+  height = container.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Waypoints normalizados (0..1 na tela) simulando o corredor aéreo América do Sul -> Caribe -> Flórida
+const baseWaypoints = [
+  { id: 'SBGR', label: 'GRU (São Paulo)', nx: 0.78, ny: 0.86, lat: -23.4356, lon: -46.4731 },
+  { id: 'BGC',  label: 'BGC (Bragança)',  nx: 0.72, ny: 0.73, lat: -17.2000, lon: -50.8000 },
+  { id: 'MAN',  label: 'MAN (Manaus)',    nx: 0.58, ny: 0.57, lat: -3.0386,  lon: -60.0497 },
+  { id: 'CUR',  label: 'CUR (Curaçao)',   nx: 0.43, ny: 0.39, lat: 12.1889,  lon: -68.9598 },
+  { id: 'BGI',  label: 'HAV (Cuba/Estreito)', nx: 0.31, ny: 0.25, lat: 22.9892, lon: -82.4091 },
+  { id: 'KFLL', label: 'FLL (Fort Lauderdale)', nx: 0.22, ny: 0.13, lat: 26.0742, lon: -80.1506 }
+];
+
+const TOTAL_ROUTE_NM = 3550; // Distância real aproximada GRU -> FLL em milhas náuticas
+
+const state = {
+  time: 0,
+  mach: 0.82,
+  windSpeed: 35,
+  windDirRad: Math.PI * 0.2, // Vento predominante de nordeste/leste (Alísios)
+  altitudeFL: 380,
+  paused: false,
+  waypoints: [],
+  currentWpIdx: 1,
+  planeX: 0,
+  planeY: 0,
+  planeHeading: 0,
+  planeTrack: 0,
+  bankAngle: 0,
+  groundSpeed: 472,
+  xteNM: 0,
+  distanceNM: 0,
+  trail: [],
+  clouds: [],
+  history: [],
+  csvLogs: [],
+  maxHistory: 130,
+  lastLogTime: 0,
+  currentLat: -23.4356,
+  currentLon: -46.4731
+};
+
+function initRoute() {
+  state.waypoints = baseWaypoints.map(wp => ({
+    id: wp.id,
+    label: wp.label,
+    x: wp.nx * width,
+    y: wp.ny * height,
+    lat: wp.lat,
+    lon: wp.lon
+  }));
+  state.planeX = state.waypoints[0].x;
+  state.planeY = state.waypoints[0].y;
+  state.currentWpIdx = 1;
+  const dx = state.waypoints[1].x - state.planeX;
+  const dy = state.waypoints[1].y - state.planeY;
+  state.planeHeading = Math.atan2(dy, dx);
+  state.planeTrack = state.planeHeading;
+  state.trail = [{ x: state.planeX, y: state.planeY }];
+}
+initRoute();
+
+// Nuvens em camadas altas para sensação de velocidade
+for (let i = 0; i < 28; i++) {
+  state.clouds.push({
+    x: Math.random() * width,
+    y: Math.random() * height,
+    r: 18 + Math.random() * 42,
+    alpha: 0.03 + Math.random() * 0.05
+  });
+}
+
+// Inserção de waypoint dinâmico ao clicar no mapa
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const cx = e.clientX - rect.left;
+  const cy = e.clientY - rect.top;
+  const wpNum = state.waypoints.length + 1;
+  const newWp = {
+    id: 'WPT' + wpNum,
+    label: 'Fixo Usuário ' + wpNum,
+    x: cx,
+    y: cy,
+    lat: -23.4 + (1 - cy / height) * 49.5,
+    lon: -46.4 - (1 - cx / width) * 34.0
+  };
+  state.waypoints.splice(state.currentWpIdx, 0, newWp);
+});
+
+// ============================================================================
+// EXPORTAÇÃO CSV
+// ============================================================================
+function exportCSV() {
+  if (state.csvLogs.length === 0) return;
+
+  const headers = [
+    'Registro_ID',
+    'Timestamp_ISO',
+    'Tempo_Voo_s',
+    'Aeronave',
+    'Rota',
+    'Latitude',
+    'Longitude',
+    'Altitude_FL',
+    'Numero_Mach',
+    'Velocidade_Solo_GS_kt',
+    'Proa_Magnetica_Graus',
+    'Desvio_Lateral_XTE_NM',
+    'Distancia_Percorrida_NM',
+    'Distancia_Restante_NM',
+    'Vento_Cruzado_kt',
+    'Proximo_Waypoint'
+  ];
+
+  const csvRows = [headers.join(',')];
+  for (const row of state.csvLogs) {
+    csvRows.push([
+      row.id,
+      row.timestamp,
+      row.simTime,
+      '"Airbus A330-900neo"',
+      '"SBGR-KFLL"',
+      row.lat,
+      row.lon,
+      row.fl,
+      row.mach,
+      row.gs,
+      row.hdg,
+      row.xte,
+      row.dist,
+      row.rem,
+      row.wind,
+      `"${row.nextWp}"`
+    ].join(','));
+  }
+
+  const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `voo_A330_GRU_FLL_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================================
+// CONTROLES DA INTERFACE
+// ============================================================================
+document.getElementById('ctrl-mach').addEventListener('input', (e) => {
+  state.mach = parseFloat(e.target.value);
+  document.getElementById('val-mach').textContent = 'M ' + state.mach.toFixed(2);
+});
+document.getElementById('ctrl-wind').addEventListener('input', (e) => {
+  state.windSpeed = parseInt(e.target.value, 10);
+  document.getElementById('val-wind').textContent = state.windSpeed + ' kt';
+});
+document.getElementById('ctrl-alt').addEventListener('input', (e) => {
+  state.altitudeFL = parseInt(e.target.value, 10);
+  document.getElementById('val-alt').textContent = 'FL' + state.altitudeFL;
+});
+document.getElementById('btn-audio').addEventListener('click', (e) => {
+  const on = audio.toggle();
+  e.target.textContent = on ? 'Turbinas: ON' : 'Turbinas: OFF';
+  e.target.classList.toggle('active', on);
+});
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  state.paused = !state.paused;
+  e.target.textContent = state.paused ? 'Continuar' : 'Pausar';
+});
+document.getElementById('btn-csv').addEventListener('click', exportCSV);
+
+// ============================================================================
+// FÍSICA DE NAVEGAÇÃO LNAV (PILOTO AUTOMÁTICO & VENTO CRUZADO)
+// ============================================================================
+function normalizeAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function updateFlightPhysics(dt) {
+  const targetWp = state.waypoints[state.currentWpIdx];
+  const prevWp = state.waypoints[Math.max(0, state.currentWpIdx - 1)];
+
+  const dx = targetWp.x - state.planeX;
+  const dy = targetWp.y - state.planeY;
+  const distToWpPx = Math.hypot(dx, dy);
+
+  // Antecipação de curva (Fly-by waypoint)
+  const turnAnticipationPx = 28;
+  if (distToWpPx < turnAnticipationPx) {
+    if (state.currentWpIdx < state.waypoints.length - 1) {
+      state.currentWpIdx++;
+    } else {
+      // Reinicia o ciclo transcontinental ao chegar em Fort Lauderdale
+      state.planeX = state.waypoints[0].x;
+      state.planeY = state.waypoints[0].y;
+      state.currentWpIdx = 1;
+      state.distanceNM = 0;
+      state.trail = [{ x: state.planeX, y: state.planeY }];
+      return;
+    }
+  }
+
+  const desiredTrack = Math.atan2(dy, dx);
+
+  // Cálculo do ângulo de deriva (Crab Angle) para compensar o vento lateral
+  const tasKnots = state.mach * 575; // Velocidade aerodinâmica verdadeira em nós
+  const crossWind = state.windSpeed * Math.sin(state.windDirRad - desiredTrack);
+  const headWind = state.windSpeed * Math.cos(state.windDirRad - desiredTrack);
+  const crabAngle = Math.asin(Math.max(-0.4, Math.min(0.4, crossWind / tasKnots)));
+
+  const targetHeading = desiredTrack + crabAngle;
+  const angleDiff = normalizeAngle(targetHeading - state.planeHeading);
+
+  // Suavização da curva e ângulo de inclinação das asas (Bank Angle)
+  const turnRate = Math.max(-0.9, Math.min(0.9, angleDiff * 2.2));
+  state.planeHeading = normalizeAngle(state.planeHeading + turnRate * dt);
+  state.bankAngle = turnRate * 28;
+
+  // Velocidade sobre o solo (Ground Speed)
+  state.groundSpeed = Math.round(tasKnots - headWind);
+
+  // Deslocamento no mapa
+  const simSpeedPx = (state.groundSpeed / 470) * 34;
+  state.planeX += Math.cos(desiredTrack) * simSpeedPx * dt;
+  state.planeY += Math.sin(desiredTrack) * simSpeedPx * dt;
+
+  // Cálculo do erro lateral (Cross-Track Error - XTE) em milhas náuticas
+  const segDx = targetWp.x - prevWp.x;
+  const segDy = targetWp.y - prevWp.y;
+  const segLen = Math.hypot(segDx, segDy) || 1;
+  const crossProd = ((state.planeX - prevWp.x) * segDy - (state.planeY - prevWp.y) * segDx) / segLen;
+  state.xteNM = (crossProd / 15) + Math.sin(state.time * 0.7) * (state.windSpeed * 0.004);
+
+  // Atualiza distância acumulada e coordenadas interpoladas
+  const progressRatio = Math.max(0, Math.min(1, (state.waypoints[0].y - state.planeY) / (state.waypoints[0].y - state.waypoints[state.waypoints.length - 1].y)));
+  state.distanceNM = Math.round(progressRatio * TOTAL_ROUTE_NM);
+  state.currentLat = -23.4356 + progressRatio * (26.0742 - (-23.4356));
+  state.currentLon = -46.4731 + progressRatio * (-80.1506 - (-46.4731));
+
+  // Registra esteira percorrida
+  const lastTrail = state.trail[state.trail.length - 1];
+  if (!lastTrail || Math.hypot(state.planeX - lastTrail.x, state.planeY - lastTrail.y) > 4) {
+    state.trail.push({ x: state.planeX, y: state.planeY });
+    if (state.trail.length > 350) state.trail.shift();
+  }
+}
+
+// ============================================================================
+// RENDERIZAÇÃO GRÁFICA (MAPA RADAR, CONTORNOS CONTINENTAIS E AIRBUS A330)
+// ============================================================================
+function drawNavigationDisplay() {
+  // Grade geográfica (Latitude / Longitude)
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.07)';
+  ctx.lineWidth = 1;
+  ctx.font = '10px monospace';
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+
+  for (let gx = 80; gx < width; gx += 110) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, height);
+    ctx.stroke();
+    const lonLabel = (-90 + (gx / width) * 55).toFixed(0) + '°W';
+    ctx.fillText(lonLabel, gx + 4, height - 10);
+  }
+  for (let gy = 70; gy < height; gy += 95) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(width, gy);
+    ctx.stroke();
+    const latVal = 30 - (gy / height) * 60;
+    const latLabel = Math.abs(latVal).toFixed(0) + (latVal >= 0 ? '°N' : '°S');
+    ctx.fillText(latLabel, 10, gy - 4);
+  }
+
+  // Silhueta estilizada das costas (América do Sul, Caribe e Flórida)
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+  ctx.lineWidth = 1.5;
+
+  // América do Sul (Brasil / Norte / Colômbia)
+  ctx.beginPath();
+  ctx.moveTo(width * 0.42, height * 0.43);
+  ctx.lineTo(width * 0.65, height * 0.48);
+  ctx.lineTo(width * 0.92, height * 0.62);
+  ctx.lineTo(width * 0.84, height * 0.96);
+  ctx.lineTo(width * 0.56, height * 0.96);
+  ctx.lineTo(width * 0.44, height * 0.65);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Península da Flórida
+  ctx.beginPath();
+  ctx.moveTo(width * 0.14, height * 0.02);
+  ctx.lineTo(width * 0.25, height * 0.02);
+  ctx.lineTo(width * 0.24, height * 0.16);
+  ctx.lineTo(width * 0.19, height * 0.16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Ilhas do Caribe (Cuba / Hispaniola)
+  ctx.beginPath();
+  ctx.ellipse(width * 0.29, height * 0.24, 38, 7, 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Nuvens em deslocamento com o vento
+  state.clouds.forEach(c => {
+    if (!state.paused) {
+      c.x += Math.cos(state.windDirRad) * (state.windSpeed * 0.015);
+      c.y += Math.sin(state.windDirRad) * (state.windSpeed * 0.015);
+      if (c.x > width + 50) c.x = -50;
+      if (c.x < -50) c.x = width + 50;
+      if (c.y > height + 50) c.y = -50;
+      if (c.y < -50) c.y = height + 50;
+    }
+    ctx.fillStyle = `rgba(226, 232, 240, ${c.alpha})`;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Vetor indicador de vento no canto inferior direito
+  const windBoxX = width - 75;
+  const windBoxY = height - 65;
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  ctx.beginPath();
+  ctx.arc(windBoxX, windBoxY, 24, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(windBoxX, windBoxY);
+  ctx.rotate(state.windDirRad);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-14, 0);
+  ctx.lineTo(14, 0);
+  ctx.lineTo(8, -5);
+  ctx.moveTo(14, 0);
+  ctx.lineTo(8, 5);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '10px monospace';
+  ctx.fillText(`WIND ${state.windSpeed}KT`, windBoxX - 30, windBoxY + 38);
+}
+
+function drawRouteAndWaypoints() {
+  if (state.waypoints.length < 2) return;
+
+  // Linha imaginária planejada (Aerovia FMS em Magenta tracejado)
+  ctx.save();
+  ctx.strokeStyle = '#e879f9';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  state.waypoints.forEach((wp, i) => {
+    if (i === 0) ctx.moveTo(wp.x, wp.y);
+    else ctx.lineTo(wp.x, wp.y);
+  });
+  ctx.stroke();
+  ctx.restore();
+
+  // Rastro real voado pela aeronave (Ciano sólido)
+  if (state.trail.length > 1) {
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    state.trail.forEach((pt, i) => {
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.stroke();
+  }
+
+  // Desenho dos Waypoints (Estrelas de navegação FMS)
+  state.waypoints.forEach((wp, idx) => {
+    const isActive = idx === state.currentWpIdx;
+    const isEndpoint = idx === 0 || idx === state.waypoints.length - 1;
+
+    ctx.save();
+    ctx.translate(wp.x, wp.y);
+
+    if (isEndpoint) {
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Estrela de 4 pontas padrão aviação
+      ctx.fillStyle = isActive ? '#f59e0b' : '#e879f9';
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const r = i % 2 === 0 ? 7 : 2.5;
+        const a = (i * Math.PI) / 4;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.font = 'bold 11px monospace';
+    ctx.fillStyle = isEndpoint ? '#34d399' : (isActive ? '#fbbf24' : '#e879f9');
+    ctx.fillText(wp.id, 11, -4);
+    ctx.font = '9px monospace';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(wp.label, 11, 8);
+    ctx.restore();
+  });
+}
+
+function drawAirbusA330() {
+  ctx.save();
+  ctx.translate(state.planeX, state.planeY);
+
+  // Linha de projeção da proa (Heading Vector)
+  ctx.save();
+  ctx.rotate(state.planeHeading);
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  ctx.setLineDash([3, 4]);
+  ctx.beginPath();
+  ctx.moveTo(25, 0);
+  ctx.lineTo(115, 0);
+  ctx.stroke();
+  ctx.restore();
+
+  // Rotaciona para a proa do A330 e aplica perspectiva de inclinação nas curvas (Bank)
+  ctx.rotate(state.planeHeading);
+  const bankScaleY = Math.cos((state.bankAngle * Math.PI) / 180);
+  ctx.scale(1, Math.max(0.65, bankScaleY));
+
+  // Esteiras de condensação (Contrails) dos dois motores Trent 7000
+  const contrailGrad = ctx.createLinearGradient(-15, 0, -95, 0);
+  contrailGrad.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
+  contrailGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.strokeStyle = contrailGrad;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-4, -11);
+  ctx.lineTo(-95, -13);
+  ctx.moveTo(-4, 11);
+  ctx.lineTo(-95, 13);
+  ctx.stroke();
+
+  // Sombra sutil da fuselagem
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(2, 6, 26, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Asas enflechadas do Airbus A330 com Winglets característicos
+  ctx.fillStyle = '#cbd5e1';
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(6, 0);
+  ctx.lineTo(-10, -32);
+  ctx.lineTo(-15, -34); // Winglet esquerdo
+  ctx.lineTo(-16, -31);
+  ctx.lineTo(-7, 0);
+  ctx.lineTo(-16, 31);
+  ctx.lineTo(-15, 34);  // Winglet direito
+  ctx.lineTo(-10, 32);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Dois motores turbofan Rolls-Royce Trent 7000 sob as asas
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(-3, -14, 9, 5);
+  ctx.fillRect(-3, 9, 9, 5);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(5, -13.5, 2, 4);
+  ctx.fillRect(5, 9.5, 2, 4);
+
+  // Estabilizadores horizontais traseiros
+  ctx.fillStyle = '#94a3b8';
+  ctx.beginPath();
+  ctx.moveTo(-19, 0);
+  ctx.lineTo(-27, -11);
+  ctx.lineTo(-30, -11);
+  ctx.lineTo(-25, 0);
+  ctx.lineTo(-30, 11);
+  ctx.lineTo(-27, 11);
+  ctx.closePath();
+  ctx.fill();
+
+  // Fuselagem Widebody do A330-900neo
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 27, 4.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Para-brisa do cockpit (máscara escura típica do A330neo)
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.moveTo(23, -2);
+  ctx.lineTo(25.5, 0);
+  ctx.lineTo(23, 2);
+  ctx.lineTo(21.5, 1.5);
+  ctx.lineTo(21.5, -1.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Luzes de navegação (Vermelha na asa esquerda, Verde na direita e Strobe piscante)
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.arc(-14, -33, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#22c55e';
+  ctx.beginPath();
+  ctx.arc(-14, 33, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (Math.sin(state.time * 9) > 0.75) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-28, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  // Etiqueta Radar ADS-B acompanhando o A330
+  ctx.fillStyle = 'rgba(3, 7, 18, 0.82)';
+  ctx.fillRect(state.planeX + 18, state.planeY - 34, 112, 28);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(state.planeX + 18, state.planeY - 34, 112, 28);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText('A339 // GRU-FLL', state.planeX + 23, state.planeY - 22);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '9px monospace';
+  ctx.fillText(`FL${state.altitudeFL}  ${state.groundSpeed}KT`, state.planeX + 23, state.planeY - 11);
+}
+
+// ============================================================================
+// TELEMETRIA E GRÁFICOS SVG EM TEMPO REAL
+// ============================================================================
+function updateTelemetry() {
+  let deg = Math.round(((state.planeHeading * 180) / Math.PI + 90 + 360) % 360);
+  const nextWp = state.waypoints[state.currentWpIdx] || state.waypoints[state.waypoints.length - 1];
+  const distWpNM = Math.round((Math.hypot(nextWp.x - state.planeX, nextWp.y - state.planeY) / width) * TOTAL_ROUTE_NM);
+  const n1Pct = (76 + ((state.mach - 0.72) / 0.14) * 16.5).toFixed(1);
+  const egtC = Math.round(690 + ((state.mach - 0.72) / 0.14) * 85);
+
+  document.getElementById('hud-hdg').textContent = String(deg).padStart(3, '0') + '°';
+  document.getElementById('hud-next-wp').textContent = `Próx. Fixo: ${nextWp.id} (${distWpNM} NM)`;
+  document.getElementById('hud-gs').textContent = state.groundSpeed + ' kt';
+  document.getElementById('hud-n1').textContent = `Trent 7000 N1: ${n1Pct}% | EGT ${egtC}°C`;
+  document.getElementById('hud-xte').textContent = Math.abs(state.xteNM).toFixed(2) + ' NM ' + (state.xteNM >= 0 ? 'R' : 'L');
+  document.getElementById('hud-dist').textContent = state.distanceNM + ' NM';
+  document.getElementById('hud-rem').textContent = `Restante: ${Math.max(0, TOTAL_ROUTE_NM - state.distanceNM)} NM (GRU-FLL)`;
+
+  renderFMSChart();
+  renderTurbineChart(parseFloat(n1Pct));
+}
+
+function renderFMSChart() {
+  const svg = document.getElementById('fms-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 320;
+  const h = rect.height || 170;
+
+  if (state.history.length < 2) return;
+
+  let xtePath = '';
+  let altPath = '';
+
+  state.history.forEach((pt, idx) => {
+    const x = (idx / (state.maxHistory - 1)) * w;
+    const yXte = h * 0.5 - Math.max(-h * 0.4, Math.min(h * 0.4, pt.xte * 18));
+    const yAlt = h - ((pt.fl - 280) / 160) * h;
+
+    if (idx === 0) {
+      xtePath += `M ${x.toFixed(1)} ${yXte.toFixed(1)} `;
+      altPath += `M ${x.toFixed(1)} ${yAlt.toFixed(1)} `;
+    } else {
+      xtePath += `L ${x.toFixed(1)} ${yXte.toFixed(1)} `;
+      altPath += `L ${x.toFixed(1)} ${yAlt.toFixed(1)} `;
+    }
+  });
+
+  svg.innerHTML = `
+    <line x1="0" y1="${h * 0.5}" x2="${w}" y2="${h * 0.5}" stroke="#334155" stroke-dasharray="4,4" />
+    <path d="${altPath}" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="3,2" />
+    <path d="${xtePath}" fill="none" stroke="#e879f9" stroke-width="2.2" />
+    <text x="6" y="14" fill="#e879f9" font-size="10">Desvio Rota XTE (NM)</text>
+    <text x="135" y="14" fill="#38bdf8" font-size="10">Altitude (FL)</text>
+  `;
+}
+
+function renderTurbineChart(n1Pct) {
+  const svg = document.getElementById('turbine-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 320;
+  const h = rect.height || 110;
+
+  const bins = 60;
+  let pathD = `M 0 ${h} `;
+  for (let i = 0; i <= bins; i++) {
+    const freqNorm = i / bins;
+    const x = freqNorm * w;
+
+    const n1PeakPos = 0.22 + ((n1Pct - 76) / 17) * 0.12;
+    const n2PeakPos = 0.62 + ((n1Pct - 76) / 17) * 0.14;
+
+    const n1Amp = Math.exp(-Math.pow((freqNorm - n1PeakPos) / 0.05, 2)) * (65 + (n1Pct - 76) * 1.5);
+    const n2Amp = Math.exp(-Math.pow((freqNorm - n2PeakPos) / 0.04, 2)) * (52 + (n1Pct - 76) * 1.2);
+    const exhaustNoise = Math.exp(-freqNorm * 2.5) * 28 + Math.random() * 6;
+    const amp = n1Amp + n2Amp + exhaustNoise;
+
+    const y = h - Math.min(h - 4, (amp / 115) * h);
+    pathD += `L ${x.toFixed(1)} ${y.toFixed(1)} `;
+  }
+  pathD += `L ${w} ${h} Z`;
+
+  svg.innerHTML = `
+    <line x1="0" y1="${h * 0.5}" x2="${w}" y2="${h * 0.5}" stroke="#1e293b" stroke-dasharray="2,2" />
+    <path d="${pathD}" fill="rgba(52, 211, 153, 0.22)" stroke="#34d399" stroke-width="1.5" />
+  `;
+}
+
+// ============================================================================
+// LOOP PRINCIPAL DE ANIMAÇÃO (60 FPS)
+// ============================================================================
+let lastFrame = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (!state.paused) {
+    state.time += dt;
+    updateFlightPhysics(dt);
+    audio.update(state.mach, false);
+
+    ctx.clearRect(0, 0, width, height);
+    drawNavigationDisplay();
+    drawRouteAndWaypoints();
+    drawAirbusA330();
+
+    if (state.time - state.lastLogTime >= 0.25) {
+      state.lastLogTime = state.time;
+      const nextWp = state.waypoints[state.currentWpIdx] || state.waypoints[state.waypoints.length - 1];
+      const deg = Math.round(((state.planeHeading * 180) / Math.PI + 90 + 360) % 360);
+
+      state.history.push({
+        xte: state.xteNM,
+        fl: state.altitudeFL
+      });
+      if (state.history.length > state.maxHistory) {
+        state.history.shift();
+      }
+
+      state.csvLogs.push({
+        id: state.csvLogs.length + 1,
+        timestamp: new Date().toISOString(),
+        simTime: state.time.toFixed(2),
+        lat: state.currentLat.toFixed(5),
+        lon: state.currentLon.toFixed(5),
+        fl: state.altitudeFL,
+        mach: state.mach.toFixed(2),
+        gs: state.groundSpeed,
+        hdg: deg,
+        xte: state.xteNM.toFixed(3),
+        dist: state.distanceNM,
+        rem: Math.max(0, TOTAL_ROUTE_NM - state.distanceNM),
+        wind: state.windSpeed,
+        nextWp: nextWp.id
+      });
+      document.getElementById('btn-csv').textContent = `Baixar CSV (${state.csvLogs.length})`;
+    }
+
+    if (Math.floor(state.time * 15) % 2 === 0) {
+      updateTelemetry();
+    }
+  } else {
+    audio.update(state.mach, true);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

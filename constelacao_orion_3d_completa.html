@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Astrofísica 3D: Constelação de Órion Completa e As Três Marias (p5.js)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      background-color: #02040a;
+      color: #e2e8f0;
+      overflow: hidden;
+      user-select: none;
+    }
+    #ui-container {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 10;
+      background: rgba(8, 12, 24, 0.88);
+      backdrop-filter: blur(14px);
+      padding: 18px 20px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      max-width: 440px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.85);
+    }
+    h1 {
+      font-size: 1.15rem;
+      margin-bottom: 12px;
+      color: #f8fafc;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      padding: 7px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+    button:hover {
+      background: #334155;
+      color: #ffffff;
+    }
+    button#btn-earth.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #38bdf8;
+      box-shadow: 0 0 14px rgba(2, 132, 199, 0.55);
+    }
+    button#btn-depth.active {
+      background: #6366f1;
+      color: #ffffff;
+      border-color: #a5b4fc;
+      box-shadow: 0 0 14px rgba(99, 102, 241, 0.55);
+    }
+    button#btn-belt.active {
+      background: #0d9488;
+      color: #ffffff;
+      border-color: #2dd4bf;
+      box-shadow: 0 0 14px rgba(13, 148, 136, 0.55);
+    }
+    button.action-btn {
+      background: #0f172a;
+      border-color: #475569;
+    }
+    button.action-btn:hover {
+      border-color: #94a3b8;
+    }
+    button.action-btn.toggled {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    #info-panel {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.83rem;
+      line-height: 1.45;
+      color: #94a3b8;
+    }
+    #info-panel strong {
+      color: #f1f5f9;
+    }
+    .star-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .star-item {
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-family: monospace;
+      font-size: 0.72rem;
+      line-height: 1.35;
+    }
+    .star-item span.dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+    /* Monitor Espectro-Fotométrico (Betelgeuse Pulsação + Mintaka Eclipse) */
+    #astro-monitor {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 10;
+      background: rgba(6, 10, 20, 0.88);
+      backdrop-filter: blur(12px);
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.8);
+      width: 345px;
+    }
+    .monitor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-family: monospace;
+      font-size: 0.78rem;
+    }
+    .monitor-title {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    #spectrum-badge {
+      font-weight: bold;
+      color: #fb923c;
+    }
+    #astro-canvas {
+      display: block;
+      width: 100%;
+      height: 130px;
+      border-radius: 6px;
+      background: #03050c;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .monitor-footer {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-family: monospace;
+      font-size: 0.71rem;
+      color: #94a3b8;
+    }
+    /* Rótulos 3D flutuantes projetados na tela */
+    #labels-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 5;
+    }
+    .star-label {
+      position: absolute;
+      transform: translate(12px, -50%);
+      background: rgba(6, 10, 20, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 3px 7px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.72rem;
+      color: #f8fafc;
+      white-space: nowrap;
+      transition: opacity 0.2s;
+    }
+    .star-label small {
+      display: block;
+      font-size: 0.63rem;
+      color: #94a3b8;
+    }
+    #instructions {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 12, 24, 0.82);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 10;
+    }
+    @media (max-width: 840px) {
+      #astro-monitor {
+        top: auto;
+        bottom: 52px;
+        right: 20px;
+        width: 285px;
+      }
+      #astro-canvas {
+        height: 95px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="labels-layer"></div>
+
+  <div id="ui-container">
+    <h1>Constelação de Órion 3D e As Três Marias</h1>
+    
+    <div class="btn-group">
+      <button id="btn-earth" class="active" onclick="setView('earth')">1. Visão da Terra (Constelação)</button>
+      <button id="btn-depth" onclick="setView('depth')">2. Profundidade 3D Real</button>
+      <button id="btn-belt" onclick="setView('belt')">3. Foco nas Três Marias</button>
+    </div>
+
+    <div class="btn-group">
+      <button id="btn-sound" class="action-btn" onclick="toggleSound()">🔇 Ativar Sonificação</button>
+      <button id="btn-lines" class="action-btn toggled" onclick="toggleConstellationLines()">✨ Linhas de Órion</button>
+      <button id="btn-labels" class="action-btn toggled" onclick="toggleLabels()">🏷️ Nomes e Distâncias</button>
+    </div>
+
+    <div id="info-panel">
+      <div id="desc-text">
+        <strong>Constelação de Órion (Perspectiva Terrestre):</strong> O contraste térmico entre a supergigante vermelha <strong>Betelgeuse</strong> (~3.500 K) e as supergigantes azuis <strong>Rigel</strong>, <strong>Bellatrix</strong>, <strong>Saiph</strong> e <strong>As Três Marias</strong> (~12.000 a 30.000 K).
+      </div>
+      <div class="star-grid">
+        <div class="star-item"><span class="dot" style="background:#ff6b35;"></span><strong>Betelgeuse (α):</strong> M1 Ia • ~550 a.l.</div>
+        <div class="star-item"><span class="dot" style="background:#7dd3fc;"></span><strong>Rigel (β):</strong> B8 Ia • ~860 a.l.</div>
+        <div class="star-item"><span class="dot" style="background:#bae6fd;"></span><strong>Bellatrix (γ):</strong> B2 III • ~250 a.l.</div>
+        <div class="star-item"><span class="dot" style="background:#93c5fd;"></span><strong>Saiph (κ):</strong> B0.5 Ia • ~650 a.l.</div>
+        <div class="star-item"><span class="dot" style="background:#38bdf8;"></span><strong>Três Marias (ζ,ε,δ):</strong> 1.200–2.000 a.l.</div>
+        <div class="star-item"><span class="dot" style="background:#f472b6;"></span><strong>Nebulosa M42:</strong> Espada • ~1.344 a.l.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monitor Fotométrico Duplo: Pulsação de Betelgeuse + Eclipse de Mintaka -->
+  <div id="astro-monitor">
+    <div class="monitor-header">
+      <span class="monitor-title">FOTOMETRIA • BETELGEUSE & MINTAKA</span>
+      <span id="spectrum-badge">3.500 K → 30.000 K</span>
+    </div>
+    <canvas id="astro-canvas" width="313" height="130"></canvas>
+    <div class="monitor-footer">
+      <span style="color:#fb923c;">● Betelgeuse (Semirregular)</span>
+      <span style="color:#38bdf8;">● Mintaka (Eclipsante)</span>
+    </div>
+  </div>
+
+  <div id="instructions">
+    Interação 3D: Arraste com o botão esquerdo para girar • Scroll para zoom • Botão direito para mover
+  </div>
+
+  <script>
+    let viewMode = 'earth';
+    let showLines = true;
+    let showLabels = true;
+    let soundEnabled = false;
+    let audioCtx = null;
+    let harmonicOscs = [];
+    let masterGain = null;
+
+    let simTime = 0;
+    let targetRotY = 0;
+    let targetRotX = 0;
+    let targetZoom = 1.0;
+    let targetPanY = 0;
+
+    let currentRotY = 0;
+    let currentRotX = 0;
+    let currentZoom = 1.0;
+    let currentPanY = 0;
+
+    // Monitor 2D
+    let astroCanvas, astroCtx;
+    let betelgeuseHistory = [];
+    let mintakaHistory = [];
+    const CURVE_POINTS = 260;
+
+    // Partículas cósmicas
+    let bgStars = [];
+    let m42NebulaParticles = [];
+    let flameNebulaParticles = [];
+    let labelElements = {};
+
+    // Catálogo das 8 estrelas principais de Órion (coordenadas celestes proporcionais + profundidade real em anos-luz)
+    // Nota: Em p5.js WEBGL, Y negativo aponta para cima (Norte Celeste) e Y positivo aponta para baixo (Sul Celeste).
+    // Z negativo indica maior distância da Terra.
+    const orionStars = [
+      {
+        id: 'betelgeuse',
+        name: 'Betelgeuse (α Ori)',
+        detail: 'Supergigante Vermelha • ~550 a.l.',
+        x: -135,
+        y: -175,
+        zReal: -60,      // Mais próxima da Terra que Rigel e as Três Marias
+        radius: 32,
+        color: [255, 110, 45],
+        coreColor: [255, 205, 140],
+        isRedSupergiant: true
+      },
+      {
+        id: 'bellatrix',
+        name: 'Bellatrix (γ Ori)',
+        detail: 'Gigante Azul • ~250 a.l. (A mais próxima!)',
+        x: 118,
+        y: -152,
+        zReal: 110,      // Bem mais próxima da Terra na profundidade 3D!
+        radius: 17,
+        color: [185, 225, 255],
+        coreColor: [245, 252, 255],
+        isRedSupergiant: false
+      },
+      {
+        id: 'meissa',
+        name: 'Meissa (λ Ori)',
+        detail: 'Cabeça de Órion • ~1.100 a.l.',
+        x: -12,
+        y: -245,
+        zReal: -220,
+        radius: 12,
+        color: [175, 215, 255],
+        coreColor: [240, 248, 255],
+        isRedSupergiant: false
+      },
+      {
+        id: 'alnitak',
+        name: 'Alnitak (ζ Ori)',
+        detail: 'Três Marias • Tripla • ~1.260 a.l.',
+        x: -48,
+        y: 8,
+        zReal: -260,
+        radius: 18,
+        color: [145, 205, 255],
+        coreColor: [235, 248, 255],
+        isBelt: true
+      },
+      {
+        id: 'alnilam',
+        name: 'Alnilam (ε Ori)',
+        detail: 'Três Marias • Supergigante • ~1.340–2.000 a.l.',
+        x: 0,
+        y: -4,
+        zReal: -460,     // A mais distante das Três Marias!
+        radius: 23,
+        color: [165, 215, 255],
+        coreColor: [245, 252, 255],
+        isBelt: true
+      },
+      {
+        id: 'mintaka',
+        name: 'Mintaka (δ Ori)',
+        detail: 'Três Marias • Quíntupla • ~1.200 a.l.',
+        x: 48,
+        y: -16,
+        zReal: -230,
+        radius: 17,
+        color: [135, 195, 255],
+        coreColor: [230, 245, 255],
+        isBelt: true
+      },
+      {
+        id: 'saiph',
+        name: 'Saiph (κ Ori)',
+        detail: 'Supergigante Azul • ~650 a.l.',
+        x: -102,
+        y: 185,
+        zReal: -90,
+        radius: 19,
+        color: [155, 210, 255],
+        coreColor: [240, 250, 255],
+        isRedSupergiant: false
+      },
+      {
+        id: 'rigel',
+        name: 'Rigel (β Ori)',
+        detail: 'Supergigante Azul • ~860 a.l. (120.000 L☉)',
+        x: 132,
+        y: 168,
+        zReal: -155,
+        radius: 27,
+        color: [150, 212, 255],
+        coreColor: [242, 252, 255],
+        isRedSupergiant: false
+      }
+    ];
+
+    // Conexões geométricas tradicionais da Constelação de Órion
+    const constellationSegments = [
+      ['meissa', 'betelgeuse'],
+      ['meissa', 'bellatrix'],
+      ['betelgeuse', 'bellatrix'],
+      ['betelgeuse', 'alnitak'],
+      ['bellatrix', 'mintaka'],
+      ['alnitak', 'alnilam'],
+      ['alnilam', 'mintaka'],
+      ['alnitak', 'saiph'],
+      ['mintaka', 'rigel'],
+      ['saiph', 'rigel']
+    ];
+
+    const viewDescriptions = {
+      earth: "<strong>Constelação de Órion (Perspectiva Terrestre):</strong> O contraste térmico entre a supergigante vermelha <strong>Betelgeuse</strong> (~3.500 K) e as supergigantes azuis <strong>Rigel</strong>, <strong>Bellatrix</strong>, <strong>Saiph</strong> e <strong>As Três Marias</strong> (~12.000 a 30.000 K).",
+      depth: "<strong>Profundidade Espacial 3D Real:</strong> Girando a câmera lateralmente, revela-se que as estrelas de Órion não estão no mesmo plano: <strong>Bellatrix</strong> (~250 a.l.) e <strong>Betelgeuse</strong> (~550 a.l.) estão muito mais perto da Terra do que <strong>Alnilam</strong> (~1.340–2.000 a.l.).",
+      belt: "<strong>Foco nas Três Marias (Cinturão de Órion):</strong> Aproximação em <strong>Alnitak</strong>, <strong>Alnilam</strong> e <strong>Mintaka</strong> junto à <strong>Nebulosa da Chama</strong> e à <strong>Espada de Órion (M42)</strong>."
+    };
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight, WEBGL);
+      initMonitor();
+      initLabels();
+      initCosmicEnvironment();
+    }
+
+    function initLabels() {
+      const layer = document.getElementById('labels-layer');
+      layer.innerHTML = '';
+      orionStars.forEach(s => {
+        const div = document.createElement('div');
+        div.className = 'star-label';
+        div.innerHTML = `<strong>${s.name}</strong><small>${s.detail}</small>`;
+        layer.appendChild(div);
+        labelElements[s.id] = div;
+      });
+    }
+
+    function initMonitor() {
+      astroCanvas = document.getElementById('astro-canvas');
+      astroCtx = astroCanvas.getContext('2d');
+      betelgeuseHistory = new Array(CURVE_POINTS).fill(0.5);
+      mintakaHistory = new Array(CURVE_POINTS).fill(1.0);
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+    }
+
+    function setView(mode) {
+      viewMode = mode;
+      document.querySelectorAll('.btn-group button').forEach(b => {
+        if (!b.classList.contains('action-btn')) b.classList.remove('active');
+      });
+      document.getElementById('btn-' + mode).classList.add('active');
+      document.getElementById('desc-text').innerHTML = viewDescriptions[mode];
+
+      if (mode === 'earth') {
+        targetRotY = 0;
+        targetRotX = 0;
+        targetZoom = 1.0;
+        targetPanY = 0;
+      } else if (mode === 'depth') {
+        targetRotY = 0.92;
+        targetRotX = -0.18;
+        targetZoom = 0.88;
+        targetPanY = 0;
+      } else if (mode === 'belt') {
+        targetRotY = 0.18;
+        targetRotX = -0.12;
+        targetZoom = 1.95;
+        targetPanY = -10;
+      }
+    }
+
+    function toggleConstellationLines() {
+      showLines = !showLines;
+      document.getElementById('btn-lines').classList.toggle('toggled', showLines);
+    }
+
+    function toggleLabels() {
+      showLabels = !showLabels;
+      document.getElementById('btn-labels').classList.toggle('toggled', showLabels);
+      document.getElementById('labels-layer').style.display = showLabels ? 'block' : 'none';
+    }
+
+    function toggleSound() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('btn-sound');
+      btn.innerText = soundEnabled ? '🔊 Desativar Som' : '🔇 Ativar Sonificação';
+
+      if (soundEnabled) {
+        startOrionHarmonics();
+      } else {
+        stopOrionHarmonics();
+      }
+    }
+
+    function startOrionHarmonics() {
+      if (!audioCtx) return;
+      stopOrionHarmonics();
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      masterGain.gain.exponentialRampToValueAtTime(0.11, audioCtx.currentTime + 1.0);
+      masterGain.connect(audioCtx.destination);
+
+      // Grave profundo representando a supergigante vermelha Betelgeuse (65.4 Hz) + harmônicos azuis de Rigel e das Três Marias
+      const freqs = [65.41, 130.81, 164.81, 196.00, 246.94];
+      harmonicOscs = freqs.map((f, idx) => {
+        let osc = audioCtx.createOscillator();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(f, audioCtx.currentTime);
+        osc.connect(masterGain);
+        osc.start();
+        return osc;
+      });
+    }
+
+    function stopOrionHarmonics() {
+      harmonicOscs.forEach(o => {
+        try { o.stop(); } catch (e) {}
+      });
+      harmonicOscs = [];
+    }
+
+    function initCosmicEnvironment() {
+      bgStars = [];
+      m42NebulaParticles = [];
+      flameNebulaParticles = [];
+
+      // 1. Campo profundo de estrelas ao redor de Órion
+      for (let i = 0; i < 450; i++) {
+        let theta = random(TWO_PI);
+        let phi = acos(random(-1, 1));
+        let r = random(750, 1400);
+        let isBlue = random() < 0.4;
+        bgStars.push({
+          pos: createVector(
+            r * sin(phi) * cos(theta),
+            r * cos(phi),
+            r * sin(phi) * sin(theta)
+          ),
+          size: random(1.1, 2.8),
+          col: isBlue ? [175, 215, 255] : [255, 238, 210]
+        });
+      }
+
+      // 2. Grande Nebulosa de Órion (M42) na Espada de Órion (abaixo do Cinturão)
+      for (let i = 0; i < 160; i++) {
+        let ang = random(TWO_PI);
+        let rad = pow(random(1), 0.72) * 36;
+        let isCore = rad < 14;
+        m42NebulaParticles.push({
+          offset: createVector(
+            -12 + cos(ang) * rad * 1.15,
+            72 + sin(ang) * rad * 1.25,
+            -275 + random(-18, 18)
+          ),
+          size: isCore ? random(3, 7) : random(2.5, 6.5),
+          isCore: isCore,
+          alpha: random(35, 95)
+        });
+      }
+
+      // 3. Nebulosa da Chama (NGC 2024) ao lado de Alnitak
+      for (let i = 0; i < 85; i++) {
+        let ang = random(TWO_PI);
+        let rad = pow(random(1), 0.7) * 24;
+        flameNebulaParticles.push({
+          offset: createVector(
+            -68 + cos(ang) * rad,
+            14 + sin(ang) * rad * 1.2,
+            -260 + random(-12, 12)
+          ),
+          size: random(2, 5.5),
+          alpha: random(30, 80)
+        });
+      }
+    }
+
+    // Monitor Fotométrico Duplo: Pulsação Semirregular de Betelgeuse + Eclipse Binário de Mintaka
+    function updateAndDrawPhotometry(t) {
+      if (!astroCtx) return;
+
+      // 1. Betelgeuse: pulsação lenta e semirregular de supergigante vermelha
+      let betelPulse = 0.5 + sin(t * 0.85) * 0.28 + sin(t * 2.1) * 0.12 + (noise(t * 0.6) - 0.5) * 0.12;
+      betelgeuseHistory.push(betelPulse);
+      if (betelgeuseHistory.length > CURVE_POINTS) betelgeuseHistory.shift();
+
+      // 2. Mintaka: eclipses periódicos da binária central
+      let orbitAngle = (t * 1.35) % TWO_PI;
+      let primaryEclipse = 0.24 * exp(-pow(sin(orbitAngle * 0.5) / 0.14, 2));
+      let secondaryEclipse = 0.12 * exp(-pow(cos(orbitAngle * 0.5) / 0.14, 2));
+      let mintakaFlux = 1.0 - primaryEclipse - secondaryEclipse;
+      mintakaHistory.push(mintakaFlux);
+      if (mintakaHistory.length > CURVE_POINTS) mintakaHistory.shift();
+
+      let w = astroCanvas.width;
+      let h = astroCanvas.height;
+
+      astroCtx.fillStyle = '#03050c';
+      astroCtx.fillRect(0, 0, w, h);
+
+      // Grade
+      astroCtx.strokeStyle = 'rgba(56, 189, 248, 0.07)';
+      astroCtx.lineWidth = 1;
+      for (let x = 0; x < w; x += 16) {
+        astroCtx.beginPath(); astroCtx.moveTo(x, 0); astroCtx.lineTo(x, h); astroCtx.stroke();
+      }
+      for (let y = 0; y < h; y += 16) {
+        astroCtx.beginPath(); astroCtx.moveTo(0, y); astroCtx.lineTo(w, y); astroCtx.stroke();
+      }
+
+      // Divisória entre os dois canais fotométricos
+      astroCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      astroCtx.beginPath(); astroCtx.moveTo(0, h * 0.5); astroCtx.lineTo(w, h * 0.5); astroCtx.stroke();
+
+      // Canal Superior: Pulsação de Betelgeuse (Laranja/Vermelho)
+      astroCtx.save();
+      astroCtx.strokeStyle = '#fb923c';
+      astroCtx.shadowColor = 'rgba(251, 146, 60, 0.7)';
+      astroCtx.shadowBlur = 7;
+      astroCtx.lineWidth = 2.0;
+      astroCtx.beginPath();
+      let bLastX = 0, bLastY = h * 0.25;
+      for (let i = 0; i < betelgeuseHistory.length; i++) {
+        let x = (i / (CURVE_POINTS - 1)) * (w - 12);
+        let y = h * 0.44 - betelgeuseHistory[i] * (h * 0.36);
+        if (i === 0) astroCtx.moveTo(x, y);
+        else astroCtx.lineTo(x, y);
+        bLastX = x; bLastY = y;
+      }
+      astroCtx.stroke();
+      astroCtx.fillStyle = '#ffedd5';
+      astroCtx.beginPath(); astroCtx.arc(bLastX, bLastY, 2.8, 0, Math.PI * 2); astroCtx.fill();
+      astroCtx.restore();
+
+      // Canal Inferior: Curva de Eclipse de Mintaka (Azul Celeste)
+      astroCtx.save();
+      astroCtx.strokeStyle = '#38bdf8';
+      astroCtx.shadowColor = 'rgba(56, 189, 248, 0.75)';
+      astroCtx.shadowBlur = 7;
+      astroCtx.lineWidth = 2.0;
+      astroCtx.beginPath();
+      let mTopY = h * 0.62;
+      let mLastX = 0, mLastY = mTopY;
+      for (let i = 0; i < mintakaHistory.length; i++) {
+        let x = (i / (CURVE_POINTS - 1)) * (w - 12);
+        let drop = (1.0 - mintakaHistory[i]) * (h * 1.25);
+        let y = mTopY + drop;
+        if (i === 0) astroCtx.moveTo(x, y);
+        else astroCtx.lineTo(x, y);
+        mLastX = x; mLastY = y;
+      }
+      astroCtx.stroke();
+      astroCtx.fillStyle = '#ffffff';
+      astroCtx.beginPath(); astroCtx.arc(mLastX, mLastY, 2.8, 0, Math.PI * 2); astroCtx.fill();
+      astroCtx.restore();
+    }
+
+    function draw() {
+      background(2, 4, 10);
+
+      orbitControl(2, 2, 0.5);
+
+      simTime += 0.02;
+      updateAndDrawPhotometry(simTime);
+
+      // Interpolação suave da câmera
+      currentRotY = lerp(currentRotY, targetRotY, 0.05);
+      currentRotX = lerp(currentRotX, targetRotX, 0.05);
+      currentZoom = lerp(currentZoom, targetZoom, 0.05);
+      currentPanY = lerp(currentPanY, targetPanY, 0.05);
+
+      scale(currentZoom);
+      translate(0, currentPanY, 0);
+      rotateX(currentRotX);
+      rotateY(currentRotY);
+
+      ambientLight(35, 45, 70);
+      pointLight(200, 220, 255, 0, 0, 0);
+
+      // 1. Estrelas de Fundo
+      drawBackgroundStars();
+
+      // 2. Grande Nebulosa de Órion (M42) e Nebulosa da Chama
+      drawNebulae();
+
+      // 3. Linhas da Constelação de Órion e Espada de Órion
+      if (showLines) {
+        drawOrionConstellationLines();
+      }
+
+      // 4. Todas as Estrelas Principais de Órion + Três Marias
+      drawAllOrionStars();
+
+      // 5. Atualiza posição 2D dos rótulos flutuantes
+      if (showLabels) {
+        updateProjectedLabels();
+      }
+    }
+
+    function drawBackgroundStars() {
+      noStroke();
+      for (let s of bgStars) {
+        push();
+        translate(s.pos.x, s.pos.y, s.pos.z);
+        emissiveMaterial(s.col[0], s.col[1], s.col[2]);
+        sphere(s.size, 5, 5);
+        pop();
+      }
+    }
+
+    function drawNebulae() {
+      noStroke();
+
+      // Grande Nebulosa de Órion (M42 - emissão rosada/magenta com núcleo Trapézio brilhante)
+      for (let p of m42NebulaParticles) {
+        push();
+        translate(p.offset.x, p.offset.y, p.offset.z);
+        if (p.isCore) {
+          fill(220, 240, 255, p.alpha * 0.7);
+        } else {
+          fill(225, 75, 145, p.alpha * 0.48);
+        }
+        sphere(p.size, 6, 6);
+        pop();
+      }
+
+      // Nebulosa da Chama (NGC 2024)
+      for (let p of flameNebulaParticles) {
+        push();
+        translate(p.offset.x, p.offset.y, p.offset.z);
+        fill(245, 125, 55, p.alpha * 0.45);
+        sphere(p.size, 6, 6);
+        pop();
+      }
+    }
+
+    function getStarById(id) {
+      return orionStars.find(s => s.id === id);
+    }
+
+    function drawOrionConstellationLines() {
+      // Linhas principais do asterismo de Órion
+      stroke(56, 189, 248, 80);
+      strokeWeight(1.4);
+      noFill();
+
+      for (let seg of constellationSegments) {
+        let sA = getStarById(seg[0]);
+        let sB = getStarById(seg[1]);
+        line(sA.x, sA.y, sA.zReal, sB.x, sB.y, sB.zReal);
+      }
+
+      // Linha da Espada de Órion descendo a partir de Alnilam/Alnitak até M42 e Hatysa (ι Ori)
+      stroke(244, 114, 182, 85);
+      strokeWeight(1.2);
+      line(-6, 4, -265, -12, 72, -275);
+      line(-12, 72, -275, -16, 108, -280);
+
+      // No modo Profundidade 3D Real, desenha linhas tracejadas/guias de distância até o plano frontal
+      if (viewMode === 'depth') {
+        stroke(148, 163, 184, 48);
+        strokeWeight(1);
+        for (let s of orionStars) {
+          line(s.x, s.y, s.zReal, s.x, s.y, 180);
+        }
+      }
+    }
+
+    function drawAllOrionStars() {
+      noStroke();
+
+      for (let i = 0; i < orionStars.length; i++) {
+        let s = orionStars[i];
+
+        // Betelgeuse pulsa mais intensamente (supergigante vermelha variável)
+        let pulse = s.isRedSupergiant
+          ? 1.0 + sin(simTime * 0.85) * 0.11 + sin(simTime * 2.1) * 0.04
+          : 1.0 + sin(simTime * 2.8 + i) * 0.03;
+
+        push();
+        translate(s.x, s.y, s.zReal);
+
+        // Atmosfera estelar estendida (Betelgeuse possui envelope convectivo gigantesco)
+        fill(s.color[0], s.color[1], s.color[2], s.isRedSupergiant ? 32 : 24);
+        sphere(s.radius * (s.isRedSupergiant ? 2.7 : 2.3) * pulse, 20, 16);
+
+        fill(s.color[0], s.color[1], s.color[2], 55);
+        sphere(s.radius * 1.55 * pulse, 20, 16);
+
+        // Fotosfera Principal
+        emissiveMaterial(s.coreColor[0], s.coreColor[1], s.coreColor[2]);
+        sphere(s.radius * pulse, 24, 20);
+
+        // Cruz de difração estelar
+        let spikeLen = s.radius * (s.isBelt ? 3.5 : 2.9);
+        stroke(s.color[0], s.color[1], s.color[2], 95);
+        strokeWeight(1.4);
+        line(-spikeLen, 0, 0, spikeLen, 0, 0);
+        line(0, -spikeLen, 0, 0, spikeLen, 0);
+        noStroke();
+
+        // Órbitas múltiplas para Alnitak (tripla) e Mintaka (quíntupla)
+        if (s.id === 'alnitak') {
+          let a = simTime * 2.1;
+          push();
+          translate(cos(a) * 28, sin(a) * 10, sin(a) * 28);
+          emissiveMaterial(185, 225, 255);
+          sphere(5.5, 10, 8);
+          pop();
+        } else if (s.id === 'mintaka') {
+          let a = simTime * 1.35;
+          push();
+          translate(cos(a) * 25, 0, sin(a) * 25);
+          emissiveMaterial(190, 230, 255);
+          sphere(6.0, 10, 8);
+          pop();
+        }
+
+        pop();
+      }
+    }
+
+    // Projeta as coordenadas 3D de cada estrela para a tela 2D usando screenPosition aproximado
+    function updateProjectedLabels() {
+      // Calcula a matriz de projeção manual equivalente às transformações atuais
+      for (let s of orionStars) {
+        let el = labelElements[s.id];
+        if (!el) continue;
+
+        // Aplica as mesmas transformações da cena (scale -> translate -> rotateX -> rotateY)
+        let v = createVector(s.x, s.y, s.zReal);
+
+        // 1. rotateY(currentRotY)
+        let cosY = cos(currentRotY), sinY = sin(currentRotY);
+        let x1 = v.x * cosY + v.z * sinY;
+        let z1 = -v.x * sinY + v.z * cosY;
+        let y1 = v.y;
+
+        // 2. rotateX(currentRotX)
+        let cosX = cos(currentRotX), sinX = sin(currentRotX);
+        let y2 = y1 * cosX - z1 * sinX;
+        let z2 = y1 * sinX + z1 * cosX;
+        let x2 = x1;
+
+        // 3. translate(0, currentPanY, 0) e scale(currentZoom)
+        let x3 = x2 * currentZoom;
+        let y3 = (y2 + currentPanY) * currentZoom;
+        let z3 = z2 * currentZoom;
+
+        // 4. Projeção perspectiva padrão do p5.js WEBGL (cameraZ = (height/2) / tan(PI/6))
+        let fov = PI / 3.0;
+        let cameraZ = (height / 2.0) / tan(fov / 2.0);
+        let dz = cameraZ - z3;
+
+        if (dz <= 10) {
+          el.style.opacity = '0';
+          continue;
+        }
+
+        let projScale = cameraZ / dz;
+        let screenX = width / 2.0 + x3 * projScale;
+        let screenY = height / 2.0 + y3 * projScale;
+
+        el.style.opacity = '1';
+        el.style.left = `${screenX}px`;
+        el.style.top = `${screenY}px`;
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Astrofísica 3D: Sistema das Três Marias — Alnitak, Alnilam e Mintaka (p5.js)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      background-color: #02040a;
+      color: #e2e8f0;
+      overflow: hidden;
+      user-select: none;
+    }
+    #ui-container {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 10;
+      background: rgba(8, 12, 24, 0.88);
+      backdrop-filter: blur(14px);
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      max-width: 425px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.85);
+    }
+    h1 {
+      font-size: 1.15rem;
+      margin-bottom: 14px;
+      color: #f8fafc;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      padding: 8px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+    button:hover {
+      background: #334155;
+      color: #ffffff;
+    }
+    button#btn-earth.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #38bdf8;
+      box-shadow: 0 0 14px rgba(2, 132, 199, 0.55);
+    }
+    button#btn-depth.active {
+      background: #6366f1;
+      color: #ffffff;
+      border-color: #a5b4fc;
+      box-shadow: 0 0 14px rgba(99, 102, 241, 0.55);
+    }
+    button#btn-subsystems.active {
+      background: #0d9488;
+      color: #ffffff;
+      border-color: #2dd4bf;
+      box-shadow: 0 0 14px rgba(13, 148, 136, 0.55);
+    }
+    button.action-btn {
+      background: #0f172a;
+      border-color: #475569;
+    }
+    button.action-btn:hover {
+      border-color: #94a3b8;
+    }
+    button.action-btn.toggled {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    #info-panel {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.84rem;
+      line-height: 1.5;
+      color: #94a3b8;
+    }
+    #info-panel strong {
+      color: #f1f5f9;
+    }
+    .star-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .star-card {
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 6px;
+      padding: 7px 6px;
+      font-family: monospace;
+      font-size: 0.72rem;
+      line-height: 1.35;
+    }
+    .star-card-title {
+      color: #7dd3fc;
+      font-weight: bold;
+      font-size: 0.78rem;
+      margin-bottom: 2px;
+    }
+    /* Monitor de Curva de Luz (Mintaka Eclipsante) e Espectro O/B */
+    #astro-monitor {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 10;
+      background: rgba(6, 10, 20, 0.88);
+      backdrop-filter: blur(12px);
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.8);
+      width: 345px;
+    }
+    .monitor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-family: monospace;
+      font-size: 0.78rem;
+    }
+    .monitor-title {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    #spectrum-badge {
+      font-weight: bold;
+      color: #38bdf8;
+    }
+    #astro-canvas {
+      display: block;
+      width: 100%;
+      height: 120px;
+      border-radius: 6px;
+      background: #03050c;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .monitor-footer {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-family: monospace;
+      font-size: 0.72rem;
+      color: #94a3b8;
+    }
+    #instructions {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 12, 24, 0.82);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    @media (max-width: 840px) {
+      #astro-monitor {
+        top: auto;
+        bottom: 52px;
+        right: 20px;
+        width: 285px;
+      }
+      #astro-canvas {
+        height: 90px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="ui-container">
+    <h1>Cinturão de Órion (As Três Marias) em 3D</h1>
+    
+    <div class="btn-group">
+      <button id="btn-earth" class="active" onclick="setView('earth')">1. Visão da Terra (Alinhamento)</button>
+      <button id="btn-depth" onclick="setView('depth')">2. Profundidade 3D Real</button>
+      <button id="btn-subsystems" onclick="setView('subsystems')">3. Sistemas Múltiplos</button>
+    </div>
+
+    <div class="btn-group">
+      <button id="btn-sound" class="action-btn" onclick="toggleSound()">🔇 Ativar Sonificação</button>
+      <button id="btn-nebula" class="action-btn toggled" onclick="toggleNebulae()">🌌 Nebulosa Chama / Cabeça de Cavalo</button>
+      <button id="btn-labels" class="action-btn toggled" onclick="toggleLabels()">🏷️ Rótulos Estelares</button>
+    </div>
+
+    <div id="info-panel">
+      <div id="desc-text">
+        <strong>Perspectiva Terrestre (Cinturão de Órion):</strong> Da Terra, <strong>Alnitak</strong>, <strong>Alnilam</strong> e <strong>Mintaka</strong> parecem perfeitamente alinhadas e equidistantes (~2,7° de ponta a ponta), mas na realidade são supergigantes azuis separadas por centenas de anos-luz em profundidade!
+      </div>
+      <div class="star-cards">
+        <div class="star-card">
+          <div class="star-card-title">★ ALNITAK (ζ Ori)</div>
+          Sistema Triplo<br>
+          Tipo: O9.5 Iab<br>
+          Dist: ~1.260 a.l.<br>
+          Lum: 250.000 L☉
+        </div>
+        <div class="star-card">
+          <div class="star-card-title">★ ALNILAM (ε Ori)</div>
+          Supergigante Azul<br>
+          Tipo: B0 Ia<br>
+          Dist: ~1.340–2.000 a.l.<br>
+          Lum: 375.000+ L☉
+        </div>
+        <div class="star-card">
+          <div class="star-card-title">★ MINTAKA (δ Ori)</div>
+          Sistema Quíntuplo<br>
+          Tipo: O9.5 II<br>
+          Dist: ~1.200 a.l.<br>
+          Lum: 250.000 L☉
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monitor Fotométrico (Eclipse Binário de Mintaka + Vento Estelar) -->
+  <div id="astro-monitor">
+    <div class="monitor-header">
+      <span class="monitor-title">FOTOMETRIA • ECLIPSE DE MINTAKA</span>
+      <span id="spectrum-badge">CLASSE O / B (~30.000 K)</span>
+    </div>
+    <canvas id="astro-canvas" width="313" height="120"></canvas>
+    <div class="monitor-footer">
+      <span id="eclipse-status">Brilho: 100% (Fora de Eclipse)</span>
+      <span>Período: 5,73 dias</span>
+    </div>
+  </div>
+
+  <div id="instructions">
+    Interação 3D: Arraste com o botão esquerdo para girar • Scroll para zoom • Botão direito para mover
+  </div>
+
+  <script>
+    let viewMode = 'earth';
+    let showNebulae = true;
+    let showLabels = true;
+    let soundEnabled = false;
+    let audioCtx = null;
+    let harmonicOscs = [];
+    let masterGain = null;
+
+    let simTime = 0;
+    let targetRotY = 0;
+    let targetRotX = 0;
+    let currentRotY = 0;
+    let currentRotX = 0;
+
+    // Monitor 2D
+    let astroCanvas, astroCtx;
+    let lightCurveHistory = [];
+    const CURVE_POINTS = 260;
+
+    // Partículas cósmicas
+    let bgStars = [];
+    let flameNebulaParticles = [];
+    let horseheadParticles = [];
+    let solarWindParticles = [];
+
+    // Dados reais das Três Marias (coordenadas em cena 3D)
+    // x: posição horizontal no cinturão (Alnitak à esquerda/leste, Alnilam ao centro, Mintaka à direita/oeste)
+    // zReal: profundidade real em anos-luz (Alnilam é muito mais distante que Alnitak e Mintaka!)
+    const threeMarias = [
+      {
+        id: 'alnitak',
+        name: 'Alnitak (ζ Orionis)',
+        subtitle: 'Sistema Triplo • 33 M☉',
+        x: -165,
+        y: 22,
+        zReal: -70,
+        radius: 26,
+        color: [145, 205, 255],
+        coreColor: [235, 248, 255],
+        multiplicity: 3 // Aa, Ab, B
+      },
+      {
+        id: 'alnilam',
+        name: 'Alnilam (ε Orionis)',
+        subtitle: 'Supergigante Azul • 40 M☉',
+        x: 0,
+        y: 0,
+        zReal: -360, // Muito mais distante na profundidade espacial real
+        radius: 34,
+        color: [165, 215, 255],
+        coreColor: [245, 252, 255],
+        multiplicity: 1 // Estrela única gigantesca
+      },
+      {
+        id: 'mintaka',
+        name: 'Mintaka (δ Orionis)',
+        subtitle: 'Binária Eclipsante (5 estrelas)',
+        x: 165,
+        y: -22,
+        zReal: -30,
+        radius: 24,
+        color: [135, 195, 255],
+        coreColor: [230, 245, 255],
+        multiplicity: 5 // Aa1, Aa2, Ab, B, C
+      }
+    ];
+
+    const viewDescriptions = {
+      earth: "<strong>Perspectiva Terrestre (Cinturão de Órion):</strong> Da Terra, <strong>Alnitak</strong>, <strong>Alnilam</strong> e <strong>Mintaka</strong> parecem perfeitamente alinhadas e equidistantes, mas são supergigantes azuis separadas por centenas de anos-luz.",
+      depth: "<strong>Profundidade Espacial 3D Real:</strong> Rotacionando a linha de visada, revela-se a ilusão de ótica cósmica: <strong>Alnilam</strong> está muito mais distante (~1.340 a 2.000 anos-luz) do que <strong>Alnitak</strong> (~1.260 a.l.) e <strong>Mintaka</strong> (~1.200 a.l.).",
+      subsystems: "<strong>Sistemas Estelares Múltiplos:</strong> Apenas Alnilam é solitária. <strong>Alnitak</strong> é um sistema triplo (Aa + Ab + B) e <strong>Mintaka</strong> é um sistema quíntuplo cuja binária central eclipsa a cada 5,73 dias!"
+    };
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight, WEBGL);
+      initMonitor();
+      initCosmicEnvironment();
+    }
+
+    function initMonitor() {
+      astroCanvas = document.getElementById('astro-canvas');
+      astroCtx = astroCanvas.getContext('2d');
+      lightCurveHistory = new Array(CURVE_POINTS).fill(1.0);
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+    }
+
+    function setView(mode) {
+      viewMode = mode;
+      document.querySelectorAll('.btn-group button').forEach(b => {
+        if (!b.classList.contains('action-btn')) b.classList.remove('active');
+      });
+      document.getElementById('btn-' + mode).classList.add('active');
+      document.getElementById('desc-text').innerHTML = viewDescriptions[mode];
+
+      if (mode === 'earth') {
+        targetRotY = 0;
+        targetRotX = 0;
+      } else if (mode === 'depth') {
+        targetRotY = 0.88; // Gira lateralmente para revelar a profundidade real de Alnilam
+        targetRotX = -0.22;
+      } else if (mode === 'subsystems') {
+        targetRotY = 0.25;
+        targetRotX = -0.35;
+      }
+    }
+
+    function toggleNebulae() {
+      showNebulae = !showNebulae;
+      document.getElementById('btn-nebula').classList.toggle('toggled', showNebulae);
+    }
+
+    function toggleLabels() {
+      showLabels = !showLabels;
+      document.getElementById('btn-labels').classList.toggle('toggled', showLabels);
+    }
+
+    function toggleSound() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('btn-sound');
+      btn.innerText = soundEnabled ? '🔊 Desativar Som' : '🔇 Ativar Sonificação';
+
+      if (soundEnabled) {
+        startStellarHarmonics();
+      } else {
+        stopStellarHarmonics();
+      }
+    }
+
+    // Sonificação harmônica das três estrelas (acorde luminoso representando as três massas estelares)
+    function startStellarHarmonics() {
+      if (!audioCtx) return;
+      stopStellarHarmonics();
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      masterGain.gain.exponentialRampToValueAtTime(0.11, audioCtx.currentTime + 1.0);
+      masterGain.connect(audioCtx.destination);
+
+      // Frequências proporcionais às massas/luminosidades de Alnitak, Alnilam e Mintaka
+      const freqs = [110, 138.59, 164.81, 220];
+      harmonicOscs = freqs.map((f, idx) => {
+        let osc = audioCtx.createOscillator();
+        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(f, audioCtx.currentTime);
+        osc.connect(masterGain);
+        osc.start();
+        return osc;
+      });
+    }
+
+    function stopStellarHarmonics() {
+      harmonicOscs.forEach(o => {
+        try { o.stop(); } catch (e) {}
+      });
+      harmonicOscs = [];
+    }
+
+    function initCosmicEnvironment() {
+      bgStars = [];
+      flameNebulaParticles = [];
+      horseheadParticles = [];
+      solarWindParticles = [];
+
+      // 1. Campo profundo de estrelas da Constelação de Órion
+      for (let i = 0; i < 420; i++) {
+        let theta = random(TWO_PI);
+        let phi = acos(random(-1, 1));
+        let r = random(650, 1250);
+        let isBlueGiant = random() < 0.35;
+        bgStars.push({
+          pos: createVector(
+            r * sin(phi) * cos(theta),
+            r * cos(phi),
+            r * sin(phi) * sin(theta)
+          ),
+          size: random(1.1, 3.0),
+          col: isBlueGiant ? [170, 215, 255] : [255, 240, 215]
+        });
+      }
+
+      // 2. Nebulosa da Chama (NGC 2024) - ionizada pela radiação ultravioleta intensa de Alnitak
+      for (let i = 0; i < 150; i++) {
+        let ang = random(TWO_PI);
+        let rad = pow(random(1), 0.7) * 65;
+        flameNebulaParticles.push({
+          offset: createVector(
+            -210 + cos(ang) * rad * 1.1,
+            35 + sin(ang) * rad * 1.3,
+            -85 + random(-25, 25)
+          ),
+          size: random(3, 9),
+          alpha: random(25, 75),
+          hueType: random()
+        });
+      }
+
+      // 3. Nebulosa Cabeça de Cavalo (IC 434 / Barnard 33) abaixo de Alnitak
+      for (let i = 0; i < 110; i++) {
+        let rx = random(-45, 45);
+        let ry = random(-55, 55);
+        // Silhueta escura central simulando a nuvem de poeira Cabeça de Cavalo
+        let isDarkCore = (abs(rx + 5) < 14 && ry > -15 && ry < 35);
+        horseheadParticles.push({
+          offset: createVector(-175 + rx, 125 + ry, -90 + random(-15, 15)),
+          size: isDarkCore ? random(6, 12) : random(4, 10),
+          isDark: isDarkCore
+        });
+      }
+
+      // 4. Ventos Estelares Supersônicos ejetados pelas três supergigantes
+      for (let sIdx = 0; sIdx < threeMarias.length; sIdx++) {
+        for (let k = 0; k < 45; k++) {
+          let theta = random(TWO_PI);
+          let phi = acos(random(-1, 1));
+          solarWindParticles.push({
+            starIdx: sIdx,
+            dir: createVector(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta)),
+            dist: random(1),
+            speed: random(0.006, 0.015)
+          });
+        }
+      }
+    }
+
+    // Monitor Fotométrico: Curva de Luz da Binária Eclipsante Mintaka (δ Orionis)
+    function updateAndDrawPhotometry(t) {
+      if (!astroCtx) return;
+
+      // Mintaka Aa1 e Aa2 orbitam a cada 5,73 dias, causando dois eclipses por órbita (primário e secundário)
+      let orbitAngle = (t * 1.35) % TWO_PI;
+      let primaryEclipse = 0.24 * exp(-pow(sin(orbitAngle * 0.5) / 0.14, 2));
+      let secondaryEclipse = 0.12 * exp(-pow(cos(orbitAngle * 0.5) / 0.14, 2));
+      let stellarFlare = (noise(t * 2.5) - 0.5) * 0.025;
+
+      let flux = 1.0 - primaryEclipse - secondaryEclipse + stellarFlare;
+      lightCurveHistory.push(flux);
+      if (lightCurveHistory.length > CURVE_POINTS) lightCurveHistory.shift();
+
+      if (frameCount % 8 === 0) {
+        let pct = Math.round(flux * 100);
+        let statusEl = document.getElementById('eclipse-status');
+        if (primaryEclipse > 0.06) {
+          statusEl.innerText = `Brilho: ${pct}% (Eclipse Primário)`;
+          statusEl.style.color = '#fbbf24';
+        } else if (secondaryEclipse > 0.04) {
+          statusEl.innerText = `Brilho: ${pct}% (Eclipse Secundário)`;
+          statusEl.style.color = '#38bdf8';
+        } else {
+          statusEl.innerText = `Brilho: ${pct}% (Fora de Eclipse)`;
+          statusEl.style.color = '#94a3b8';
+        }
+      }
+
+      let w = astroCanvas.width;
+      let h = astroCanvas.height;
+
+      astroCtx.fillStyle = '#03050c';
+      astroCtx.fillRect(0, 0, w, h);
+
+      // Grade fotométrica
+      astroCtx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      astroCtx.lineWidth = 1;
+      for (let x = 0; x < w; x += 16) {
+        astroCtx.beginPath(); astroCtx.moveTo(x, 0); astroCtx.lineTo(x, h); astroCtx.stroke();
+      }
+      for (let y = 0; y < h; y += 16) {
+        astroCtx.beginPath(); astroCtx.moveTo(0, y); astroCtx.lineTo(w, y); astroCtx.stroke();
+      }
+
+      // Linha de base (100% luminosidade)
+      let topY = h * 0.25;
+      astroCtx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      astroCtx.beginPath(); astroCtx.moveTo(0, topY); astroCtx.lineTo(w, topY); astroCtx.stroke();
+
+      // Curva de luz de Mintaka
+      astroCtx.save();
+      astroCtx.strokeStyle = '#38bdf8';
+      astroCtx.shadowColor = 'rgba(56, 189, 248, 0.75)';
+      astroCtx.shadowBlur = 8;
+      astroCtx.lineWidth = 2.2;
+      astroCtx.lineJoin = 'round';
+
+      astroCtx.beginPath();
+      let lastX = 0, lastY = topY;
+      for (let i = 0; i < lightCurveHistory.length; i++) {
+        let x = (i / (CURVE_POINTS - 1)) * (w - 12);
+        let drop = (1.0 - lightCurveHistory[i]) * (h * 2.2);
+        let y = topY + drop;
+        if (i === 0) astroCtx.moveTo(x, y);
+        else astroCtx.lineTo(x, y);
+        lastX = x; lastY = y;
+      }
+      astroCtx.stroke();
+
+      astroCtx.fillStyle = '#ffffff';
+      astroCtx.beginPath(); astroCtx.arc(lastX, lastY, 3, 0, Math.PI * 2); astroCtx.fill();
+      astroCtx.restore();
+    }
+
+    function draw() {
+      background(2, 4, 10);
+
+      orbitControl(2, 2, 0.5);
+
+      simTime += 0.02;
+      updateAndDrawPhotometry(simTime);
+
+      // Transição suave de câmera entre os modos de visão
+      currentRotY = lerp(currentRotY, targetRotY, 0.05);
+      currentRotX = lerp(currentRotX, targetRotX, 0.05);
+
+      rotateX(currentRotX);
+      rotateY(currentRotY);
+
+      // Iluminação estelar intensa
+      ambientLight(35, 45, 70);
+      pointLight(180, 220, 255, 0, 0, 0);
+
+      // 1. ESTRELAS DE FUNDO
+      drawBackgroundStars();
+
+      // 2. NEBULOSAS ASSOCIADAS AO CINTURÃO DE ÓRION (Chama e Cabeça de Cavalo)
+      if (showNebulae) {
+        drawOrionNebulae();
+      }
+
+      // 3. LINHAS DE ALINHAMENTO E PROFUNDIDADE ESPACIAL
+      drawConstellationGuides();
+
+      // 4. AS TRÊS MARIAS (Alnitak, Alnilam e Mintaka) + SISTEMAS MÚLTIPLOS
+      drawThreeMariasSystems();
+
+      // 5. VENTOS ESTELARES SUPERSÔNICOS
+      drawStellarWinds();
+    }
+
+    function drawBackgroundStars() {
+      noStroke();
+      for (let s of bgStars) {
+        push();
+        translate(s.pos.x, s.pos.y, s.pos.z);
+        emissiveMaterial(s.col[0], s.col[1], s.col[2]);
+        sphere(s.size, 5, 5);
+        pop();
+      }
+    }
+
+    function drawOrionNebulae() {
+      noStroke();
+
+      // Nebulosa da Chama (NGC 2024 - brilho alaranjado/rosado próximo a Alnitak)
+      for (let p of flameNebulaParticles) {
+        push();
+        translate(p.offset.x, p.offset.y, p.offset.z);
+        if (p.hueType < 0.6) {
+          fill(235, 95, 45, p.alpha * 0.45);
+        } else {
+          fill(255, 165, 80, p.alpha * 0.4);
+        }
+        sphere(p.size, 6, 6);
+        pop();
+      }
+
+      // Nebulosa Cabeça de Cavalo (IC 434 - emissão H-alfa vermelha com nuvem escura recortada)
+      for (let p of horseheadParticles) {
+        push();
+        translate(p.offset.x, p.offset.y, p.offset.z);
+        if (p.isDark) {
+          fill(6, 8, 14, 185);
+        } else {
+          fill(210, 38, 65, 34);
+        }
+        sphere(p.size, 6, 6);
+        pop();
+      }
+    }
+
+    function drawConstellationGuides() {
+      // Linha conectando Alnitak -> Alnilam -> Mintaka no espaço 3D
+      stroke(56, 189, 248, 85);
+      strokeWeight(1.4);
+      noFill();
+
+      beginShape();
+      for (let s of threeMarias) {
+        vertex(s.x, s.y, s.zReal);
+      }
+      endShape();
+
+      // No modo Profundidade 3D Real, mostra as projeções até o plano da Terra para evidenciar a distância
+      if (viewMode === 'depth' || viewMode === 'subsystems') {
+        stroke(148, 163, 184, 55);
+        strokeWeight(1);
+        for (let s of threeMarias) {
+          beginShape();
+          vertex(s.x, s.y, s.zReal);
+          vertex(s.x, s.y, 120);
+          endShape();
+        }
+      }
+    }
+
+    function drawThreeMariasSystems() {
+      noStroke();
+
+      for (let i = 0; i < threeMarias.length; i++) {
+        let s = threeMarias[i];
+        let pulse = 1.0 + sin(simTime * 3.0 + i) * 0.035;
+
+        push();
+        translate(s.x, s.y, s.zReal);
+
+        // Halos atmosféricos luminosos (efeito de brilho azul-branco intenso de classe O/B)
+        fill(s.color[0], s.color[1], s.color[2], 24);
+        sphere(s.radius * 2.5 * pulse, 20, 16);
+
+        fill(s.color[0], s.color[1], s.color[2], 52);
+        sphere(s.radius * 1.65 * pulse, 20, 16);
+
+        // Núcleo Estelar Principal (Supergigante Azul)
+        emissiveMaterial(s.coreColor[0], s.coreColor[1], s.coreColor[2]);
+        sphere(s.radius * pulse, 26, 22);
+
+        // Difração óptica em cruz (spokes telescópicos característicos das Três Marias)
+        drawStarDiffractionSpikes(s.radius * 3.4, s.color);
+
+        // Órbitas e estrelas companheiras nos sistemas múltiplos (Alnitak = triplo; Mintaka = quíntuplo)
+        if (s.id === 'alnitak') {
+          drawAlnitakCompanions();
+        } else if (s.id === 'mintaka') {
+          drawMintakaCompanions();
+        }
+
+        pop();
+      }
+    }
+
+    // Cruz de difração luminosa ao redor de cada estrela supergigante
+    function drawStarDiffractionSpikes(len, col) {
+      stroke(col[0], col[1], col[2], 95);
+      strokeWeight(1.5);
+      line(-len, 0, 0, len, 0, 0);
+      line(0, -len, 0, 0, len, 0);
+      noStroke();
+    }
+
+    // Sistema Triplo de Alnitak (Alnitak Ab próxima + Alnitak B em órbita ampla)
+    function drawAlnitakCompanions() {
+      let showDetail = (viewMode === 'subsystems');
+      let scaleBoost = showDetail ? 1.35 : 1.0;
+
+      // Companheira próxima Alnitak Ab (subgigante azul B1IV)
+      let angAb = simTime * 2.1;
+      let rAb = 38 * scaleBoost;
+      noFill();
+      stroke(125, 211, 252, showDetail ? 110 : 40);
+      strokeWeight(1);
+      ellipse(0, 0, rAb * 2, rAb * 2);
+
+      noStroke();
+      push();
+      translate(cos(angAb) * rAb, sin(angAb) * rAb * 0.4, sin(angAb) * rAb);
+      emissiveMaterial(180, 225, 255);
+      sphere(7.5 * scaleBoost, 14, 12);
+      pop();
+
+      // Companheira externa Alnitak B
+      let angB = simTime * 0.65 + 1.2;
+      let rB = 64 * scaleBoost;
+      noFill();
+      stroke(125, 211, 252, showDetail ? 90 : 30);
+      ellipse(0, 0, rB * 2, rB * 2);
+
+      noStroke();
+      push();
+      translate(cos(angB) * rB, -sin(angB) * rB * 0.3, sin(angB) * rB);
+      emissiveMaterial(150, 210, 255);
+      sphere(6.0 * scaleBoost, 12, 10);
+      pop();
+    }
+
+    // Sistema Quíntuplo de Mintaka (Binária eclipsante Aa1/Aa2 + Ab + B + C)
+    function drawMintakaCompanions() {
+      let showDetail = (viewMode === 'subsystems');
+      let scaleBoost = showDetail ? 1.35 : 1.0;
+
+      // Binária eclipsante interna (período 5,73 dias — cruza a linha de visada frontal!)
+      let angBin = simTime * 1.35;
+      let rBin = 33 * scaleBoost;
+      noFill();
+      stroke(56, 189, 248, showDetail ? 120 : 45);
+      strokeWeight(1);
+      ellipse(0, 0, rBin * 2, rBin * 2);
+
+      noStroke();
+      push();
+      translate(cos(angBin) * rBin, 0, sin(angBin) * rBin);
+      emissiveMaterial(190, 230, 255);
+      sphere(8.5 * scaleBoost, 14, 12);
+      pop();
+
+      // Companheiras externas (Ab, B e C)
+      const outerOrbits = [
+        { r: 52, speed: 0.9, size: 5.5, tilt: 0.35 },
+        { r: 68, speed: 0.55, size: 5.0, tilt: -0.25 },
+        { r: 82, speed: 0.38, size: 4.5, tilt: 0.15 }
+      ];
+
+      outerOrbits.forEach((orb, idx) => {
+        let r = orb.r * scaleBoost;
+        let a = simTime * orb.speed + idx * 2.1;
+        noFill();
+        stroke(148, 163, 184, showDetail ? 75 : 22);
+        ellipse(0, 0, r * 2, r * 2);
+
+        noStroke();
+        push();
+        translate(cos(a) * r, sin(a) * r * orb.tilt, sin(a) * r);
+        emissiveMaterial(165, 215, 255);
+        sphere(orb.size * scaleBoost, 12, 10);
+        pop();
+      });
+    }
+
+    function drawStellarWinds() {
+      noStroke();
+      for (let wp of solarWindParticles) {
+        wp.dist = (wp.dist + wp.speed) % 1.0;
+        let s = threeMarias[wp.starIdx];
+        let r = s.radius + wp.dist * (s.radius * 2.8);
+
+        let x = s.x + wp.dir.x * r;
+        let y = s.y + wp.dir.y * r;
+        let z = s.zReal + wp.dir.z * r;
+
+        let alpha = (1.0 - wp.dist) * 180;
+        push();
+        translate(x, y, z);
+        fill(160, 220, 255, alpha);
+        sphere(1.6 * (1.0 - wp.dist) + 0.5, 5, 5);
+        pop();
+      }
+    }
+  </script>
+</body>
+</html>

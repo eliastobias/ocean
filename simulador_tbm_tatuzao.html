@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador TBM Tatuzão // Escavação de Túnel Metroviário</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #0c0a09;
+    color: #e7e5e4;
+    font-family: 'Segoe UI', Consolas, Monaco, monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    background: linear-gradient(90deg, #1c1917 0%, #292524 100%);
+    border-bottom: 1px solid #44403c;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+  }
+  .title-area h1 {
+    font-size: 1.05rem;
+    letter-spacing: 1px;
+    color: #f59e0b;
+    text-transform: uppercase;
+  }
+  .title-area p {
+    font-size: 0.74rem;
+    color: #a8a29e;
+  }
+  .controls {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.72rem;
+    color: #a8a29e;
+  }
+  .control-group label {
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .control-group span {
+    color: #fbbf24;
+    font-weight: bold;
+  }
+  input[type="range"] {
+    accent-color: #f59e0b;
+    width: 110px;
+    cursor: pointer;
+  }
+  button {
+    background: #292524;
+    color: #fbbf24;
+    border: 1px solid #f59e0b;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: bold;
+    transition: all 0.2s;
+  }
+  button:hover {
+    background: #f59e0b;
+    color: #0c0a09;
+  }
+  button.active {
+    background: #f59e0b;
+    color: #0c0a09;
+  }
+  button.btn-csv {
+    background: #064e3b;
+    color: #34d399;
+    border-color: #34d399;
+  }
+  button.btn-csv:hover {
+    background: #34d399;
+    color: #0c0a09;
+  }
+  main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - 58px);
+  }
+  #sim-container {
+    flex: 2;
+    position: relative;
+    border-right: 1px solid #44403c;
+    background: #14110f;
+  }
+  #telemetry-panel {
+    flex: 1;
+    min-width: 340px;
+    max-width: 440px;
+    background: #171412;
+    display: flex;
+    flex-direction: column;
+    padding: 15px;
+    gap: 14px;
+    overflow-y: auto;
+  }
+  .hud-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .hud-card {
+    background: #1f1b18;
+    border: 1px solid #3f3a36;
+    border-radius: 6px;
+    padding: 10px;
+  }
+  .hud-card .label {
+    font-size: 0.68rem;
+    color: #a8a29e;
+    text-transform: uppercase;
+  }
+  .hud-card .value {
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: #f59e0b;
+    margin-top: 4px;
+  }
+  .hud-card .sub {
+    font-size: 0.67rem;
+    color: #78716c;
+    margin-top: 2px;
+  }
+  .chart-box {
+    background: #1f1b18;
+    border: 1px solid #3f3a36;
+    border-radius: 6px;
+    padding: 10px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 210px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.76rem;
+    color: #fbbf24;
+    font-weight: bold;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .overlay-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(12, 10, 9, 0.86);
+    border: 1px solid #57534e;
+    padding: 7px 11px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    pointer-events: none;
+    line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>ShieldScan EPB // Tuneladora TBM ("Tatuzão" Metrô SP)</h1>
+    <p>Escavação Mecanizada, Empuxo Hidráulico e Assentamento de Aduelas em Tempo Real</p>
+  </div>
+  <div class="controls">
+    <div class="control-group">
+      <label>Rotação Roda <span id="val-rpm">2.2 RPM</span></label>
+      <input type="range" id="ctrl-rpm" min="0.5" max="4.0" step="0.1" value="2.2">
+    </div>
+    <div class="control-group">
+      <label>Empuxo Cilindros <span id="val-thrust">28.0 MN</span></label>
+      <input type="range" id="ctrl-thrust" min="10" max="55" step="1" value="28">
+    </div>
+    <div class="control-group">
+      <label>Pressão Câmara <span id="val-epb">2.4 bar</span></label>
+      <input type="range" id="ctrl-epb" min="0.8" max="4.5" step="0.1" value="2.4">
+    </div>
+    <button id="btn-audio">Áudio TBM: OFF</button>
+    <button id="btn-pause">Pausar</button>
+    <button id="btn-csv" class="btn-csv">Baixar CSV (0)</button>
+  </div>
+</header>
+
+<main>
+  <div id="sim-container">
+    <div class="overlay-badge">
+      <div><strong>EQUIPAMENTO:</strong> TBM EPB Ø 10,60 m | <strong>OBRA:</strong> Linha 6-Laranja / Expansão SP</div>
+      <div><strong>ESTRATO ATUAL:</strong> <span id="badge-geology" style="color:#38bdf8;">Sedimentos Terciários (Argila/Areia)</span></div>
+      <div style="color:#fbbf24; margin-top:2px;">Clique no subsolo à frente para injetar matacões de granito/rocha</div>
+    </div>
+    <canvas id="tbmCanvas"></canvas>
+  </div>
+
+  <div id="telemetry-panel">
+    <div class="hud-grid">
+      <div class="hud-card">
+        <div class="label">Avanço Escavado</div>
+        <div class="value" id="hud-advance">0.00 m</div>
+        <div class="sub" id="hud-rings">Anéis Instalados: 0 (1,50m/anel)</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Torque Roda Corte</div>
+        <div class="value" id="hud-torque">0.0 MN·m</div>
+        <div class="sub" id="hud-penetration">Penetração: 0 mm/min</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Recalque Superfície</div>
+        <div class="value" id="hud-settlement">0.0 mm</div>
+        <div class="sub">Monitoramento Prédios / Via</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Temperatura Corte</div>
+        <div class="value" id="hud-temp">38.0 °C</div>
+        <div class="sub">Espuma Condicionadora Ativa</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-header">
+        <span>TORQUE & EMPUXO GEOTÉCNICO (HISTÓRICO)</span>
+        <span style="color:#f59e0b;">MN·m / MN</span>
+      </div>
+      <svg id="geotech-chart"></svg>
+    </div>
+
+    <div class="chart-box" style="min-height: 160px; flex: 0.7;">
+      <div class="chart-header">
+        <span>ESPECTRO DE VIBRAÇÃO & DUREZA DA FRENTE</span>
+        <span style="color:#38bdf8;">GEOFONE</span>
+      </div>
+      <svg id="vibration-chart"></svg>
+    </div>
+  </div>
+</main>
+
+<script>
+// ============================================================================
+// MOTOR DE RUÍDO PERLIN 1D PARA CAMADAS GEOLÓGICAS REALISTAS (BACIA DE SP)
+// ============================================================================
+const Noise = (() => {
+  const p = new Uint8Array(512);
+  const permutation = [151,160,137,91,90,15,131,13,201,95,96,53,194,233,7,225,140,36,103,30,69,142,8,99,37,240,21,10,23,190,6,148,247,120,234,75,0,26,197,62,94,252,219,203,117,35,11,32,57,177,33,88,237,149,56,87,174,20,125,136,171,168,68,175,74,165,71,134,139,48,27,166,77,146,158,231,83,111,229,122,60,211,133,230,220,105,92,41,55,46,245,40,244,102,143,54,65,25,63,161,1,216,80,73,209,76,132,187,208,89,18,169,200,196,135,130,116,188,159,86,164,100,109,198,173,186,3,64,52,217,226,250,124,123,5,202,38,147,118,126,255,82,85,212,207,206,59,227,47,16,58,17,182,189,28,42,223,183,170,213,119,248,152,2,44,154,163,70,221,153,101,155,167,43,172,9,129,22,39,253,19,98,108,110,79,113,224,232,178,185,112,104,218,246,97,228,251,34,242,193,238,210,144,12,191,179,162,241,81,51,145,235,249,14,239,107,49,192,214,31,181,199,106,157,184,84,204,176,115,121,50,45,127,4,150,254,138,236,205,93,222,114,67,29,24,72,243,141,128,195,78,66,215,61,156,180];
+  for (let i = 0; i < 256; i++) p[256 + i] = p[i] = permutation[i];
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+  const lerp = (t, a, b) => a + t * (b - a);
+  const grad = (hash, x) => (hash & 1) === 0 ? x : -x;
+  return {
+    noise1D(x) {
+      const X = Math.floor(x) & 255;
+      x -= Math.floor(x);
+      const u = fade(x);
+      return lerp(u, grad(p[X], x), grad(p[X + 1], x - 1));
+    },
+    fbm(x, octaves = 4) {
+      let total = 0, freq = 1, amp = 0.5, maxVal = 0;
+      for (let i = 0; i < octaves; i++) {
+        total += this.noise1D(x * freq) * amp;
+        maxVal += amp;
+        amp *= 0.5;
+        freq *= 2.05;
+      }
+      return total / maxVal;
+    }
+  };
+})();
+
+// ============================================================================
+// SINTETIZADOR DE ÁUDIO INDUSTRIAL (RODA DE CORTE & HIDRÁULICA)
+// ============================================================================
+class TBMAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = false;
+    this.rumbleOsc = null;
+    this.rumbleGain = null;
+  }
+  toggle() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    this.enabled = !this.enabled;
+    if (this.enabled) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.startRumble();
+    } else {
+      this.stopRumble();
+    }
+    return this.enabled;
+  }
+  startRumble() {
+    if (!this.ctx || this.rumbleOsc) return;
+    const now = this.ctx.currentTime;
+    this.rumbleOsc = this.ctx.createOscillator();
+    this.rumbleGain = this.ctx.createGain();
+    this.rumbleOsc.type = 'sawtooth';
+    this.rumbleOsc.frequency.setValueAtTime(42, now);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(110, now);
+
+    this.rumbleGain.gain.setValueAtTime(0.06, now);
+    this.rumbleOsc.connect(filter);
+    filter.connect(this.rumbleGain);
+    this.rumbleGain.connect(this.ctx.destination);
+    this.rumbleOsc.start(now);
+  }
+  stopRumble() {
+    if (this.rumbleOsc) {
+      try { this.rumbleOsc.stop(); } catch (e) {}
+      this.rumbleOsc = null;
+      this.rumbleGain = null;
+    }
+  }
+  updateModulation(rpm, hardness, paused) {
+    if (!this.enabled || !this.ctx || !this.rumbleOsc || !this.rumbleGain) return;
+    const now = this.ctx.currentTime;
+    if (paused) {
+      this.rumbleGain.gain.setTargetAtTime(0.0001, now, 0.1);
+    } else {
+      const freq = 34 + rpm * 8 + hardness * 15;
+      const vol = 0.04 + hardness * 0.05;
+      this.rumbleOsc.frequency.setTargetAtTime(freq, now, 0.1);
+      this.rumbleGain.gain.setTargetAtTime(vol, now, 0.1);
+    }
+  }
+}
+
+// ============================================================================
+// CONFIGURAÇÃO E ESTADO DA SIMULAÇÃO DO TATUZÃO (TBM)
+// ============================================================================
+const canvas = document.getElementById('tbmCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('sim-container');
+const audio = new TBMAudio();
+
+let width = 800, height = 600;
+function resize() {
+  width = container.clientWidth;
+  height = container.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const state = {
+  time: 0,
+  worldDistancePx: 0,
+  advanceMeters: 0,
+  rpm: 2.2,
+  thrustMN: 28.0,
+  epbPressure: 2.4,
+  paused: false,
+  cutterAngle: 0,
+  lastLogTime: 0,
+  history: [],
+  csvLogs: [],
+  maxHistory: 130,
+  boulders: [],
+  debris: [],
+  muckChunks: [],
+  buildings: [],
+  currentHardness: 0.45,
+  currentTorque: 12.5,
+  currentPenetration: 35,
+  currentSettlement: -1.8,
+  currentTemp: 38.5,
+  terrainLabel: 'Argila Rija / Areia Fina'
+};
+
+// Gera edifícios urbanos na superfície de São Paulo para monitorar recalque
+function initCitySurface() {
+  state.buildings = [];
+  let bx = 20;
+  while (bx < 2200) {
+    const bw = 42 + Math.random() * 55;
+    const bh = 35 + Math.random() * 68;
+    const floors = Math.floor(bh / 14);
+    state.buildings.push({
+      worldX: bx,
+      w: bw,
+      h: bh,
+      floors: floors,
+      color: Math.random() > 0.5 ? '#292524' : '#1c1917'
+    });
+    bx += bw + 18 + Math.random() * 35;
+  }
+}
+initCitySurface();
+
+// Gera matacões de rocha/granito naturais no subsolo
+for (let i = 0; i < 8; i++) {
+  state.boulders.push({
+    worldX: 480 + i * 260 + Math.random() * 120,
+    offsetY: (Math.random() - 0.5) * 75,
+    radius: 16 + Math.random() * 22,
+    cracked: 0
+  });
+}
+
+// Clique no subsolo injeta matacões de granito no caminho da roda de corte
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const clickX = e.clientX - rect.left;
+  const clickY = e.clientY - rect.top;
+  const tunnelCenterY = height * 0.62;
+  if (clickY > height * 0.25 && Math.abs(clickY - tunnelCenterY) < 110) {
+    state.boulders.push({
+      worldX: state.worldDistancePx + clickX,
+      offsetY: clickY - tunnelCenterY,
+      radius: 22 + Math.random() * 16,
+      cracked: 0
+    });
+  }
+});
+
+// ============================================================================
+// EXPORTAÇÃO CSV
+// ============================================================================
+function exportCSV() {
+  if (state.csvLogs.length === 0) return;
+
+  const headers = [
+    'Registro_ID',
+    'Timestamp_ISO',
+    'Tempo_Operacao_s',
+    'Avanco_Acumulado_m',
+    'Aneis_Concreto_Instalados',
+    'Rotacao_Roda_RPM',
+    'Empuxo_Cilindros_MN',
+    'Torque_Roda_MNm',
+    'Pressao_Camara_EPB_bar',
+    'Taxa_Penetracao_mm_min',
+    'Recalque_Superficie_mm',
+    'Temperatura_Frente_C',
+    'Formacao_Geologica'
+  ];
+
+  const csvRows = [headers.join(',')];
+  for (const row of state.csvLogs) {
+    csvRows.push([
+      row.id,
+      row.timestamp,
+      row.simTime,
+      row.advance,
+      row.rings,
+      row.rpm,
+      row.thrust,
+      row.torque,
+      row.epb,
+      row.penetration,
+      row.settlement,
+      row.temp,
+      `"${row.geology}"`
+    ].join(','));
+  }
+
+  const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `telemetria_tbm_tatuzao_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================================
+// CONTROLES DA INTERFACE
+// ============================================================================
+document.getElementById('ctrl-rpm').addEventListener('input', (e) => {
+  state.rpm = parseFloat(e.target.value);
+  document.getElementById('val-rpm').textContent = state.rpm.toFixed(1) + ' RPM';
+});
+document.getElementById('ctrl-thrust').addEventListener('input', (e) => {
+  state.thrustMN = parseFloat(e.target.value);
+  document.getElementById('val-thrust').textContent = state.thrustMN.toFixed(1) + ' MN';
+});
+document.getElementById('ctrl-epb').addEventListener('input', (e) => {
+  state.epbPressure = parseFloat(e.target.value);
+  document.getElementById('val-epb').textContent = state.epbPressure.toFixed(1) + ' bar';
+});
+document.getElementById('btn-audio').addEventListener('click', (e) => {
+  const on = audio.toggle();
+  e.target.textContent = on ? 'Áudio TBM: ON' : 'Áudio TBM: OFF';
+  e.target.classList.toggle('active', on);
+});
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  state.paused = !state.paused;
+  e.target.textContent = state.paused ? 'Continuar' : 'Pausar';
+});
+document.getElementById('btn-csv').addEventListener('click', exportCSV);
+
+// ============================================================================
+// CÁLCULO GEOTÉCNICO EM TEMPO REAL
+// ============================================================================
+function evaluateGeology(headWorldX) {
+  const n1 = Noise.fbm(headWorldX * 0.0015, 4);
+  const n2 = Noise.fbm(headWorldX * 0.005 + 30, 3);
+  let hardness = Math.max(0.15, Math.min(0.95, 0.48 + n1 * 0.55 + n2 * 0.15));
+
+  // Verifica se a roda de corte está triturando algum matacão de granito
+  let hittingBoulder = false;
+  for (let i = state.boulders.length - 1; i >= 0; i--) {
+    const b = state.boulders[i];
+    const dist = Math.abs(b.worldX - headWorldX);
+    if (dist < b.radius + 18) {
+      hardness = Math.min(1.0, hardness + 0.38);
+      hittingBoulder = true;
+      b.cracked += 0.025 * state.rpm;
+      if (b.cracked >= 1) {
+        state.boulders.splice(i, 1);
+      }
+    } else if (b.worldX < headWorldX - 80) {
+      // Reposiciona matacões já passados mais à frente no subsolo
+      b.worldX = headWorldX + width + 180 + Math.random() * 250;
+      b.offsetY = (Math.random() - 0.5) * 75;
+      b.cracked = 0;
+    }
+  }
+
+  let label = 'Sedimentos Terciários (Argila/Areia)';
+  if (hittingBoulder) label = 'Matacão de Granito / Gnaisse Fraturado';
+  else if (hardness > 0.68) label = 'Embasamento Cristalino (Gnaisse Alterado)';
+  else if (hardness < 0.32) label = 'Aluvião Saturado / Areia Fina';
+
+  // Fórmulas físicas simplificadas de TBM EPB
+  const torque = (state.thrustMN * 0.28) * (0.6 + hardness * 1.1) + (state.epbPressure * 1.4) + (Math.random() - 0.5) * 0.4;
+  const penetration = Math.max(8, ((state.thrustMN * 1.65) / (0.45 + hardness * 1.35)) * (state.rpm / 2.2));
+  // Recalque na superfície (diferença entre pressão de suporte EPB e pressão hidrostática natural ~2.3 bar)
+  const pressureDiff = state.epbPressure - (2.1 + hardness * 0.4);
+  const settlement = (pressureDiff * 2.4) + (Math.random() - 0.5) * 0.15;
+  const temp = 32 + (torque * 0.65) + (state.rpm * 2.1);
+
+  state.currentHardness = hardness;
+  state.currentTorque = torque;
+  state.currentPenetration = penetration;
+  state.currentSettlement = settlement;
+  state.currentTemp = temp;
+  state.terrainLabel = label;
+}
+
+// ============================================================================
+// RENDERIZAÇÃO GRÁFICA (SUPERFÍCIE URBANA, ESTRATOS, TÚNEL E TATUZÃO)
+// ============================================================================
+function drawSurfaceAndCity() {
+  const groundY = height * 0.22;
+
+  // Céu noturno/crepuscular urbano de São Paulo
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+  skyGrad.addColorStop(0, '#090d16');
+  skyGrad.addColorStop(1, '#1e293b');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, width, groundY);
+
+  // Prédios da superfície deslizando conforme o avanço
+  state.buildings.forEach(b => {
+    const sx = (b.worldX - state.worldDistancePx * 0.45) % 2200;
+    const drawX = sx < -100 ? sx + 2200 : sx;
+    if (drawX < width + 100) {
+      // Simula leve deformação vertical pelo recalque do solo
+      const localDeflection = Math.abs(drawX - width * 0.55) < 90 ? -state.currentSettlement * 0.4 : 0;
+      const by = groundY - b.h + localDeflection;
+
+      ctx.fillStyle = b.color;
+      ctx.strokeStyle = '#44403c';
+      ctx.lineWidth = 1;
+      ctx.fillRect(drawX, by, b.w, b.h);
+      ctx.strokeRect(drawX, by, b.w, b.h);
+
+      // Janelas iluminadas
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
+      for (let f = 1; f < b.floors; f++) {
+        for (let wx = drawX + 7; wx < drawX + b.w - 10; wx += 12) {
+          if ((f + Math.floor(wx)) % 3 !== 0) {
+            ctx.fillRect(wx, by + f * 13, 6, 7);
+          }
+        }
+      }
+    }
+  });
+
+  // Asfalto da avenida na superfície com curva de subsidência (recalque)
+  ctx.strokeStyle = '#57534e';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let x = 0; x <= width; x += 10) {
+    const distFromFace = (x - width * 0.54) / 75;
+    const trough = Math.exp(-distFromFace * distFromFace) * (-state.currentSettlement * 0.65);
+    const y = groundY + trough;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Postes de iluminação na avenida
+  ctx.strokeStyle = '#78716c';
+  ctx.lineWidth = 1.5;
+  for (let px = 0; px <= width + 120; px += 120) {
+    const sx = ((px - state.worldDistancePx * 0.45) % (width + 120) + (width + 120)) % (width + 120) - 40;
+    ctx.beginPath();
+    ctx.moveTo(sx, groundY);
+    ctx.lineTo(sx, groundY - 22);
+    ctx.lineTo(sx + 6, groundY - 24);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+    ctx.beginPath();
+    ctx.arc(sx + 6, groundY - 12, 14, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawSubsoilLayers() {
+  const groundY = height * 0.22;
+
+  // Fundo base do subsolo
+  const soilGrad = ctx.createLinearGradient(0, groundY, 0, height);
+  soilGrad.addColorStop(0, '#291d16');
+  soilGrad.addColorStop(0.45, '#1c1512');
+  soilGrad.addColorStop(1, '#0f0c0a');
+  ctx.fillStyle = soilGrad;
+  ctx.fillRect(0, groundY, width, height - groundY);
+
+  // Camadas geológicas onduladas (Aterro, Argila Porosa, Formação São Paulo, Embasamento)
+  const strata = [
+    { base: height * 0.33, amp: 10, freq: 0.002, color: 'rgba(120, 53, 15, 0.25)' },
+    { base: height * 0.48, amp: 16, freq: 0.0018, color: 'rgba(68, 64, 60, 0.35)' },
+    { base: height * 0.78, amp: 20, freq: 0.0015, color: 'rgba(28, 25, 23, 0.7)' }
+  ];
+
+  strata.forEach((layer, idx) => {
+    ctx.fillStyle = layer.color;
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    for (let x = 0; x <= width + 10; x += 10) {
+      const wx = state.worldDistancePx + x;
+      const y = layer.base + Noise.fbm(wx * layer.freq + idx * 10, 3) * layer.amp * 2;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(width, height);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // Desenha matacões de granito no subsolo
+  const tunnelCenterY = height * 0.62;
+  state.boulders.forEach(b => {
+    const sx = b.worldX - state.worldDistancePx;
+    const sy = tunnelCenterY + b.offsetY;
+    if (sx > -60 && sx < width + 60) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.fillStyle = '#57534e';
+      ctx.strokeStyle = '#a8a29e';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+        const r = b.radius * (0.85 + Math.sin(a * 3 + b.worldX) * 0.15);
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (a === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Rachaduras quando a roda de corte está triturando o matacão
+      if (b.cracked > 0) {
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-b.radius * 0.5, -b.radius * 0.3);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(b.radius * 0.4, b.radius * 0.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  });
+}
+
+function drawTunnelAndTBM() {
+  const tunnelY = height * 0.62;
+  const tunnelRadius = 56; // Representa Ø 10,60m em escala
+  const headX = width * 0.56;
+  const shieldLength = 155;
+  const shieldRearX = headX - shieldLength;
+
+  // 1. TÚNEL JÁ ESCAVADO E REVESTIDO COM ADUELAS DE CONCRETO (À ESQUERDA)
+  const tunnelGrad = ctx.createLinearGradient(0, tunnelY - tunnelRadius, 0, tunnelY + tunnelRadius);
+  tunnelGrad.addColorStop(0, '#1c1917');
+  tunnelGrad.addColorStop(0.5, '#292524');
+  tunnelGrad.addColorStop(1, '#0c0a09');
+
+  ctx.fillStyle = tunnelGrad;
+  ctx.fillRect(0, tunnelY - tunnelRadius, shieldRearX + 10, tunnelRadius * 2);
+
+  // Juntas dos anéis de aduelas pré-moldadas (1 anel a cada 38px)
+  const ringSpacing = 38;
+  const ringOffset = state.worldDistancePx % ringSpacing;
+  ctx.strokeStyle = '#57534e';
+  ctx.lineWidth = 1.5;
+  for (let rx = shieldRearX - ringOffset; rx > -ringSpacing; rx -= ringSpacing) {
+    ctx.beginPath();
+    ctx.moveTo(rx, tunnelY - tunnelRadius);
+    ctx.lineTo(rx, tunnelY + tunnelRadius);
+    ctx.stroke();
+
+    // Parafusos/juntas longitudinais das aduelas
+    ctx.strokeStyle = 'rgba(168, 162, 158, 0.25)';
+    ctx.beginPath();
+    ctx.moveTo(rx - ringSpacing, tunnelY - tunnelRadius * 0.45);
+    ctx.lineTo(rx, tunnelY - tunnelRadius * 0.45);
+    ctx.moveTo(rx - ringSpacing, tunnelY + tunnelRadius * 0.45);
+    ctx.lineTo(rx, tunnelY + tunnelRadius * 0.45);
+    ctx.stroke();
+    ctx.strokeStyle = '#57534e';
+
+    // Luminárias de serviço no teto do túnel
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(rx - ringSpacing * 0.5 - 4, tunnelY - tunnelRadius + 4, 8, 3);
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.08)';
+    ctx.beginPath();
+    ctx.moveTo(rx - ringSpacing * 0.5, tunnelY - tunnelRadius + 7);
+    ctx.lineTo(rx - ringSpacing * 0.5 - 22, tunnelY + tunnelRadius);
+    ctx.lineTo(rx - ringSpacing * 0.5 + 22, tunnelY + tunnelRadius);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Injeção de Grout (argamassa de preenchimento) na cauda da couraça
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+  ctx.fillRect(shieldRearX - 12, tunnelY - tunnelRadius - 3, 18, 4);
+  ctx.fillRect(shieldRearX - 12, tunnelY + tunnelRadius - 1, 18, 4);
+
+  // 2. BACKUP GANTRY (TREM DE APOIO ATRÁS DA COURAÇA)
+  ctx.fillStyle = '#3f3a36';
+  ctx.fillRect(20, tunnelY + 12, shieldRearX - 25, 22);
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(20, tunnelY + 12, shieldRearX - 25, 22);
+
+  // Esteira transportadora de terra (Conveyor Belt) saindo da rosca sem-fim até o fundo do túnel
+  ctx.strokeStyle = '#a8a29e';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(headX - 35, tunnelY + 18);
+  ctx.lineTo(shieldRearX - 10, tunnelY - 6);
+  ctx.lineTo(0, tunnelY - 6);
+  ctx.stroke();
+
+  // Torrões de terra escavada viajando na esteira transportadora
+  if (!state.paused && Math.random() < 0.45) {
+    state.muckChunks.push({
+      x: shieldRearX - 10,
+      y: tunnelY - 9,
+      size: 2.5 + Math.random() * 2.5
+    });
+  }
+  ctx.fillStyle = '#78350f';
+  for (let i = state.muckChunks.length - 1; i >= 0; i--) {
+    const mc = state.muckChunks[i];
+    if (!state.paused) mc.x -= (1.5 + state.rpm * 0.6);
+    if (mc.x < 0) {
+      state.muckChunks.splice(i, 1);
+    } else {
+      ctx.beginPath();
+      ctx.arc(mc.x, mc.y, mc.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 3. COURAÇA METÁLICA DO TATUZÃO (SHIELD)
+  const vibY = state.paused ? 0 : Math.sin(state.time * 45) * (state.currentHardness * 1.4);
+  ctx.save();
+  ctx.translate(0, vibY);
+
+  // Corpo cilíndrico da couraça
+  const shieldGrad = ctx.createLinearGradient(0, tunnelY - tunnelRadius, 0, tunnelY + tunnelRadius);
+  shieldGrad.addColorStop(0, '#57534e');
+  shieldGrad.addColorStop(0.3, '#d6d3d1');
+  shieldGrad.addColorStop(0.7, '#78716c');
+  shieldGrad.addColorStop(1, '#292524');
+
+  ctx.fillStyle = shieldGrad;
+  ctx.fillRect(shieldRearX, tunnelY - tunnelRadius + 1, shieldLength - 14, (tunnelRadius - 1) * 2);
+  ctx.strokeStyle = '#1c1917';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(shieldRearX, tunnelY - tunnelRadius + 1, shieldLength - 14, (tunnelRadius - 1) * 2);
+
+  // Faixa de identificação laranja/amarela típica dos Tatuzões de SP
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(shieldRearX + 20, tunnelY - 14, shieldLength - 55, 28);
+  ctx.fillStyle = '#0c0a09';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText('TBM EPB-01 // METRÔ SP', shieldRearX + 26, tunnelY + 3);
+
+  // Cilindros hidráulicos de empuxo (Thrust Jacks) apoiados no último anel de concreto
+  const jackStroke = 8 + Math.sin(state.time * 3) * 3;
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(shieldRearX - jackStroke, tunnelY - tunnelRadius + 8, jackStroke + 12, 6);
+  ctx.fillRect(shieldRearX - jackStroke, tunnelY + tunnelRadius - 14, jackStroke + 12, 6);
+
+  // Rosca sem-fim inclinada (Screw Conveyor) extraindo solo da câmara EPB
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(headX - 24, tunnelY + 28);
+  ctx.lineTo(shieldRearX + 25, tunnelY - 4);
+  ctx.stroke();
+
+  // 4. RODA DE CORTE GIRATÓRIA (CUTTERHEAD) NA FRENTE DE ESCAVAÇÃO
+  const cutterX = headX - 6;
+  ctx.fillStyle = '#1c1917';
+  ctx.fillRect(cutterX - 8, tunnelY - tunnelRadius, 14, tunnelRadius * 2);
+
+  // Braços e discos de corte animados pela rotação (RPM)
+  const spokes = 6;
+  for (let s = 0; s < spokes; s++) {
+    const a = state.cutterAngle + (s * Math.PI * 2) / spokes;
+    const py = tunnelY + Math.sin(a) * (tunnelRadius - 4);
+    const depthScale = Math.cos(a); // Simula perspectiva 3D da roda girando
+
+    ctx.fillStyle = depthScale > 0 ? '#fbbf24' : '#92400e';
+    ctx.beginPath();
+    ctx.arc(cutterX + 5, py, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dentes / Discos cortadores de rocha
+    ctx.fillStyle = '#e7e5e4';
+    ctx.fillRect(cutterX + 7, py - 2, 4, 4);
+  }
+
+  // Faíscas e detritos na frente de corte quando encontra rocha dura
+  if (!state.paused && state.currentHardness > 0.55 && Math.random() < 0.65) {
+    for (let d = 0; d < 3; d++) {
+      state.debris.push({
+        x: cutterX + 8,
+        y: tunnelY + (Math.random() - 0.5) * (tunnelRadius * 1.8),
+        vx: (Math.random() - 0.2) * 2.5,
+        vy: (Math.random() - 0.5) * 3,
+        life: 1.0,
+        isSpark: state.currentHardness > 0.72
+      });
+    }
+  }
+
+  ctx.restore();
+
+  // Desenha detritos e faíscas na interface solo-roda de corte
+  for (let i = state.debris.length - 1; i >= 0; i--) {
+    const p = state.debris[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= 0.06;
+    if (p.life <= 0) {
+      state.debris.splice(i, 1);
+    } else {
+      ctx.fillStyle = p.isSpark ? `rgba(251, 191, 36, ${p.life})` : `rgba(168, 162, 158, ${p.life})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.isSpark ? 2.2 : 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Indicador de cota/profundidade do eixo do túnel (-28m sob a superfície)
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(headX, height * 0.22);
+  ctx.lineTo(headX, tunnelY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = 'rgba(12, 10, 9, 0.85)';
+  ctx.fillRect(headX + 8, (height * 0.22 + tunnelY) * 0.5 - 10, 96, 20);
+  ctx.strokeStyle = '#f59e0b';
+  ctx.strokeRect(headX + 8, (height * 0.22 + tunnelY) * 0.5 - 10, 96, 20);
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText('Cota: -28,4 m', headX + 14, (height * 0.22 + tunnelY) * 0.5 + 3);
+}
+
+// ============================================================================
+// TELEMETRIA E GRÁFICOS SVG EM TEMPO REAL
+// ============================================================================
+function updateTelemetry() {
+  const rings = Math.floor(state.advanceMeters / 1.5);
+  document.getElementById('hud-advance').textContent = state.advanceMeters.toFixed(2) + ' m';
+  document.getElementById('hud-rings').textContent = `Anéis Instalados: ${rings} (1,50m/anel)`;
+  document.getElementById('hud-torque').textContent = state.currentTorque.toFixed(1) + ' MN·m';
+  document.getElementById('hud-penetration').textContent = `Penetração: ${state.currentPenetration.toFixed(0)} mm/min`;
+
+  const sign = state.currentSettlement > 0 ? '+' : '';
+  document.getElementById('hud-settlement').textContent = sign + state.currentSettlement.toFixed(1) + ' mm';
+  document.getElementById('hud-temp').textContent = state.currentTemp.toFixed(1) + ' °C';
+  document.getElementById('badge-geology').textContent = state.terrainLabel;
+
+  renderGeotechChart();
+  renderVibrationChart();
+}
+
+function renderGeotechChart() {
+  const svg = document.getElementById('geotech-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 320;
+  const h = rect.height || 170;
+
+  if (state.history.length < 2) return;
+
+  let torquePath = '';
+  let thrustPath = '';
+
+  state.history.forEach((pt, idx) => {
+    const x = (idx / (state.maxHistory - 1)) * w;
+    const yTorque = h - Math.min(h - 6, (pt.torque / 35) * h);
+    const yThrust = h - Math.min(h - 6, (pt.thrust / 60) * h);
+
+    if (idx === 0) {
+      torquePath += `M ${x.toFixed(1)} ${yTorque.toFixed(1)} `;
+      thrustPath += `M ${x.toFixed(1)} ${yThrust.toFixed(1)} `;
+    } else {
+      torquePath += `L ${x.toFixed(1)} ${yTorque.toFixed(1)} `;
+      thrustPath += `L ${x.toFixed(1)} ${yThrust.toFixed(1)} `;
+    }
+  });
+
+  svg.innerHTML = `
+    <line x1="0" y1="${h * 0.33}" x2="${w}" y2="${h * 0.33}" stroke="#3f3a36" stroke-dasharray="3,3" />
+    <line x1="0" y1="${h * 0.66}" x2="${w}" y2="${h * 0.66}" stroke="#3f3a36" stroke-dasharray="3,3" />
+    <path d="${thrustPath}" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,2" />
+    <path d="${torquePath}" fill="none" stroke="#f59e0b" stroke-width="2.2" />
+    <text x="6" y="14" fill="#f59e0b" font-size="10">Torque (MN·m)</text>
+    <text x="105" y="14" fill="#38bdf8" font-size="10">Empuxo (MN)</text>
+  `;
+}
+
+function renderVibrationChart() {
+  const svg = document.getElementById('vibration-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 320;
+  const h = rect.height || 110;
+
+  const bins = 55;
+  let pathD = `M 0 ${h} `;
+  for (let i = 0; i <= bins; i++) {
+    const freqNorm = i / bins;
+    const x = freqNorm * w;
+
+    // Pico na frequência de passagem das pás da roda de corte + harmônicos de rocha
+    const bladePass = Math.exp(-Math.pow((freqNorm - 0.25) / 0.08, 2)) * (45 + state.rpm * 10);
+    const rockHarmonic = Math.exp(-Math.pow((freqNorm - 0.68) / 0.12, 2)) * (state.currentHardness * 85);
+    const noise = Math.random() * (10 + state.currentHardness * 20);
+    const amp = bladePass + rockHarmonic + noise;
+
+    const y = h - Math.min(h - 4, (amp / 120) * h);
+    pathD += `L ${x.toFixed(1)} ${y.toFixed(1)} `;
+  }
+  pathD += `L ${w} ${h} Z`;
+
+  svg.innerHTML = `
+    <line x1="0" y1="${h * 0.5}" x2="${w}" y2="${h * 0.5}" stroke="#3f3a36" stroke-dasharray="2,2" />
+    <path d="${pathD}" fill="rgba(56, 189, 248, 0.22)" stroke="#38bdf8" stroke-width="1.5" />
+  `;
+}
+
+// ============================================================================
+// LOOP PRINCIPAL DE ANIMAÇÃO (60 FPS)
+// ============================================================================
+let lastFrame = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (!state.paused) {
+    state.time += dt;
+    const headX = width * 0.56;
+    evaluateGeology(state.worldDistancePx + headX);
+
+    // Velocidade linear proporcional à penetração geotécnica real
+    const speedPxPerSec = (state.currentPenetration / 35) * 26;
+    state.worldDistancePx += speedPxPerSec * dt;
+    state.advanceMeters += (state.currentPenetration / 1000) * (dt * 12);
+    state.cutterAngle += (state.rpm * Math.PI * 2 / 60) * dt * 18;
+
+    audio.updateModulation(state.rpm, state.currentHardness, false);
+
+    ctx.clearRect(0, 0, width, height);
+    drawSurfaceAndCity();
+    drawSubsoilLayers();
+    drawTunnelAndTBM();
+
+    // Registra histórico e linha CSV a cada 0.25s
+    if (state.time - state.lastLogTime >= 0.25) {
+      state.lastLogTime = state.time;
+
+      state.history.push({
+        torque: state.currentTorque,
+        thrust: state.thrustMN
+      });
+      if (state.history.length > state.maxHistory) {
+        state.history.shift();
+      }
+
+      state.csvLogs.push({
+        id: state.csvLogs.length + 1,
+        timestamp: new Date().toISOString(),
+        simTime: state.time.toFixed(2),
+        advance: state.advanceMeters.toFixed(2),
+        rings: Math.floor(state.advanceMeters / 1.5),
+        rpm: state.rpm.toFixed(1),
+        thrust: state.thrustMN.toFixed(1),
+        torque: state.currentTorque.toFixed(2),
+        epb: state.epbPressure.toFixed(1),
+        penetration: state.currentPenetration.toFixed(1),
+        settlement: state.currentSettlement.toFixed(2),
+        temp: state.currentTemp.toFixed(1),
+        geology: state.terrainLabel
+      });
+      document.getElementById('btn-csv').textContent = `Baixar CSV (${state.csvLogs.length})`;
+    }
+
+    if (Math.floor(state.time * 15) % 2 === 0) {
+      updateTelemetry();
+    }
+  } else {
+    audio.updateModulation(0, 0, true);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

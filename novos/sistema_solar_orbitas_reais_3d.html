@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Astrofísica 3D: Sistema Solar Interativo com Órbitas Keplerianas Reais (p5.js)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      background-color: #02040a;
+      color: #e2e8f0;
+      overflow: hidden;
+      user-select: none;
+    }
+    #ui-container {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 10;
+      background: rgba(8, 12, 24, 0.88);
+      backdrop-filter: blur(14px);
+      padding: 18px 20px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      max-width: 440px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.85);
+    }
+    h1 {
+      font-size: 1.15rem;
+      margin-bottom: 12px;
+      color: #f8fafc;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .btn-group {
+      display: flex;
+      gap: 7px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      padding: 7px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.81rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+    button:hover {
+      background: #334155;
+      color: #ffffff;
+    }
+    button.active {
+      background: #d97706;
+      color: #ffffff;
+      border-color: #fbbf24;
+      box-shadow: 0 0 14px rgba(217, 119, 6, 0.55);
+    }
+    button.action-btn {
+      background: #0f172a;
+      border-color: #475569;
+    }
+    button.action-btn:hover {
+      border-color: #94a3b8;
+    }
+    button.action-btn.toggled {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 10px 0;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 7px 10px;
+      border-radius: 6px;
+    }
+    input[type="range"] {
+      flex: 1;
+      accent-color: #fbbf24;
+      cursor: pointer;
+    }
+    #info-panel {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.83rem;
+      line-height: 1.45;
+      color: #94a3b8;
+    }
+    #info-panel strong {
+      color: #f1f5f9;
+    }
+    .planet-selector {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-top: 10px;
+    }
+    .planet-btn {
+      padding: 5px 4px;
+      font-size: 0.74rem;
+      text-align: center;
+      background: rgba(15, 23, 42, 0.85);
+    }
+    .planet-btn.selected {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    /* Painel de Telemetria Orbital (Leis de Kepler) */
+    #telemetry-panel {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 10;
+      background: rgba(6, 10, 20, 0.88);
+      backdrop-filter: blur(12px);
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.8);
+      width: 340px;
+    }
+    .telemetry-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-family: monospace;
+      font-size: 0.8rem;
+    }
+    .telemetry-title {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    #sim-date-badge {
+      color: #fbbf24;
+      font-weight: bold;
+    }
+    .kepler-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.45);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.75rem;
+      color: #38bdf8;
+      margin-bottom: 8px;
+    }
+    #kepler-canvas {
+      display: block;
+      width: 100%;
+      height: 105px;
+      border-radius: 6px;
+      background: #03050c;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .telemetry-footer {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-family: monospace;
+      font-size: 0.71rem;
+      color: #94a3b8;
+    }
+    /* Rótulos 3D flutuantes */
+    #labels-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 5;
+    }
+    .body-label {
+      position: absolute;
+      transform: translate(10px, -50%);
+      background: rgba(6, 10, 20, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.7rem;
+      color: #f8fafc;
+      white-space: nowrap;
+      transition: opacity 0.15s;
+    }
+    #instructions {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 12, 24, 0.82);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 10;
+    }
+    @media (max-width: 840px) {
+      #telemetry-panel {
+        top: auto;
+        bottom: 52px;
+        right: 20px;
+        width: 285px;
+      }
+      #kepler-canvas {
+        height: 80px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="labels-layer"></div>
+
+  <div id="ui-container">
+    <h1>Sistema Solar 3D • Órbitas Keplerianas Reais</h1>
+    
+    <div class="btn-group">
+      <button id="btn-all" class="active" onclick="setCameraPreset('all')">1. Sistema Completo</button>
+      <button id="btn-inner" onclick="setCameraPreset('inner')">2. Planetas Rochosos</button>
+      <button id="btn-top" onclick="setCameraPreset('top')">3. Plano Eclíptico (Topo)</button>
+    </div>
+
+    <div class="btn-group">
+      <button id="btn-sound" class="action-btn" onclick="toggleSound()">🔇 Música das Esferas</button>
+      <button id="btn-orbits" class="action-btn toggled" onclick="toggleOrbits()">🪐 Órbitas Elípticas</button>
+      <button id="btn-labels" class="action-btn toggled" onclick="toggleLabels()">🏷️ Rótulos</button>
+    </div>
+
+    <div class="slider-row">
+      <span>Velocidade Orbital:</span>
+      <input type="range" id="speed-slider" min="0" max="5" step="0.1" value="1.2" oninput="updateSpeed(this.value)">
+      <span id="speed-val" style="font-family:monospace; color:#fbbf24;">1.2x</span>
+    </div>
+
+    <div id="info-panel">
+      <div id="planet-desc">
+        <strong>Sistema Solar (Mecânica Celeste):</strong> Órbitas elípticas calculadas pela <strong>Equação de Kepler</strong> com excentricidades reais (e), inclinações orbitais reais (i) em relação à eclíptica e velocidades que aceleram no periélio.
+      </div>
+      <div class="planet-selector">
+        <button class="planet-btn selected" onclick="selectPlanet('earth', this)">🌍 Terra</button>
+        <button class="planet-btn" onclick="selectPlanet('mercury', this)">☿ Mercúrio</button>
+        <button class="planet-btn" onclick="selectPlanet('venus', this)">♀ Vênus</button>
+        <button class="planet-btn" onclick="selectPlanet('mars', this)">♂ Marte</button>
+        <button class="planet-btn" onclick="selectPlanet('jupiter', this)">♃ Júpiter</button>
+        <button class="planet-btn" onclick="selectPlanet('saturn', this)">♄ Saturno</button>
+        <button class="planet-btn" onclick="selectPlanet('uranus', this)">♅ Urano</button>
+        <button class="planet-btn" onclick="selectPlanet('neptune', this)">♆ Netuno</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Painel de Telemetria Orbital (Leis de Kepler em Tempo Real) -->
+  <div id="telemetry-panel">
+    <div class="telemetry-header">
+      <span class="telemetry-title" id="selected-planet-title">TELEMETRIA • TERRA</span>
+      <span id="sim-date-badge">Ano: 2026.0</span>
+    </div>
+    <div class="kepler-stats">
+      <span id="stat-dist">Distância: 1.00 UA</span>
+      <span id="stat-vel">Velocidade: 29.8 km/s</span>
+      <span id="stat-ecc">Excentricidade: 0.017</span>
+      <span id="stat-inc">Inclinação: 0.00°</span>
+    </div>
+    <canvas id="kepler-canvas" width="308" height="105"></canvas>
+    <div class="telemetry-footer">
+      <span id="stat-period">Período: 365.25 dias</span>
+      <span id="stat-moons">Luas: Lua</span>
+    </div>
+  </div>
+
+  <div id="instructions">
+    Interação 3D: Arraste com o botão esquerdo para girar • Scroll para zoom • Botão direito para mover
+  </div>
+
+  <script>
+    let timeScale = 1.2;
+    let simDays = 0; // Dias terrestres decorridos a partir de 2026.0
+    let showOrbits = true;
+    let showLabels = true;
+    let selectedPlanetId = 'earth';
+
+    let soundEnabled = false;
+    let audioCtx = null;
+    let planetOscs = [];
+    let masterGain = null;
+
+    // Câmera suave
+    let targetRotX = -0.45;
+    let targetRotY = 0.25;
+    let targetZoom = 1.0;
+    let currentRotX = -0.45;
+    let currentRotY = 0.25;
+    let currentZoom = 1.0;
+
+    // Telemetria 2D
+    let kepCanvas, kepCtx;
+    let velHistory = [];
+    const VEL_POINTS = 220;
+
+    // Elementos de cena
+    let bgStars = [];
+    let asteroidBelt = [];
+    let kuiperBelt = [];
+    let labelElements = {};
+
+    // Parâmetros Orbitais Reais dos 8 Planetas + Plutão (Planeta Anão)
+    // aAU: Semieixo maior real em Unidades Astronômicas (UA)
+    // e: Excentricidade orbital real
+    // incDeg: Inclinação orbital real em graus em relação à eclíptica
+    // periodDays: Período sideral real em dias terrestres
+    // radius: Raio visual equilibrado para visualização 3D clara
+    const solarBodies = [
+      {
+        id: 'mercury', name: 'Mercúrio', aAU: 0.387, e: 0.2056, incDeg: 7.00, periodDays: 87.97,
+        meanVel: 47.36, radius: 5.2, color: [168, 162, 158], M0: 3.05, moons: 'Nenhuma',
+        desc: '<strong>Mercúrio:</strong> Possui a órbita mais excêntrica (e = 0,206) e inclinada (7°) entre os planetas principais, acelerando de 38,9 km/s no afélio até 59,0 km/s no periélio.'
+      },
+      {
+        id: 'venus', name: 'Vênus', aAU: 0.723, e: 0.0068, incDeg: 3.39, periodDays: 224.70,
+        meanVel: 35.02, radius: 7.6, color: [245, 208, 138], M0: 0.88, moons: 'Nenhuma',
+        desc: '<strong>Vênus:</strong> Apresenta a órbita mais circular de todo o Sistema Solar (e = 0,0068) e rotação retrógrada sob uma densa atmosfera de CO₂.'
+      },
+      {
+        id: 'earth', name: 'Terra', aAU: 1.000, e: 0.0167, incDeg: 0.00, periodDays: 365.256,
+        meanVel: 29.78, radius: 8.0, color: [56, 152, 236], M0: 1.75, moons: '1 (Lua)', hasMoon: true,
+        desc: '<strong>Terra:</strong> Define o plano de referência da eclíptica (i = 0,00°) e a Unidade Astronômica (1 UA = 149,6 milhões de km), orbitando o Sol a 29,78 km/s.'
+      },
+      {
+        id: 'mars', name: 'Marte', aAU: 1.524, e: 0.0934, incDeg: 1.85, periodDays: 686.98,
+        meanVel: 24.07, radius: 6.4, color: [226, 98, 62], M0: 0.34, moons: '2 (Fobos, Deimos)',
+        desc: '<strong>Marte:</strong> Sua acentuada excentricidade orbital (e = 0,093) foi a chave utilizada por Johannes Kepler em 1609 para descobrir que as órbitas planetárias são elípticas.'
+      },
+      {
+        id: 'jupiter', name: 'Júpiter', aAU: 5.203, e: 0.0489, incDeg: 1.30, periodDays: 4332.59,
+        meanVel: 13.07, radius: 18.5, color: [217, 178, 130], M0: 0.60, moons: '95 (Io, Europa, Ganimedes, Calisto)', hasGalilean: true,
+        desc: '<strong>Júpiter:</strong> Gigante gasoso que concentra mais de 70% de toda a massa planetária do Sistema Solar, acompanhado pelas quatro luas galileanas.'
+      },
+      {
+        id: 'saturn', name: 'Saturno', aAU: 9.537, e: 0.0565, incDeg: 2.49, periodDays: 10759.22,
+        meanVel: 9.68, radius: 15.5, color: [236, 212, 152], M0: 5.54, moons: '146 (Titã, Encélado...)', hasRings: true,
+        desc: '<strong>Saturno:</strong> Rodeado por um extenso sistema de anéis de gelo e rocha inclinados em 26,7°, leva 29,4 anos terrestres para completar uma translação.'
+      },
+      {
+        id: 'uranus', name: 'Urano', aAU: 19.191, e: 0.0463, incDeg: 0.77, periodDays: 30688.5,
+        meanVel: 6.80, radius: 11.5, color: [125, 211, 225], M0: 2.48, moons: '28 (Titânia, Oberon...)',
+        desc: '<strong>Urano:</strong> Gigante de gelo rico em metano que orbita o Sol a 19,2 UA com eixo de rotação inclinado em 97,8° (praticamente deitado sobre sua órbita).'
+      },
+      {
+        id: 'neptune', name: 'Netuno', aAU: 30.069, e: 0.0095, incDeg: 1.77, periodDays: 60195.0,
+        meanVel: 5.43, radius: 11.2, color: [65, 115, 235], M0: 5.32, moons: '16 (Tritão...)',
+        desc: '<strong>Netuno:</strong> O planeta mais distante do Sol (30,07 UA), levando 164,8 anos terrestres para completar uma única revolução orbital.'
+      },
+      {
+        id: 'pluto', name: 'Plutão (Anão)', aAU: 39.482, e: 0.2488, incDeg: 17.16, periodDays: 90560.0,
+        meanVel: 4.67, radius: 4.2, color: [200, 180, 165], M0: 4.10, moons: '5 (Caronte...)', isDwarf: true,
+        desc: '<strong>Plutão (Planeta Anão — Cinturão de Kuiper):</strong> Destaca-se pela grande inclinação orbital de 17,16° fora do plano da eclíptica e excentricidade de 0,249.'
+      }
+    ];
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight, WEBGL);
+      initTelemetry();
+      initLabels();
+      initSpaceEnvironment();
+    }
+
+    function initTelemetry() {
+      kepCanvas = document.getElementById('kepler-canvas');
+      kepCtx = kepCanvas.getContext('2d');
+      velHistory = new Array(VEL_POINTS).fill(29.8);
+    }
+
+    function initLabels() {
+      const layer = document.getElementById('labels-layer');
+      layer.innerHTML = '';
+
+      // Rótulo do Sol
+      const sunDiv = document.createElement('div');
+      sunDiv.className = 'body-label';
+      sunDiv.style.color = '#fde047';
+      sunDiv.innerHTML = '☀ Sol (1,00 M☉)';
+      layer.appendChild(sunDiv);
+      labelElements['sun'] = sunDiv;
+
+      solarBodies.forEach(b => {
+        const div = document.createElement('div');
+        div.className = 'body-label';
+        div.innerHTML = `${b.name}`;
+        layer.appendChild(div);
+        labelElements[b.id] = div;
+      });
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+    }
+
+    function setCameraPreset(preset) {
+      document.querySelectorAll('.btn-group button').forEach(b => {
+        if (!b.classList.contains('action-btn')) b.classList.remove('active');
+      });
+      document.getElementById('btn-' + preset).classList.add('active');
+
+      if (preset === 'all') {
+        targetRotX = -0.45;
+        targetRotY = 0.25;
+        targetZoom = 1.0;
+      } else if (preset === 'inner') {
+        targetRotX = -0.42;
+        targetRotY = 0.15;
+        targetZoom = 2.65;
+      } else if (preset === 'top') {
+        targetRotX = -1.48; // Vista quase perpendicular ao plano da eclíptica
+        targetRotY = 0.0;
+        targetZoom = 1.05;
+      }
+    }
+
+    function updateSpeed(val) {
+      timeScale = parseFloat(val);
+      document.getElementById('speed-val').innerText = `${timeScale.toFixed(1)}x`;
+    }
+
+    function toggleOrbits() {
+      showOrbits = !showOrbits;
+      document.getElementById('btn-orbits').classList.toggle('toggled', showOrbits);
+    }
+
+    function toggleLabels() {
+      showLabels = !showLabels;
+      document.getElementById('btn-labels').classList.toggle('toggled', showLabels);
+      document.getElementById('labels-layer').style.display = showLabels ? 'block' : 'none';
+    }
+
+    function selectPlanet(id, btnEl) {
+      selectedPlanetId = id;
+      document.querySelectorAll('.planet-btn').forEach(b => b.classList.remove('selected'));
+      if (btnEl) btnEl.classList.add('selected');
+
+      let body = solarBodies.find(b => b.id === id);
+      if (body) {
+        document.getElementById('planet-desc').innerHTML = body.desc;
+        document.getElementById('selected-planet-title').innerText = `TELEMETRIA • ${body.name.toUpperCase()}`;
+        document.getElementById('stat-ecc').innerText = `Excentricidade: ${body.e.toFixed(3)}`;
+        document.getElementById('stat-inc').innerText = `Inclinação: ${body.incDeg.toFixed(2)}°`;
+        document.getElementById('stat-period').innerText = `Período: ${body.periodDays >= 1000 ? (body.periodDays / 365.25).toFixed(1) + ' anos' : body.periodDays.toFixed(1) + ' dias'}`;
+        document.getElementById('stat-moons').innerText = `Luas: ${body.moons}`;
+        velHistory = new Array(VEL_POINTS).fill(body.meanVel);
+      }
+    }
+
+    function toggleSound() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('btn-sound');
+      btn.innerText = soundEnabled ? '🔊 Desativar Som' : '🔇 Música das Esferas';
+
+      if (soundEnabled) {
+        startHarmonicesMundis();
+      } else {
+        stopHarmonicesMundis();
+      }
+    }
+
+    // Sonificação inspirada na "Harmonices Mundi" de Johannes Kepler (frequências proporcionais às velocidades angulares)
+    function startHarmonicesMundis() {
+      if (!audioCtx) return;
+      stopHarmonicesMundis();
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      masterGain.gain.exponentialRampToValueAtTime(0.10, audioCtx.currentTime + 1.0);
+      masterGain.connect(audioCtx.destination);
+
+      const freqs = [136.10, 174.61, 220.00, 272.20, 329.63]; // Frequência orbital da Terra (136.1 Hz) e harmônicos
+      planetOscs = freqs.map((f, idx) => {
+        let osc = audioCtx.createOscillator();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(f, audioCtx.currentTime);
+        osc.connect(masterGain);
+        osc.start();
+        return osc;
+      });
+    }
+
+    function stopHarmonicesMundis() {
+      planetOscs.forEach(o => {
+        try { o.stop(); } catch (e) {}
+      });
+      planetOscs = [];
+    }
+
+    // Mapeamento espacial logarítmico-suave das Unidades Astronômicas (UA) para a cena 3D
+    // Preserva rigorosamente a ordem crescente, as excentricidades (e) e as inclinações (i),
+    // permitindo enxergar tanto Mercúrio (0.39 UA) quanto Netuno (30.07 UA) na mesma tela!
+    function auToSceneRadius(au) {
+      return 36 + pow(au, 0.56) * 44;
+    }
+
+    // Resolve a Equação de Kepler: M = E - e * sin(E) via método de Newton-Raphson
+    function solveKeplerEquation(M, e) {
+      let E = M;
+      for (let iter = 0; iter < 6; iter++) {
+        E = E - (E - e * sin(E) - M) / (1 - e * cos(E));
+      }
+      return E;
+    }
+
+    // Calcula a posição 3D elíptica real e a distância instantânea (em UA) para um corpo celeste
+    function computeOrbitalState(body, daysElapsed) {
+      let n = TWO_PI / body.periodDays; // Movimento médio (radianos/dia)
+      let M = (body.M0 + n * daysElapsed) % TWO_PI;
+      let E = solveKeplerEquation(M, body.e);
+
+      // Coordenadas no plano orbital (com o Sol no foco principal)
+      let rAU = body.aAU * (1 - body.e * cos(E));
+      let trueAnomaly = 2 * atan2(
+        sqrt(1 + body.e) * sin(E / 2),
+        sqrt(1 - body.e) * cos(E / 2)
+      );
+
+      let sceneR = auToSceneRadius(rAU);
+      let xOrb = cos(trueAnomaly) * sceneR;
+      let zOrb = sin(trueAnomaly) * sceneR;
+
+      // Aplica a inclinação orbital real (i) em relação ao plano da eclíptica
+      let incRad = radians(body.incDeg);
+      let yEcliptic = -sin(trueAnomaly) * sceneR * sin(incRad);
+      let zEcliptic = zOrb * cos(incRad);
+
+      // Equação Vis-Viva: velocidade orbital instantânea (km/s)
+      // v = v_media * sqrt((2 / r) - (1 / a)) * sqrt(a)
+      let velKms = body.meanVel * sqrt((2 * body.aAU / rAU) - 1);
+
+      return {
+        pos: createVector(xOrb, yEcliptic, zEcliptic),
+        rAU: rAU,
+        velKms: velKms
+      };
+    }
+
+    function initSpaceEnvironment() {
+      bgStars = [];
+      asteroidBelt = [];
+      kuiperBelt = [];
+
+      // 1. Estrelas de fundo da Via Láctea
+      for (let i = 0; i < 420; i++) {
+        let theta = random(TWO_PI);
+        let phi = acos(random(-1, 1));
+        let r = random(850, 1500);
+        bgStars.push({
+          pos: createVector(r * sin(phi) * cos(theta), r * cos(phi), r * sin(phi) * sin(theta)),
+          size: random(1.1, 2.6),
+          brightness: random(150, 255)
+        });
+      }
+
+      // 2. Cinturão Principal de Asteroides (entre Marte 2.1 UA e Júpiter 3.3 UA)
+      for (let i = 0; i < 240; i++) {
+        let au = random(2.15, 3.25);
+        asteroidBelt.push({
+          rScene: auToSceneRadius(au),
+          angle: random(TWO_PI),
+          speed: 0.0045 / pow(au, 1.5),
+          yOff: random(-4, 4),
+          size: random(0.9, 2.0)
+        });
+      }
+
+      // 3. Cinturão de Kuiper (além de Netuno, 32 a 46 UA)
+      for (let i = 0; i < 180; i++) {
+        let au = random(31.5, 45.0);
+        kuiperBelt.push({
+          rScene: auToSceneRadius(au),
+          angle: random(TWO_PI),
+          speed: 0.0045 / pow(au, 1.5),
+          yOff: random(-14, 14),
+          size: random(1.0, 2.2)
+        });
+      }
+    }
+
+    function updateAndDrawTelemetry(selectedState, body) {
+      if (!kepCtx) return;
+
+      velHistory.push(selectedState.velKms);
+      if (velHistory.length > VEL_POINTS) velHistory.shift();
+
+      if (frameCount % 8 === 0) {
+        let currentYear = (2026.0 + simDays / 365.25).toFixed(1);
+        document.getElementById('sim-date-badge').innerText = `Ano: ${currentYear}`;
+        document.getElementById('stat-dist').innerText = `Distância: ${selectedState.rAU.toFixed(3)} UA`;
+        document.getElementById('stat-vel').innerText = `Velocidade: ${selectedState.velKms.toFixed(2)} km/s`;
+      }
+
+      let w = kepCanvas.width;
+      let h = kepCanvas.height;
+
+      kepCtx.fillStyle = '#03050c';
+      kepCtx.fillRect(0, 0, w, h);
+
+      // Grade
+      kepCtx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      kepCtx.lineWidth = 1;
+      for (let x = 0; x < w; x += 16) {
+        kepCtx.beginPath(); kepCtx.moveTo(x, 0); kepCtx.lineTo(x, h); kepCtx.stroke();
+      }
+      for (let y = 0; y < h; y += 16) {
+        kepCtx.beginPath(); kepCtx.moveTo(0, y); kepCtx.lineTo(w, y); kepCtx.stroke();
+      }
+
+      // Faixa de variação Vis-Viva (Periélio -> Afélio)
+      let vPeri = body.meanVel * sqrt((1 + body.e) / (1 - body.e));
+      let vAph = body.meanVel * sqrt((1 - body.e) / (1 + body.e));
+      let span = max(0.5, (vPeri - vAph) * 1.4);
+      let vMin = body.meanVel - span * 0.5;
+      let vMax = body.meanVel + span * 0.5;
+
+      kepCtx.font = '9px monospace';
+      kepCtx.fillStyle = '#94a3b8';
+      kepCtx.fillText(`Vel. Vis-Viva (${vAph.toFixed(1)} - ${vPeri.toFixed(1)} km/s)`, 6, 11);
+
+      kepCtx.save();
+      kepCtx.strokeStyle = '#fbbf24';
+      kepCtx.shadowColor = 'rgba(251, 191, 36, 0.65)';
+      kepCtx.shadowBlur = 6;
+      kepCtx.lineWidth = 2.0;
+
+      kepCtx.beginPath();
+      let lastX = 0, lastY = h * 0.5;
+      for (let i = 0; i < velHistory.length; i++) {
+        let x = (i / (VEL_POINTS - 1)) * (w - 12);
+        let norm = (velHistory[i] - vMin) / (vMax - vMin);
+        let y = (h - 12) - norm * (h - 28);
+        if (i === 0) kepCtx.moveTo(x, y);
+        else kepCtx.lineTo(x, y);
+        lastX = x; lastY = y;
+      }
+      kepCtx.stroke();
+
+      kepCtx.fillStyle = '#ffffff';
+      kepCtx.beginPath(); kepCtx.arc(lastX, lastY, 2.8, 0, Math.PI * 2); kepCtx.fill();
+      kepCtx.restore();
+    }
+
+    function draw() {
+      background(2, 4, 10);
+
+      orbitControl(2, 2, 0.5);
+
+      // Avanço temporal: 1x equivale a ~1.5 dias terrestres por frame (1 ano terrestre a cada ~4 segundos)
+      simDays += 1.5 * timeScale;
+
+      currentRotX = lerp(currentRotX, targetRotX, 0.06);
+      currentRotY = lerp(currentRotY, targetRotY, 0.06);
+      currentZoom = lerp(currentZoom, targetZoom, 0.06);
+
+      scale(currentZoom);
+      rotateX(currentRotX);
+      rotateY(currentRotY);
+
+      // Iluminação Solar central realista
+      ambientLight(35, 42, 60);
+      pointLight(255, 245, 220, 0, 0, 0);
+      pointLight(255, 210, 140, 0, 0, 0);
+
+      // 1. Estrelas de Fundo
+      drawBackgroundStars();
+
+      // 2. O Sol (Estrela Central com Coroa e Erupções)
+      drawSun();
+
+      // 3. Cinturão de Asteroides e Cinturão de Kuiper
+      drawBelts();
+
+      // 4. Órbitas Elípticas Keplerianas e Planetas em Movimento Real
+      drawSolarSystemBodies();
+    }
+
+    function drawBackgroundStars() {
+      noStroke();
+      for (let s of bgStars) {
+        push();
+        translate(s.pos.x, s.pos.y, s.pos.z);
+        emissiveMaterial(s.brightness, s.brightness, s.brightness + 15);
+        sphere(s.size, 5, 5);
+        pop();
+      }
+    }
+
+    function drawSun() {
+      noStroke();
+      let pulse = 1.0 + sin(frameCount * 0.04) * 0.025;
+
+      push();
+      // Coroa Solar externa
+      fill(255, 165, 30, 28);
+      sphere(38 * pulse, 24, 20);
+
+      fill(255, 195, 50, 58);
+      sphere(29 * pulse, 24, 20);
+
+      // Fotosfera Solar
+      emissiveMaterial(255, 225, 110);
+      sphere(22 * pulse, 28, 24);
+      pop();
+
+      if (showLabels) {
+        projectLabel('sun', createVector(0, -28, 0));
+      }
+    }
+
+    function drawBelts() {
+      noStroke();
+
+      // Cinturão Principal de Asteroides (entre Marte e Júpiter)
+      fill(155, 145, 135, 150);
+      for (let a of asteroidBelt) {
+        a.angle = (a.angle + a.speed * timeScale * 8) % TWO_PI;
+        push();
+        translate(cos(a.angle) * a.rScene, a.yOff, sin(a.angle) * a.rScene);
+        sphere(a.size, 4, 4);
+        pop();
+      }
+
+      // Cinturão de Kuiper (além de Netuno)
+      fill(120, 155, 195, 110);
+      for (let k of kuiperBelt) {
+        k.angle = (k.angle + k.speed * timeScale * 8) % TWO_PI;
+        push();
+        translate(cos(k.angle) * k.rScene, k.yOff, sin(k.angle) * k.rScene);
+        sphere(k.size, 4, 4);
+        pop();
+      }
+    }
+
+    function drawSolarSystemBodies() {
+      for (let body of solarBodies) {
+        let isSelected = (body.id === selectedPlanetId);
+
+        // Desenha a trajetória elíptica real inclinada
+        if (showOrbits) {
+          drawEllipticalOrbitPath(body, isSelected);
+        }
+
+        // Calcula posição instantânea via Equação de Kepler
+        let state = computeOrbitalState(body, simDays);
+
+        if (isSelected) {
+          updateAndDrawTelemetry(state, body);
+        }
+
+        push();
+        translate(state.pos.x, state.pos.y, state.pos.z);
+
+        // Anel de destaque se o planeta estiver selecionado no painel
+        if (isSelected) {
+          noFill();
+          stroke(251, 191, 36, 180);
+          strokeWeight(1.2);
+          ellipse(0, 0, body.radius * 3.2, body.radius * 3.2);
+        }
+
+        // Esfera Planetária iluminada pelo Sol
+        noStroke();
+        shininess(22);
+        specularMaterial(body.color[0], body.color[1], body.color[2]);
+        sphere(body.radius, 22, 18);
+
+        // Sistema de Anéis de Saturno (inclinados em 26.7°)
+        if (body.hasRings) {
+          push();
+          rotateX(1.12);
+          rotateY(0.25);
+          noFill();
+          stroke(228, 205, 155, 185);
+          strokeWeight(3.6);
+          ellipse(0, 0, body.radius * 3.5, body.radius * 3.5);
+          stroke(195, 175, 130, 120);
+          strokeWeight(2.2);
+          ellipse(0, 0, body.radius * 4.3, body.radius * 4.3);
+          pop();
+        }
+
+        // Lua orbitando a Terra
+        if (body.hasMoon) {
+          let moonAng = (simDays / 27.32) * TWO_PI;
+          push();
+          translate(cos(moonAng) * 14, sin(moonAng) * 1.3, sin(moonAng) * 14);
+          noStroke();
+          fill(210, 215, 225);
+          sphere(2.2, 10, 8);
+          pop();
+        }
+
+        // 4 Luas Galileanas orbitando Júpiter (Io, Europa, Ganimedes, Calisto)
+        if (body.hasGalilean) {
+          const galileans = [
+            { r: 24, period: 1.77, sz: 1.8, col: [245, 220, 110] },
+            { r: 29, period: 3.55, sz: 1.6, col: [220, 230, 240] },
+            { r: 35, period: 7.15, sz: 2.3, col: [195, 185, 175] },
+            { r: 42, period: 16.69, sz: 2.1, col: [165, 155, 145] }
+          ];
+          noStroke();
+          galileans.forEach((m, idx) => {
+            let a = (simDays / m.period) * TWO_PI + idx;
+            push();
+            translate(cos(a) * m.r, 0, sin(a) * m.r);
+            fill(m.col[0], m.col[1], m.col[2]);
+            sphere(m.sz, 8, 8);
+            pop();
+          });
+        }
+
+        pop();
+
+        // Atualiza rótulo 2D flutuante
+        if (showLabels) {
+          projectLabel(body.id, createVector(state.pos.x, state.pos.y - body.radius - 5, state.pos.z));
+        }
+      }
+    }
+
+    // Desenha a elipse orbital exata com excentricidade (e) e inclinação (i)
+    function drawEllipticalOrbitPath(body, isSelected) {
+      noFill();
+      if (isSelected) {
+        stroke(251, 191, 36, 175);
+        strokeWeight(1.5);
+      } else if (body.isDwarf) {
+        stroke(148, 163, 184, 55);
+        strokeWeight(0.9);
+      } else {
+        stroke(body.color[0], body.color[1], body.color[2], 78);
+        strokeWeight(1.0);
+      }
+
+      let steps = 96;
+      let incRad = radians(body.incDeg);
+
+      beginShape();
+      for (let i = 0; i <= steps; i++) {
+        let nu = map(i, 0, steps, 0, TWO_PI);
+        let rAU = (body.aAU * (1 - body.e * body.e)) / (1 + body.e * cos(nu));
+        let sceneR = auToSceneRadius(rAU);
+
+        let x = cos(nu) * sceneR;
+        let z = sin(nu) * sceneR;
+        let y = -z * sin(incRad);
+        let zInc = z * cos(incRad);
+
+        vertex(x, y, zInc);
+      }
+      endShape();
+    }
+
+    // Projeta posição 3D na tela 2D para posicionar os rótulos dos corpos celestes
+    function projectLabel(id, pos3D) {
+      let el = labelElements[id];
+      if (!el) return;
+
+      // Aplica rotações atuais (rotateY -> rotateX -> scale)
+      let cosY = cos(currentRotY), sinY = sin(currentRotY);
+      let x1 = pos3D.x * cosY + pos3D.z * sinY;
+      let z1 = -pos3D.x * sinY + pos3D.z * cosY;
+      let y1 = pos3D.y;
+
+      let cosX = cos(currentRotX), sinX = sin(currentRotX);
+      let y2 = y1 * cosX - z1 * sinX;
+      let z2 = y1 * sinX + z1 * cosX;
+      let x2 = x1;
+
+      let x3 = x2 * currentZoom;
+      let y3 = y2 * currentZoom;
+      let z3 = z2 * currentZoom;
+
+      let fov = PI / 3.0;
+      let cameraZ = (height / 2.0) / tan(fov / 2.0);
+      let dz = cameraZ - z3;
+
+      if (dz <= 15) {
+        el.style.opacity = '0';
+        return;
+      }
+
+      let projScale = cameraZ / dz;
+      let screenX = width / 2.0 + x3 * projScale;
+      let screenY = height / 2.0 + y3 * projScale;
+
+      el.style.opacity = '1';
+      el.style.left = `${screenX}px`;
+      el.style.top = `${screenY}px`;
+    }
+  </script>
+</body>
+</html>

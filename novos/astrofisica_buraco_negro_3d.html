@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Astrofísica Relativística 3D: Buraco Negro, Lente Gravitacional e Sonificação (p5.js)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      background-color: #020308;
+      color: #e2e8f0;
+      overflow: hidden;
+      user-select: none;
+    }
+    #ui-container {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 10;
+      background: rgba(8, 12, 24, 0.86);
+      backdrop-filter: blur(14px);
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      max-width: 420px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.85);
+    }
+    h1 {
+      font-size: 1.15rem;
+      margin-bottom: 14px;
+      color: #f8fafc;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+    button:hover {
+      background: #334155;
+      color: #ffffff;
+    }
+    button#btn-stellar.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #38bdf8;
+      box-shadow: 0 0 14px rgba(2, 132, 199, 0.55);
+    }
+    button#btn-quasar.active {
+      background: #d97706;
+      color: #ffffff;
+      border-color: #fbbf24;
+      box-shadow: 0 0 14px rgba(217, 119, 6, 0.55);
+    }
+    button#btn-merger.active {
+      background: #7c3aed;
+      color: #ffffff;
+      border-color: #a78bfa;
+      box-shadow: 0 0 14px rgba(124, 58, 237, 0.55);
+    }
+    button.action-btn {
+      background: #0f172a;
+      border-color: #475569;
+    }
+    button.action-btn:hover {
+      border-color: #94a3b8;
+    }
+    button.action-btn.toggled {
+      background: #0d9488;
+      border-color: #2dd4bf;
+      color: #fff;
+    }
+    #info-panel {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.85rem;
+      line-height: 1.5;
+      color: #94a3b8;
+    }
+    #info-panel strong {
+      color: #f1f5f9;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+      background: rgba(0, 0, 0, 0.45);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.79rem;
+      color: #38bdf8;
+    }
+    /* Monitor de Ondas Gravitacionais e Espectro de Raios-X */
+    #astro-monitor {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 10;
+      background: rgba(6, 10, 20, 0.88);
+      backdrop-filter: blur(12px);
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.8);
+      width: 345px;
+    }
+    .monitor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-family: monospace;
+      font-size: 0.8rem;
+    }
+    .monitor-title {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    #gw-status-badge {
+      font-weight: bold;
+      font-size: 0.85rem;
+      color: #38bdf8;
+    }
+    #astro-canvas {
+      display: block;
+      width: 100%;
+      height: 125px;
+      border-radius: 6px;
+      background: #03050c;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .monitor-footer {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-family: monospace;
+      font-size: 0.72rem;
+      color: #94a3b8;
+    }
+    #instructions {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 12, 24, 0.82);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    @media (max-width: 840px) {
+      #astro-monitor {
+        top: auto;
+        bottom: 52px;
+        right: 20px;
+        width: 285px;
+      }
+      #astro-canvas {
+        height: 95px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="ui-container">
+    <h1>Astrofísica Relativística 3D e Sonificação Espacial</h1>
+    
+    <div class="btn-group">
+      <button id="btn-stellar" class="active" onclick="setMode('stellar')">1. Buraco Negro Estelar</button>
+      <button id="btn-quasar" onclick="setMode('quasar')">2. Quasar Supermassivo</button>
+      <button id="btn-merger" onclick="setMode('merger')">3. Fusão Binária (GW)</button>
+    </div>
+
+    <div class="btn-group">
+      <button id="btn-sound" class="action-btn" onclick="toggleSound()">🔇 Ativar Sonificação</button>
+      <button id="btn-grid" class="action-btn toggled" onclick="toggleSpacetime()">🕸️ Malha Espaço-Tempo</button>
+      <button class="action-btn" onclick="triggerFlare()">💥 Pulso Relativístico / Chirp</button>
+    </div>
+
+    <div id="info-panel">
+      <div id="desc-text">
+        <strong>Buraco Negro Estelar (15 M☉):</strong> Singularidade cercada pelo Horizonte de Eventos, esfera de fótons com lente gravitacional e disco de acreção de plasma superaquecido emitindo raios-X.
+      </div>
+      <div class="metrics-grid">
+        <span id="mass-display">Massa: 15 M☉</span>
+        <span id="rs-display">Raio Schwarzschild: 44 km</span>
+        <span id="temp-display">Plasma: 1.2 × 10⁷ K</span>
+        <span id="dilation-display">Dilatação Temporal: 0.65x</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interferômetro de Ondas Gravitacionais (LIGO) & Fluxo de Raios-X -->
+  <div id="astro-monitor">
+    <div class="monitor-header">
+      <span class="monitor-title">INTERFERÔMETRO LIGO • STRAIN h(t)</span>
+      <span id="gw-status-badge">ESTÁVEL</span>
+    </div>
+    <canvas id="astro-canvas" width="313" height="125"></canvas>
+    <div class="monitor-footer">
+      <span id="gw-freq-label">Frequência GW: 32 Hz</span>
+      <span id="spin-label">Spin Kerr: a = 0.85</span>
+    </div>
+  </div>
+
+  <div id="instructions">
+    Interação 3D: Arraste com o botão esquerdo para girar • Scroll para zoom • Botão direito para mover
+  </div>
+
+  <script>
+    let currentState = 'stellar';
+    let showSpacetime = true;
+    let soundEnabled = false;
+    let audioCtx = null;
+    let droneOsc1 = null, droneOsc2 = null, droneGain = null;
+
+    let simTime = 0;
+    let flareEnergy = 0;
+    let mergerPhase = 0;
+
+    // Monitor 2D
+    let astroCanvas, astroCtx;
+    let gwHistory = [];
+    const GW_POINTS = 260;
+
+    // Partículas do Disco de Acreção, Jatos Relativísticos e Estrelas de Fundo
+    let accretionParticles = [];
+    let jetParticles = [];
+    let backgroundStars = [];
+
+    const states = {
+      stellar: {
+        massText: "Massa: 15 M☉",
+        rsText: "Raio Rₛ: 44.3 km",
+        tempText: "Plasma: 1.2 × 10⁷ K",
+        dilationText: "Dilatação Tempo: 0.65x",
+        freqText: "Frequência GW: 32 Hz",
+        spinText: "Spin Kerr: a = 0.85",
+        bhRadius: 42,
+        diskInner: 62,
+        diskOuter: 185,
+        diskSpeed: 1.0,
+        jetIntensity: 0.55,
+        coreColor: [56, 189, 248],
+        innerDiskColor: [224, 242, 254],
+        outerDiskColor: [2, 132, 199],
+        waveColor: "#38bdf8",
+        waveGlow: "rgba(56, 189, 248, 0.7)",
+        badgeText: "ACREÇÃO ESTELAR",
+        desc: "<strong>Buraco Negro Estelar (15 M☉):</strong> Singularidade cercada pelo Horizonte de Eventos, anel de fótons distorcido por lente gravitacional e disco de acreção de plasma superaquecido."
+      },
+      quasar: {
+        massText: "Massa: 4.2 × 10⁹ M☉",
+        rsText: "Raio Rₛ: 82 UA",
+        tempText: "Plasma: 4.8 × 10⁸ K",
+        dilationText: "Dilatação Tempo: 0.18x",
+        freqText: "Luminosidade: 10⁴⁰ W",
+        spinText: "Spin Kerr: a = 0.998",
+        bhRadius: 52,
+        diskInner: 74,
+        diskOuter: 245,
+        diskSpeed: 1.55,
+        jetIntensity: 1.4,
+        coreColor: [251, 191, 36],
+        innerDiskColor: [255, 251, 235],
+        outerDiskColor: [234, 88, 12],
+        waveColor: "#fbbf24",
+        waveGlow: "rgba(251, 191, 36, 0.75)",
+        badgeText: "NÚCLEO GALÁCTICO ATIVO",
+        desc: "<strong>Quasar Supermassivo (4.2 Bilhões M☉):</strong> Núcleo galáctico ativo com rotação extrema (Kerr), disco de acreção hiper-luminoso e jatos relativísticos de partículas ejetados a 99.9% da velocidade da luz."
+      },
+      merger: {
+        massText: "Sistema: 36 M☉ + 29 M☉",
+        rsText: "Remanescente: 62 M☉",
+        tempText: "Energia GW: 3 M☉c²",
+        dilationText: "Curvatura: Extrema",
+        freqText: "Chirp GW: 35 → 250 Hz",
+        spinText: "Onda Quadrupolar",
+        bhRadius: 28,
+        diskInner: 85,
+        diskOuter: 215,
+        diskSpeed: 1.85,
+        jetIntensity: 0.85,
+        coreColor: [167, 139, 250],
+        innerDiskColor: [243, 232, 255],
+        outerDiskColor: [124, 58, 237],
+        waveColor: "#a78bfa",
+        waveGlow: "rgba(167, 139, 250, 0.75)",
+        badgeText: "ONDAS GRAVITACIONAIS",
+        desc: "<strong>Fusão de Buracos Negros Binários:</strong> Dois buracos negros orbitando em espiral relativística que distorcem o tecido do espaço-tempo e irradiam ondas gravitacionais detectáveis por interferometria laser."
+      }
+    };
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight, WEBGL);
+      initAstroMonitor();
+      initCosmos();
+    }
+
+    function initAstroMonitor() {
+      astroCanvas = document.getElementById('astro-canvas');
+      astroCtx = astroCanvas.getContext('2d');
+      gwHistory = new Array(GW_POINTS).fill(0);
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+    }
+
+    function setMode(mode) {
+      currentState = mode;
+      document.querySelectorAll('.btn-group button').forEach(b => {
+        if (!b.classList.contains('action-btn')) b.classList.remove('active');
+      });
+      document.getElementById('btn-' + mode).classList.add('active');
+
+      let cfg = states[mode];
+      document.getElementById('desc-text').innerHTML = cfg.desc;
+      document.getElementById('mass-display').innerText = cfg.massText;
+      document.getElementById('rs-display').innerText = cfg.rsText;
+      document.getElementById('temp-display').innerText = cfg.tempText;
+      document.getElementById('dilation-display').innerText = cfg.dilationText;
+      document.getElementById('gw-freq-label').innerText = cfg.freqText;
+      document.getElementById('spin-label').innerText = cfg.spinText;
+      document.getElementById('gw-status-badge').innerText = cfg.badgeText;
+      document.getElementById('gw-status-badge').style.color = cfg.waveColor;
+
+      if (soundEnabled) updateCosmicDrone();
+    }
+
+    function toggleSpacetime() {
+      showSpacetime = !showSpacetime;
+      document.getElementById('btn-grid').classList.toggle('toggled', showSpacetime);
+    }
+
+    function triggerFlare() {
+      flareEnergy = 1.0;
+      if (soundEnabled) playGravitationalChirp();
+    }
+
+    function toggleSound() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('btn-sound');
+      btn.innerText = soundEnabled ? '🔊 Desativar Som' : '🔇 Ativar Sonificação';
+
+      if (soundEnabled) {
+        startCosmicDrone();
+      } else {
+        stopCosmicDrone();
+      }
+    }
+
+    // Sonificação espacial contínua (zumbido relativístico de baixa frequência)
+    function startCosmicDrone() {
+      if (!audioCtx) return;
+      stopCosmicDrone();
+
+      droneOsc1 = audioCtx.createOscillator();
+      droneOsc2 = audioCtx.createOscillator();
+      droneGain = audioCtx.createGain();
+
+      droneOsc1.type = 'sine';
+      droneOsc2.type = 'triangle';
+
+      let baseFreq = currentState === 'quasar' ? 58 : (currentState === 'merger' ? 74 : 46);
+      droneOsc1.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+      droneOsc2.frequency.setValueAtTime(baseFreq * 1.5, audioCtx.currentTime);
+
+      droneGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      droneGain.gain.exponentialRampToValueAtTime(0.14, audioCtx.currentTime + 0.8);
+
+      droneOsc1.connect(droneGain);
+      droneOsc2.connect(droneGain);
+      droneGain.connect(audioCtx.destination);
+
+      droneOsc1.start();
+      droneOsc2.start();
+    }
+
+    function updateCosmicDrone() {
+      if (!droneOsc1 || !audioCtx) return;
+      let baseFreq = currentState === 'quasar' ? 58 : (currentState === 'merger' ? 74 : 46);
+      droneOsc1.frequency.exponentialRampToValueAtTime(baseFreq, audioCtx.currentTime + 0.5);
+      droneOsc2.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, audioCtx.currentTime + 0.5);
+    }
+
+    function stopCosmicDrone() {
+      if (droneOsc1) {
+        try { droneOsc1.stop(); droneOsc2.stop(); } catch (e) {}
+        droneOsc1 = null;
+        droneOsc2 = null;
+      }
+    }
+
+    // Sonificação do "Chirp" de Ondas Gravitacionais (varredura de frequência ascendente até a coalescência)
+    function playGravitationalChirp() {
+      if (!soundEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(42, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.85);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 1.15);
+
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.linearRampToValueAtTime(0.32, now + 0.82);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 1.25);
+    }
+
+    function initCosmos() {
+      accretionParticles = [];
+      jetParticles = [];
+      backgroundStars = [];
+
+      // 1. Partículas do Disco de Acreção Relativístico (Leis de Kepler: mais rápidas perto do horizonte)
+      for (let i = 0; i < 480; i++) {
+        let normR = pow(random(1), 1.35);
+        accretionParticles.push({
+          angle: random(TWO_PI),
+          normR: normR,
+          yOffset: random(-3.5, 3.5) * (0.3 + normR),
+          size: random(1.4, 3.4)
+        });
+      }
+
+      // 2. Jatos Relativísticos Bipolares (Polos Norte e Sul)
+      for (let i = 0; i < 160; i++) {
+        jetParticles.push({
+          dir: i % 2 === 0 ? 1 : -1,
+          dist: random(1),
+          angle: random(TWO_PI),
+          spread: random(0.2, 1.0),
+          speed: random(0.012, 0.026)
+        });
+      }
+
+      // 3. Campo de Estrelas Distantes (sofrem lente gravitacional ao passar atrás do buraco negro)
+      for (let i = 0; i < 320; i++) {
+        let theta = random(TWO_PI);
+        let phi = acos(random(-1, 1));
+        let r = random(650, 1100);
+        backgroundStars.push({
+          pos: createVector(
+            r * sin(phi) * cos(theta),
+            r * cos(phi),
+            r * sin(phi) * sin(theta)
+          ),
+          size: random(1.2, 3.0),
+          brightness: random(150, 255)
+        });
+      }
+    }
+
+    // Calcula e desenha a onda gravitacional quadrupolar h(t) no interferômetro LIGO
+    function updateAndDrawAstroMonitor(t, cfg) {
+      if (!astroCtx) return;
+
+      let strain = 0;
+      if (currentState === 'merger' || flareEnergy > 0.05) {
+        // Onda "Chirp" modulada com frequência crescente e ringdown
+        let chirpCycle = (t * 0.45) % TWO_PI;
+        let envelope = sin(chirpCycle * 0.5);
+        let freqMod = 4 + pow(chirpCycle / TWO_PI, 2.2) * 26;
+        strain = sin(chirpCycle * freqMod) * pow(envelope, 2) * (0.85 + flareEnergy * 0.4);
+      } else if (currentState === 'quasar') {
+        strain = (sin(t * 5.5) * 0.25 + sin(t * 13.2) * 0.18 + (noise(t * 3) - 0.5) * 0.35);
+      } else {
+        strain = sin(t * 4.0) * 0.18 + (noise(t * 1.5) - 0.5) * 0.12;
+      }
+
+      gwHistory.push(strain);
+      if (gwHistory.length > GW_POINTS) gwHistory.shift();
+
+      let w = astroCanvas.width;
+      let h = astroCanvas.height;
+
+      astroCtx.fillStyle = '#03050c';
+      astroCtx.fillRect(0, 0, w, h);
+
+      // Grade do interferômetro
+      astroCtx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      astroCtx.lineWidth = 1;
+      for (let x = 0; x < w; x += 16) {
+        astroCtx.beginPath(); astroCtx.moveTo(x, 0); astroCtx.lineTo(x, h); astroCtx.stroke();
+      }
+      for (let y = 0; y < h; y += 16) {
+        astroCtx.beginPath(); astroCtx.moveTo(0, y); astroCtx.lineTo(w, y); astroCtx.stroke();
+      }
+
+      // Linha zero
+      let midY = h * 0.5;
+      astroCtx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      astroCtx.beginPath(); astroCtx.moveTo(0, midY); astroCtx.lineTo(w, midY); astroCtx.stroke();
+
+      // Traçado da Onda Gravitacional
+      astroCtx.save();
+      astroCtx.strokeStyle = cfg.waveColor;
+      astroCtx.shadowColor = cfg.waveGlow;
+      astroCtx.shadowBlur = 9;
+      astroCtx.lineWidth = 2.1;
+      astroCtx.lineJoin = 'round';
+
+      astroCtx.beginPath();
+      let lastX = 0, lastY = midY;
+      for (let i = 0; i < gwHistory.length; i++) {
+        let x = (i / (GW_POINTS - 1)) * (w - 12);
+        let y = midY - gwHistory[i] * (h * 0.42);
+        if (i === 0) astroCtx.moveTo(x, y);
+        else astroCtx.lineTo(x, y);
+        lastX = x; lastY = y;
+      }
+      astroCtx.stroke();
+
+      astroCtx.fillStyle = '#ffffff';
+      astroCtx.beginPath(); astroCtx.arc(lastX, lastY, 3, 0, Math.PI * 2); astroCtx.fill();
+      astroCtx.restore();
+    }
+
+    function draw() {
+      background(2, 3, 8);
+
+      orbitControl(2, 2, 0.5);
+
+      let cfg = states[currentState];
+      simTime += 0.025 * cfg.diskSpeed;
+
+      if (flareEnergy > 0) {
+        flareEnergy = lerp(flareEnergy, 0, 0.015);
+      }
+
+      updateAndDrawAstroMonitor(simTime, cfg);
+
+      // Iluminação espacial proveniente do disco de plasma
+      ambientLight(35, 42, 60);
+      pointLight(cfg.innerDiskColor[0], cfg.innerDiskColor[1], cfg.innerDiskColor[2], 0, 0, 0);
+
+      // 1. ESTRELAS DE FUNDO
+      drawBackgroundStars();
+
+      // Ângulo de visão cinematográfico ligeiramente inclinado para destacar o disco e a lente gravitacional
+      rotateX(-0.24);
+      rotateZ(0.14);
+
+      // 2. MALHA DE CURVATURA DO ESPAÇO-TEMPO (Relatividade Geral / Poço Gravitacional)
+      if (showSpacetime) {
+        drawSpacetimeCurvatureGrid(cfg);
+      }
+
+      // 3. HORIZONTE DE EVENTOS E ANEL DE FÓTONS (Lente Gravitacional)
+      drawBlackHoleCore(cfg);
+
+      // 4. DISCO DE ACREÇÃO RELATIVÍSTICO (Com efeito Doppler: lado que se aproxima brilha mais)
+      drawAccretionDisk(cfg);
+
+      // 5. JATOS RELATIVÍSTICOS BIPOLARES (Plasma ejetado pelos polos magnéticos)
+      drawRelativisticJets(cfg);
+    }
+
+    function drawBackgroundStars() {
+      noStroke();
+      for (let s of backgroundStars) {
+        push();
+        translate(s.pos.x, s.pos.y, s.pos.z);
+        emissiveMaterial(s.brightness, s.brightness, s.brightness + 20);
+        sphere(s.size, 5, 5);
+        pop();
+      }
+    }
+
+    // Poço Gravitacional 3D deformado pela massa da singularidade e ondulado por ondas gravitacionais
+    function drawSpacetimeCurvatureGrid(cfg) {
+      noFill();
+      let c = cfg.outerDiskColor;
+      stroke(c[0], c[1], c[2], 65);
+      strokeWeight(0.9);
+
+      let rings = 14;
+      let spokes = 32;
+      let maxR = 340;
+      let minR = cfg.bhRadius * 0.9;
+
+      // Anéis concêntricos afundando no poço gravitacional
+      for (let rIdx = 0; rIdx <= rings; rIdx++) {
+        let frac = rIdx / rings;
+        let r = lerp(minR, maxR, pow(frac, 1.25));
+        // Equação de imersão de Flamm (curvatura de Schwarzschild)
+        let depth = 135 * pow(1 - frac, 2.6);
+
+        beginShape();
+        for (let s = 0; s <= spokes; s++) {
+          let ang = map(s, 0, spokes, 0, TWO_PI);
+          // Onda quadrupolar gravitacional no modo Fusão Binária ou durante um Pulso
+          let gwRipple = 0;
+          if (currentState === 'merger' || flareEnergy > 0.05) {
+            let amp = (currentState === 'merger' ? 9 : 14 * flareEnergy) * sin(frac * PI);
+            gwRipple = amp * sin(ang * 2 - simTime * 3.5 + r * 0.04);
+          }
+          let x = cos(ang) * r;
+          let z = sin(ang) * r;
+          let y = 42 + depth + gwRipple;
+          vertex(x, y, z);
+        }
+        endShape();
+      }
+
+      // Linhas radiais do espaço-tempo
+      for (let s = 0; s < spokes; s += 2) {
+        let ang = map(s, 0, spokes, 0, TWO_PI);
+        beginShape();
+        for (let rIdx = 0; rIdx <= rings; rIdx++) {
+          let frac = rIdx / rings;
+          let r = lerp(minR, maxR, pow(frac, 1.25));
+          let depth = 135 * pow(1 - frac, 2.6);
+          let gwRipple = 0;
+          if (currentState === 'merger' || flareEnergy > 0.05) {
+            let amp = (currentState === 'merger' ? 9 : 14 * flareEnergy) * sin(frac * PI);
+            gwRipple = amp * sin(ang * 2 - simTime * 3.5 + r * 0.04);
+          }
+          vertex(cos(ang) * r, 42 + depth + gwRipple, sin(ang) * r);
+        }
+        endShape();
+      }
+    }
+
+    // Singularidade(s), Horizonte de Eventos e Arco de Lente Gravitacional (efeito Gargantua)
+    function drawBlackHoleCore(cfg) {
+      noStroke();
+
+      if (currentState === 'merger') {
+        // Dois buracos negros orbitando rapidamente em espiral
+        let orbitDist = 34 + sin(simTime * 0.5) * 8;
+        let orbitAng = simTime * 2.6;
+
+        for (let side of [-1, 1]) {
+          let bx = cos(orbitAng) * orbitDist * side;
+          let bz = sin(orbitAng) * orbitDist * side;
+
+          push();
+          translate(bx, 0, bz);
+          // Esfera negra absoluta (Horizonte de Eventos)
+          fill(0, 0, 0);
+          sphere(cfg.bhRadius, 24, 20);
+
+          // Anel de Fótons brilhante ao redor de cada singularidade
+          noFill();
+          stroke(cfg.innerDiskColor[0], cfg.innerDiskColor[1], cfg.innerDiskColor[2], 220);
+          strokeWeight(2.5);
+          ellipse(0, 0, cfg.bhRadius * 2.25, cfg.bhRadius * 2.25);
+          noStroke();
+          pop();
+        }
+      } else {
+        // Buraco Negro Único Central
+        push();
+        // Horizonte de Eventos (absorve 100% da luz)
+        fill(0, 0, 0);
+        sphere(cfg.bhRadius, 32, 26);
+
+        // Esfera de Fótons (halo fino onde a luz orbita o buraco negro)
+        noFill();
+        stroke(cfg.innerDiskColor[0], cfg.innerDiskColor[1], cfg.innerDiskColor[2], 235);
+        strokeWeight(3.0 + flareEnergy * 2.5);
+        ellipse(0, 0, cfg.bhRadius * 2.18, cfg.bhRadius * 2.18);
+
+        // Arco de Lente Gravitacional Superior e Inferior (luz do disco traseiro dobrada pela gravidade)
+        stroke(cfg.coreColor[0], cfg.coreColor[1], cfg.coreColor[2], 145);
+        strokeWeight(5.5 + flareEnergy * 3.0);
+        ellipse(0, 0, cfg.bhRadius * 2.55, cfg.bhRadius * 2.42);
+        pop();
+      }
+    }
+
+    // Disco de Acreção de Plasma com Velocidade Kepleriana e Desvio Doppler
+    function drawAccretionDisk(cfg) {
+      noStroke();
+
+      for (let p of accretionParticles) {
+        let r = lerp(cfg.diskInner, cfg.diskOuter, p.normR);
+        // Lei de Kepler: matéria interna orbita muito mais rápido que a externa
+        let angularVel = (0.048 / pow(p.normR + 0.25, 1.35)) * cfg.diskSpeed * (1 + flareEnergy * 0.8);
+        p.angle = (p.angle + angularVel) % TWO_PI;
+
+        let x = cos(p.angle) * r;
+        let z = sin(p.angle) * r;
+        let y = p.yOffset;
+
+        // Gradiente térmico: branco-azulado/dourado superquente no interior -> cor externa mais fria
+        let cIn = cfg.innerDiskColor;
+        let cOut = cfg.outerDiskColor;
+        let tempMix = pow(p.normR, 0.75);
+
+        // Efeito Doppler Relativístico: partículas vindo na direção da câmera (-X/+Z) brilham mais
+        let dopplerBoost = map(cos(p.angle + 0.6), -1, 1, 0.65, 1.35) + flareEnergy * 0.4;
+
+        let cr = constrain(lerp(cIn[0], cOut[0], tempMix) * dopplerBoost, 0, 255);
+        let cg = constrain(lerp(cIn[1], cOut[1], tempMix) * dopplerBoost, 0, 255);
+        let cb = constrain(lerp(cIn[2], cOut[2], tempMix) * dopplerBoost, 0, 255);
+
+        push();
+        translate(x, y, z);
+        emissiveMaterial(cr, cg, cb);
+        sphere(p.size * (1.15 - p.normR * 0.45), 6, 6);
+        pop();
+      }
+    }
+
+    // Jatos Relativísticos Colimados nos Polos Norte e Sul
+    function drawRelativisticJets(cfg) {
+      noStroke();
+      let intensity = cfg.jetIntensity + flareEnergy * 0.9;
+      let maxJetHeight = 290 * intensity;
+
+      for (let jp of jetParticles) {
+        jp.dist = (jp.dist + jp.speed * (1 + flareEnergy * 1.2)) % 1.0;
+        jp.angle += 0.08;
+
+        let y = jp.dir * (cfg.bhRadius * 0.8 + jp.dist * maxJetHeight);
+        let coneRadius = (4 + jp.dist * 24) * jp.spread;
+        let x = cos(jp.angle) * coneRadius;
+        let z = sin(jp.angle) * coneRadius;
+
+        let alphaFade = 1.0 - jp.dist;
+        let c = cfg.innerDiskColor;
+
+        push();
+        translate(x, y, z);
+        emissiveMaterial(c[0] * alphaFade, c[1] * alphaFade, c[2] * alphaFade);
+        sphere(2.2 * alphaFade + 0.6, 5, 5);
+        pop();
+      }
+    }
+  </script>
+</body>
+</html>

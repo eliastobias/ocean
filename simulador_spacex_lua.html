@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpaceX Starship HLS // Missão Lunar Artemis</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #02040a;
+    color: #e2e8f0;
+    font-family: 'Segoe UI', Consolas, Monaco, monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    background: linear-gradient(90deg, #070b14 0%, #0f172a 100%);
+    border-bottom: 1px solid #1e293b;
+    padding: 8px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .title-area h1 {
+    font-size: 1.02rem;
+    letter-spacing: 1.2px;
+    color: #f8fafc;
+    text-transform: uppercase;
+  }
+  .title-area h1 span {
+    color: #38bdf8;
+  }
+  .title-area p {
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.7rem;
+    color: #94a3b8;
+  }
+  .control-group label {
+    margin-bottom: 2px;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .control-group span {
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  input[type="range"] {
+    accent-color: #38bdf8;
+    width: 100px;
+    cursor: pointer;
+  }
+  button {
+    background: #0f172a;
+    color: #38bdf8;
+    border: 1px solid #38bdf8;
+    padding: 6px 11px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: bold;
+    transition: all 0.2s;
+  }
+  button:hover {
+    background: #38bdf8;
+    color: #02040a;
+  }
+  button.active {
+    background: #38bdf8;
+    color: #02040a;
+  }
+  button.btn-launch {
+    background: #0369a1;
+    color: #ffffff;
+    border-color: #38bdf8;
+  }
+  button.btn-launch:hover {
+    background: #0284c7;
+  }
+  button.btn-csv {
+    background: #064e3b;
+    color: #34d399;
+    border-color: #34d399;
+  }
+  button.btn-csv:hover {
+    background: #34d399;
+    color: #02040a;
+  }
+  main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - 56px);
+  }
+  #sim-container {
+    flex: 2;
+    position: relative;
+    border-right: 1px solid #1e293b;
+    background: #010206;
+  }
+  #telemetry-panel {
+    flex: 1.15;
+    min-width: 360px;
+    max-width: 470px;
+    background: #060a13;
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .hud-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .hud-card {
+    background: #0c1322;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .hud-card .label {
+    font-size: 0.65rem;
+    color: #94a3b8;
+    text-transform: uppercase;
+  }
+  .hud-card .value {
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: #38bdf8;
+    margin-top: 2px;
+  }
+  .hud-card .sub {
+    font-size: 0.64rem;
+    color: #64748b;
+    margin-top: 2px;
+  }
+  .fuel-section {
+    background: #0c1322;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .fuel-title {
+    font-size: 0.7rem;
+    color: #f8fafc;
+    font-weight: bold;
+    display: flex;
+    justify-content: space-between;
+  }
+  .fuel-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .fuel-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.65rem;
+    color: #cbd5e1;
+  }
+  .bar-bg {
+    width: 100%;
+    height: 7px;
+    background: #1e293b;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    transition: width 0.12s linear;
+  }
+  .chart-box {
+    background: #0c1322;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 8px 10px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 145px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: 0.7rem;
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .overlay-badge {
+    position: absolute;
+    bottom: 14px;
+    left: 14px;
+    background: rgba(2, 4, 10, 0.88);
+    border: 1px solid #1e293b;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 0.73rem;
+    pointer-events: none;
+    line-height: 1.45;
+  }
+  .mission-clock {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    background: rgba(2, 4, 10, 0.85);
+    border: 1px solid #38bdf8;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: bold;
+    color: #f8fafc;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>SPACEX <span>STARSHIP HLS</span> // MISSÃO LUNAR ARTEMIS</h1>
+    <p>Lançamento Super Heavy (33 Raptor), Separação de Estágios, Injeção Translunar (TLI) & Pouso na Lua</p>
+  </div>
+  <div class="controls">
+    <div class="control-group">
+      <label>Empuxo Motores <span id="val-throttle">100%</span></label>
+      <input type="range" id="ctrl-throttle" min="40" max="100" step="5" value="100">
+    </div>
+    <div class="control-group">
+      <label>Veloc. Simulação <span id="val-warp">1.0x</span></label>
+      <input type="range" id="ctrl-warp" min="0.5" max="3.0" step="0.5" value="1.0">
+    </div>
+    <button id="btn-launch" class="btn-launch">Reiniciar Missão</button>
+    <button id="btn-audio">Áudio Foguetes: OFF</button>
+    <button id="btn-pause">Pausar</button>
+    <button id="btn-csv" class="btn-csv">Baixar CSV (0)</button>
+  </div>
+</header>
+
+<main>
+  <div id="sim-container">
+    <div class="mission-clock" id="mission-clock">T+ 00:00.0 | FASE: IGNIÇÃO & LIFTOFF</div>
+    <div class="overlay-badge">
+      <div><strong>VEÍCULO:</strong> SpaceX Starship Block 2 + Booster Super Heavy B14</div>
+      <div><strong>PROPULSÃO:</strong> 33x Raptor 3 (Booster) + 6x Raptor / RVac (Ship) — CH4 / LOX</div>
+      <div style="color:#38bdf8; margin-top:2px;">Acompanhe Max-Q, MECO, Hot-Staging, TLI e Alunissagem na Cratera Shackleton</div>
+    </div>
+    <canvas id="spaceCanvas"></canvas>
+  </div>
+
+  <div id="telemetry-panel">
+    <div class="hud-grid">
+      <div class="hud-card">
+        <div class="label">Velocidade Orbital / TLI</div>
+        <div class="value" id="hud-vel">0 km/h</div>
+        <div class="sub" id="hud-mach">Mach 0.00 | G-Force: 1.0 G</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Altitude / Dist. Lua</div>
+        <div class="value" id="hud-alt">0.0 km</div>
+        <div class="sub" id="hud-moon-dist">Distância Lua: 384.400 km</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Pressão Dinâmica (Q)</div>
+        <div class="value" id="hud-q">0.0 kPa</div>
+        <div class="sub" id="hud-stage">Estágio Ativo: Super Heavy (33x)</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Empuxo Total Ativo</div>
+        <div class="value" id="hud-thrust">75.9 MN</div>
+        <div class="sub" id="hud-chamber">Pressão Câmara: 350 bar</div>
+      </div>
+    </div>
+
+    <div class="fuel-section">
+      <div class="fuel-title">
+        <span>TANQUES CRIOGÊNICOS (CH4 METANO / LOX OXIGÊNIO)</span>
+        <span id="fuel-total-mass" style="color:#34d399;">4.600 t</span>
+      </div>
+      <div class="fuel-row">
+        <div class="fuel-meta">
+          <span>Booster Super Heavy — LOX (Oxigênio Líquido)</span>
+          <span id="val-b-lox">100%</span>
+        </div>
+        <div class="bar-bg"><div id="bar-b-lox" class="bar-fill" style="width:100%; background:#38bdf8;"></div></div>
+      </div>
+      <div class="fuel-row">
+        <div class="fuel-meta">
+          <span>Booster Super Heavy — CH4 (Metano Líquido)</span>
+          <span id="val-b-ch4">100%</span>
+        </div>
+        <div class="bar-bg"><div id="bar-b-ch4" class="bar-fill" style="width:100%; background:#f59e0b;"></div></div>
+      </div>
+      <div class="fuel-row">
+        <div class="fuel-meta">
+          <span>Starship HLS — LOX + CH4 (Estágio Superior / Pouso)</span>
+          <span id="val-s-prop">100%</span>
+        </div>
+        <div class="bar-bg"><div id="bar-s-prop" class="bar-fill" style="width:100%; background:#34d399;"></div></div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-header">
+        <span>CURVA DE TELEMETRIA: VELOCIDADE, ALTITUDE & ACELERAÇÃO G</span>
+        <span style="color:#f59e0b;">FÍSICA DE VOO</span>
+      </div>
+      <svg id="flight-chart"></svg>
+    </div>
+
+    <div class="chart-box" style="min-height: 125px; flex: 0.75;">
+      <div class="chart-header">
+        <span>CONSUMO DE PROPELENTE & PRESSÃO DINÂMICA (MAX-Q)</span>
+        <span style="color:#34d399;">TON/S & kPa</span>
+      </div>
+      <svg id="prop-chart"></svg>
+    </div>
+  </div>
+</main>
+
+<script>
+// ============================================================================
+// SINTETIZADOR DE ÁUDIO REALISTA DE FOGUETE (33 MOTORES RAPTOR + CRACKLE)
+// ============================================================================
+class RocketAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = false;
+    this.masterGain = null;
+    this.rumbleFilter = null;
+    this.subOsc = null;
+    this.crackleGain = null;
+  }
+
+  toggle() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+      this.setupGraph();
+    }
+    this.enabled = !this.enabled;
+    if (this.enabled) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.masterGain.gain.setTargetAtTime(0.38, this.ctx.currentTime, 0.25);
+    } else {
+      this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15);
+    }
+    return this.enabled;
+  }
+
+  setupGraph() {
+    const now = this.ctx.currentTime;
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.setValueAtTime(0.0001, now);
+    this.masterGain.connect(this.ctx.destination);
+
+    // 1. Ruído marrom profundo de exaustão supersônica
+    const bufferSize = this.ctx.sampleRate * 3;
+    const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.025 * white) / 1.025;
+      lastOut = data[i];
+      data[i] *= 3.5;
+    }
+
+    const exhaustNoise = this.ctx.createBufferSource();
+    exhaustNoise.buffer = noiseBuffer;
+    exhaustNoise.loop = true;
+
+    this.rumbleFilter = this.ctx.createBiquadFilter();
+    this.rumbleFilter.type = 'lowpass';
+    this.rumbleFilter.frequency.setValueAtTime(180, now);
+    this.rumbleFilter.Q.setValueAtTime(1.1, now);
+
+    const exhaustGain = this.ctx.createGain();
+    exhaustGain.gain.setValueAtTime(0.85, now);
+
+    exhaustNoise.connect(this.rumbleFilter);
+    this.rumbleFilter.connect(exhaustGain);
+    exhaustGain.connect(this.masterGain);
+    exhaustNoise.start(now);
+
+    // 2. Estalos supersônicos característicos de foguetes (Rocket Crackle / Shockwaves)
+    const crackleBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const cData = crackleBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      cData[i] = Math.random() > 0.965 ? (Math.random() * 2 - 1) * 0.9 : (Math.random() * 2 - 1) * 0.08;
+    }
+
+    const crackleSource = this.ctx.createBufferSource();
+    crackleSource.buffer = crackleBuffer;
+    crackleSource.loop = true;
+
+    const crackleFilter = this.ctx.createBiquadFilter();
+    crackleFilter.type = 'bandpass';
+    crackleFilter.frequency.setValueAtTime(650, now);
+    crackleFilter.Q.setValueAtTime(0.7, now);
+
+    this.crackleGain = this.ctx.createGain();
+    this.crackleGain.gain.setValueAtTime(0.28, now);
+
+    crackleSource.connect(crackleFilter);
+    crackleFilter.connect(this.crackleGain);
+    this.crackleGain.connect(this.masterGain);
+    crackleSource.start(now);
+
+    // 3. Sub-grave estrutural da câmara de combustão (45 Hz)
+    this.subOsc = this.ctx.createOscillator();
+    this.subOsc.type = 'triangle';
+    this.subOsc.frequency.setValueAtTime(46, now);
+
+    const subGain = this.ctx.createGain();
+    subGain.gain.setValueAtTime(0.32, now);
+
+    this.subOsc.connect(subGain);
+    subGain.connect(this.masterGain);
+    this.subOsc.start(now);
+  }
+
+  playStageSepSound() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(32, now + 0.45);
+    gain.gain.setValueAtTime(0.45, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.52);
+  }
+
+  update(throttleNorm, thrustActive, atmosDensity, paused) {
+    if (!this.enabled || !this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    if (paused || !thrustActive) {
+      this.masterGain.gain.setTargetAtTime(0.0001, now, 0.15);
+      return;
+    }
+    // No vácuo o som externo diminui, restando a vibração estrutural interna da nave
+    const vacuumFactor = 0.25 + 0.75 * atmosDensity;
+    this.masterGain.gain.setTargetAtTime((0.2 + throttleNorm * 0.22) * vacuumFactor, now, 0.12);
+    this.rumbleFilter.frequency.setTargetAtTime(110 + throttleNorm * 140 * atmosDensity, now, 0.12);
+    this.crackleGain.gain.setTargetAtTime(0.32 * throttleNorm * atmosDensity, now, 0.12);
+    this.subOsc.frequency.setTargetAtTime(38 + throttleNorm * 16, now, 0.12);
+  }
+}
+
+// ============================================================================
+// CONFIGURAÇÃO DO CANVAS E ESTADO DA MISSÃO ARTEMIS / STARSHIP HLS
+// ============================================================================
+const canvas = document.getElementById('spaceCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('sim-container');
+const audio = new RocketAudio();
+
+let width = 800, height = 600;
+function resize() {
+  width = container.clientWidth;
+  height = container.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const state = {
+  missionTime: 0,
+  throttle: 100,
+  timeWarp: 1.0,
+  paused: false,
+  phase: 'LIFTOFF',
+  phaseLabel: 'IGNIÇÃO & LIFTOFF (STARBASE)',
+  stageSeparated: false,
+  tliComplete: false,
+  landed: false,
+
+  // Variáveis físicas
+  altitudeKm: 0,
+  velocityKmh: 0,
+  mach: 0,
+  gForce: 1.0,
+  dynamicPressureKpa: 0,
+  thrustMN: 75.9,
+  moonDistanceKm: 384400,
+  pitchAngleRad: -Math.PI * 0.5, // Começa vertical apontando para cima
+
+  // Tanques de combustível (%)
+  boosterLox: 100,
+  boosterCh4: 100,
+  shipPropellant: 100,
+  fuelFlowTonSec: 18.5,
+
+  // Coordenadas visuais
+  shipX: 0,
+  shipY: 0,
+  boosterX: 0,
+  boosterY: 0,
+  boosterAngle: -Math.PI * 0.5,
+  boosterVy: 0,
+
+  particles: [],
+  stars: [],
+  trajectory: [],
+  history: [],
+  csvLogs: [],
+  maxHistory: 130,
+  lastLogTime: 0
+};
+
+for (let i = 0; i < 160; i++) {
+  state.stars.push({
+    x: Math.random(),
+    y: Math.random(),
+    size: Math.random() * 1.8 + 0.4,
+    twinkle: Math.random() * Math.PI * 2
+  });
+}
+
+function resetMission() {
+  state.missionTime = 0;
+  state.phase = 'LIFTOFF';
+  state.phaseLabel = 'IGNIÇÃO & LIFTOFF (STARBASE)';
+  state.stageSeparated = false;
+  state.tliComplete = false;
+  state.landed = false;
+
+  state.altitudeKm = 0;
+  state.velocityKmh = 0;
+  state.mach = 0;
+  state.gForce = 1.0;
+  state.dynamicPressureKpa = 0;
+  state.thrustMN = 75.9;
+  state.moonDistanceKm = 384400;
+  state.pitchAngleRad = -Math.PI * 0.5;
+
+  state.boosterLox = 100;
+  state.boosterCh4 = 100;
+  state.shipPropellant = 100;
+  state.fuelFlowTonSec = 18.5;
+
+  state.shipX = width * 0.16;
+  state.shipY = height * 0.80;
+  state.boosterX = state.shipX;
+  state.boosterY = state.shipY;
+  state.boosterAngle = -Math.PI * 0.5;
+  state.boosterVy = 0;
+
+  state.particles = [];
+  state.trajectory = [{ x: state.shipX, y: state.shipY }];
+  state.history = [];
+  state.csvLogs = [];
+  state.lastLogTime = 0;
+  document.getElementById('btn-csv').textContent = 'Baixar CSV (0)';
+}
+resetMission();
+
+// ============================================================================
+// EXPORTAÇÃO CSV
+// ============================================================================
+function exportCSV() {
+  if (state.csvLogs.length === 0) return;
+
+  const headers = [
+    'Registro_ID',
+    'Timestamp_ISO',
+    'Tempo_Missao_s',
+    'Fase_Missao',
+    'Altitude_km',
+    'Velocidade_kmh',
+    'Numero_Mach',
+    'Aceleracao_G',
+    'Pressao_Dinamica_kPa',
+    'Empuxo_MN',
+    'Distancia_Lua_km',
+    'Booster_LOX_pct',
+    'Booster_CH4_pct',
+    'Starship_Propelente_pct',
+    'Vazao_Combustivel_ton_s'
+  ];
+
+  const csvRows = [headers.join(',')];
+  for (const row of state.csvLogs) {
+    csvRows.push([
+      row.id,
+      row.timestamp,
+      row.met,
+      `"${row.phase}"`,
+      row.alt,
+      row.vel,
+      row.mach,
+      row.gForce,
+      row.qKpa,
+      row.thrust,
+      row.moonDist,
+      row.bLox,
+      row.bCh4,
+      row.sProp,
+      row.flow
+    ].join(','));
+  }
+
+  const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `spacex_starship_lunar_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================================
+// CONTROLES DA INTERFACE
+// ============================================================================
+document.getElementById('ctrl-throttle').addEventListener('input', (e) => {
+  state.throttle = parseInt(e.target.value, 10);
+  document.getElementById('val-throttle').textContent = state.throttle + '%';
+});
+document.getElementById('ctrl-warp').addEventListener('input', (e) => {
+  state.timeWarp = parseFloat(e.target.value);
+  document.getElementById('val-warp').textContent = state.timeWarp.toFixed(1) + 'x';
+});
+document.getElementById('btn-launch').addEventListener('click', resetMission);
+document.getElementById('btn-audio').addEventListener('click', (e) => {
+  const on = audio.toggle();
+  e.target.textContent = on ? 'Áudio Foguetes: ON' : 'Áudio Foguetes: OFF';
+  e.target.classList.toggle('active', on);
+});
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  state.paused = !state.paused;
+  e.target.textContent = state.paused ? 'Continuar' : 'Pausar';
+});
+document.getElementById('btn-csv').addEventListener('click', exportCSV);
+
+// ============================================================================
+// FÍSICA AEROESPACIAL E DINÂMICA DE FASES (LIFTOFF -> MAX-Q -> TLI -> POUSO LUA)
+// ============================================================================
+function updateSpacePhysics(dt) {
+  const simDt = dt * state.timeWarp;
+  state.missionTime += simDt;
+  const t = state.missionTime;
+  const throttleNorm = state.throttle / 100;
+
+  // Posição alvo da Lua no canto superior direito
+  const moonX = width * 0.84;
+  const moonY = height * 0.22;
+  const moonRadius = 46;
+
+  // FASE 1: Subida atmosférica com Booster Super Heavy (0 a 18s de simulação)
+  if (t < 18) {
+    state.phase = 'BOOSTER_ASCENT';
+    // Reduz potência levemente perto de Max-Q (entre 7s e 11s)
+    const maxQFactor = (t > 7 && t < 11) ? 0.78 : 1.0;
+    const effThrottle = throttleNorm * maxQFactor;
+
+    state.altitudeKm += (t * 0.42) * effThrottle * simDt;
+    state.velocityKmh += (480 * effThrottle) * simDt;
+    state.mach = state.velocityKmh / 1225;
+    state.gForce = 1.2 + (t / 18) * 2.4 * effThrottle;
+
+    // Pressão dinâmica Q = 0.5 * rho * v^2 (pico em ~12 km de altitude)
+    const rho = Math.exp(-state.altitudeKm / 8.5);
+    const vMs = state.velocityKmh / 3.6;
+    state.dynamicPressureKpa = Math.min(34.5, (0.5 * rho * vMs * vMs) / 1000);
+
+    state.thrustMN = 75.9 * effThrottle;
+    state.fuelFlowTonSec = 19.2 * effThrottle;
+
+    state.boosterLox = Math.max(4, state.boosterLox - 5.3 * effThrottle * simDt);
+    state.boosterCh4 = Math.max(4, state.boosterCh4 - 5.2 * effThrottle * simDt);
+
+    if (state.dynamicPressureKpa > 24) {
+      state.phaseLabel = 'MAX-Q (PRESSÃO AERODINÂMICA MÁXIMA)';
+    } else {
+      state.phaseLabel = 'ASCENSÃO SUPER HEAVY (33 MOTORES RAPTOR)';
+    }
+
+    // Curva gravitacional (Gravity Turn)
+    const turnProgress = Math.min(1, t / 18);
+    state.pitchAngleRad = -Math.PI * 0.5 + turnProgress * (Math.PI * 0.34);
+
+    state.shipX = width * 0.16 + turnProgress * (width * 0.20);
+    state.shipY = height * 0.80 - turnProgress * (height * 0.46);
+    state.boosterX = state.shipX;
+    state.boosterY = state.shipY;
+    state.boosterAngle = state.pitchAngleRad;
+
+    spawnExhaustParticles(state.shipX, state.shipY, state.pitchAngleRad, 48, true, effThrottle);
+  }
+  // FASE 2: MECO & Hot-Staging + Injeção Translunar TLI (18s a 44s)
+  else if (t < 44) {
+    if (!state.stageSeparated) {
+      state.stageSeparated = true;
+      audio.playStageSepSound();
+      // Explosão de separação (Hot-Staging)
+      for (let k = 0; k < 28; k++) {
+        state.particles.push({
+          x: state.shipX - Math.cos(state.pitchAngleRad) * 18,
+          y: state.shipY - Math.sin(state.pitchAngleRad) * 18,
+          vx: (Math.random() - 0.5) * 4,
+          vy: (Math.random() - 0.5) * 4,
+          size: 3 + Math.random() * 4,
+          life: 1.0,
+          color: '#38bdf8'
+        });
+      }
+    }
+
+    state.phase = 'TLI_BURN';
+    state.phaseLabel = 'HOT-STAGING & INJEÇÃO TRANSLUNAR (TLI)';
+    const phaseProgress = (t - 18) / 26;
+
+    // Booster separado inicia retorno balístico
+    state.boosterX -= 14 * simDt;
+    state.boosterVy += 18 * simDt;
+    state.boosterY += state.boosterVy * simDt;
+    state.boosterAngle -= 0.6 * simDt;
+
+    // Starship aciona 6 motores Raptor (3 a vácuo + 3 nível do mar)
+    state.altitudeKm += (12 + phaseProgress * 35) * throttleNorm * simDt;
+    state.velocityKmh = Math.min(39400, state.velocityKmh + (1180 * throttleNorm) * simDt);
+    state.mach = state.velocityKmh / 1225;
+    state.gForce = 1.6 + phaseProgress * 1.9 * throttleNorm;
+    state.dynamicPressureKpa = Math.max(0, state.dynamicPressureKpa - 4 * simDt);
+
+    state.thrustMN = 14.8 * throttleNorm;
+    state.fuelFlowTonSec = 3.8 * throttleNorm;
+    state.shipPropellant = Math.max(24, state.shipPropellant - 2.8 * throttleNorm * simDt);
+
+    // Trajetória curva em direção à Lua
+    const startX = width * 0.36;
+    const startY = height * 0.34;
+    const targetApproachX = moonX - 65;
+    const targetApproachY = moonY + 18;
+
+    const prevX = state.shipX;
+    const prevY = state.shipY;
+    state.shipX = startX + (targetApproachX - startX) * phaseProgress;
+    state.shipY = startY + (targetApproachY - startY) * phaseProgress - Math.sin(phaseProgress * Math.PI) * 55;
+    state.pitchAngleRad = Math.atan2(state.shipY - prevY, state.shipX - prevX);
+
+    state.moonDistanceKm = Math.max(1200, Math.round(384400 * (1 - phaseProgress * 0.995)));
+
+    spawnExhaustParticles(state.shipX, state.shipY, state.pitchAngleRad, 18, false, throttleNorm);
+  }
+  // FASE 3: Frenagem Retropropulsiva e Alunissagem na Lua (44s a 58s)
+  else if (t < 58) {
+    state.phase = 'LUNAR_LANDING';
+    state.phaseLabel = 'FRENAGEM RETROPROPULSIVA & POUSO LUNAR';
+    const landProgress = (t - 44) / 14;
+
+    const startX = moonX - 65;
+    const startY = moonY + 18;
+    const touchX = moonX - moonRadius - 12;
+    const touchY = moonY + 6;
+
+    state.shipX = startX + (touchX - startX) * landProgress;
+    state.shipY = startY + (touchY - startY) * landProgress;
+
+    // Flip maneuver: Starship gira os motores para frente/baixo para frear na Lua
+    state.pitchAngleRad = 0.25 * (1 - landProgress) + Math.PI * 0.95 * landProgress;
+
+    state.velocityKmh = Math.max(0, Math.round(39400 * Math.pow(1 - landProgress, 2.4)));
+    state.mach = state.velocityKmh / 1225;
+    state.gForce = 0.16 + (1 - landProgress) * 2.2;
+    state.moonDistanceKm = Math.max(0, Math.round(1200 * Math.pow(1 - landProgress, 2)));
+    state.altitudeKm = 384400 - state.moonDistanceKm;
+
+    state.thrustMN = 7.4 * throttleNorm;
+    state.fuelFlowTonSec = 1.9 * throttleNorm;
+    state.shipPropellant = Math.max(6, state.shipPropellant - 1.2 * throttleNorm * simDt);
+
+    // Pluma de frenagem retropropulsiva apontando para a superfície lunar
+    spawnExhaustParticles(state.shipX, state.shipY, Math.PI, 14, false, throttleNorm);
+  }
+  // FASE 4: Pousado na Lua (Cratera Shackleton)
+  else {
+    state.phase = 'LANDED';
+    state.phaseLabel = 'ALUNISSAGEM CONFIRMADA // CRATERA SHACKLETON';
+    state.landed = true;
+    state.velocityKmh = 0;
+    state.mach = 0;
+    state.gForce = 0.165; // Gravidade lunar (1/6 G)
+    state.moonDistanceKm = 0;
+    state.thrustMN = 0;
+    state.fuelFlowTonSec = 0;
+    state.shipX = moonX - moonRadius - 12;
+    state.shipY = moonY + 6;
+    state.pitchAngleRad = Math.PI; // Vertical em relação à superfície lunar à direita
+  }
+
+  // Registra linha da trajetória orbital
+  const lastPt = state.trajectory[state.trajectory.length - 1];
+  if (!lastPt || Math.hypot(state.shipX - lastPt.x, state.shipY - lastPt.y) > 4) {
+    state.trajectory.push({ x: state.shipX, y: state.shipY });
+  }
+
+  const atmosDensity = Math.max(0, Math.exp(-state.altitudeKm / 18));
+  audio.update(throttleNorm, !state.landed, atmosDensity, state.paused);
+}
+
+function spawnExhaustParticles(x, y, headingRad, offsetRear, isBooster, power) {
+  if (state.paused) return;
+  const exhaustX = x - Math.cos(headingRad) * offsetRear;
+  const exhaustY = y - Math.sin(headingRad) * offsetRear;
+  const count = isBooster ? 5 : 3;
+
+  for (let i = 0; i < count; i++) {
+    const spread = (Math.random() - 0.5) * (isBooster ? 0.35 : 0.25);
+    const speed = (2.5 + Math.random() * 2.5) * power;
+    state.particles.push({
+      x: exhaustX + (Math.random() - 0.5) * (isBooster ? 6 : 3),
+      y: exhaustY + (Math.random() - 0.5) * (isBooster ? 6 : 3),
+      vx: -Math.cos(headingRad + spread) * speed,
+      vy: -Math.sin(headingRad + spread) * speed,
+      size: (isBooster ? 3.8 : 2.6) * power,
+      life: 1.0,
+      color: isBooster ? (Math.random() > 0.35 ? '#fb923c' : '#fde047') : '#60a5fa'
+    });
+  }
+}
+
+// ============================================================================
+// RENDERIZAÇÃO GRÁFICA (TERRA, ATMOSFERA, TRAJETÓRIA, STARSHIP E LUA)
+// ============================================================================
+function drawSpaceEnvironment() {
+  // Estrelas do espaço profundo
+  state.stars.forEach(s => {
+    const alpha = 0.35 + Math.sin(state.missionTime * 2 + s.twinkle) * 0.25;
+    ctx.fillStyle = `rgba(248, 250, 252, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(s.x * width, s.y * height, s.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Curvatura da Terra e Atmosfera no canto inferior esquerdo
+  const earthX = width * 0.10;
+  const earthY = height * 1.48;
+  const earthRadius = height * 0.68;
+
+  // Brilho atmosférico azul
+  const atmoGrad = ctx.createRadialGradient(earthX, earthY, earthRadius - 10, earthX, earthY, earthRadius + 55);
+  atmoGrad.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+  atmoGrad.addColorStop(0.5, 'rgba(2, 132, 199, 0.15)');
+  atmoGrad.addColorStop(1, 'rgba(2, 132, 199, 0)');
+  ctx.fillStyle = atmoGrad;
+  ctx.beginPath();
+  ctx.arc(earthX, earthY, earthRadius + 55, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Globo terrestre
+  const earthGrad = ctx.createRadialGradient(earthX + 40, earthY - earthRadius + 30, 20, earthX, earthY, earthRadius);
+  earthGrad.addColorStop(0, '#0284c7');
+  earthGrad.addColorStop(0.6, '#0c4a6e');
+  earthGrad.addColorStop(1, '#082f49');
+  ctx.fillStyle = earthGrad;
+  ctx.beginPath();
+  ctx.arc(earthX, earthY, earthRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Plataforma de lançamento Starbase (Boca Chica)
+  const padX = width * 0.16;
+  const padY = height * 0.80 + 28;
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(padX - 18, padY, 36, 8);
+  // Torre Mechazilla
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(padX - 16, padY - 46, 7, 46);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '10px monospace';
+  ctx.fillText('STARBASE TX', padX - 24, padY + 20);
+
+  // LUA (Destino no canto superior direito)
+  const moonX = width * 0.84;
+  const moonY = height * 0.22;
+  const moonRadius = 46;
+
+  // Halo lunar
+  const moonGlow = ctx.createRadialGradient(moonX, moonY, moonRadius * 0.8, moonX, moonY, moonRadius * 1.6);
+  moonGlow.addColorStop(0, 'rgba(226, 232, 240, 0.18)');
+  moonGlow.addColorStop(1, 'rgba(226, 232, 240, 0)');
+  ctx.fillStyle = moonGlow;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, moonRadius * 1.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Superfície lunar
+  const moonGrad = ctx.createRadialGradient(moonX - 14, moonY - 14, 6, moonX, moonY, moonRadius);
+  moonGrad.addColorStop(0, '#f1f5f9');
+  moonGrad.addColorStop(0.65, '#94a3b8');
+  moonGrad.addColorStop(1, '#475569');
+  ctx.fillStyle = moonGrad;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, moonRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crateras lunares detalhadas
+  const craters = [
+    { dx: -15, dy: -12, r: 9 },
+    { dx: 12, dy: -18, r: 6 },
+    { dx: 18, dy: 10, r: 11 },
+    { dx: -8, dy: 16, r: 7 },
+    { dx: 2, dy: -2, r: 5 }
+  ];
+  craters.forEach(c => {
+    ctx.fillStyle = 'rgba(51, 65, 85, 0.35)';
+    ctx.beginPath();
+    ctx.arc(moonX + c.dx, moonY + c.dy, c.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Alvo de pouso na Cratera Shackleton
+  ctx.strokeStyle = '#34d399';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(moonX - moonRadius, moonY + 6, 6, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#34d399';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText('LUA (SHACKLETON)', moonX - 42, moonY + moonRadius + 16);
+}
+
+function drawTrajectoryAndParticles() {
+  // Linha planejada translunar tracejada até a Lua
+  const moonX = width * 0.84 - 46;
+  const moonY = height * 0.22 + 6;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+  ctx.setLineDash([6, 6]);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(width * 0.16, height * 0.80);
+  ctx.quadraticCurveTo(width * 0.42, height * 0.18, moonX, moonY);
+  ctx.stroke();
+  ctx.restore();
+
+  // Rastro real percorrido pela nave
+  if (state.trajectory.length > 1) {
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    state.trajectory.forEach((pt, idx) => {
+      if (idx === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.stroke();
+  }
+
+  // Partículas de exaustão dos motores Raptor
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    if (!state.paused) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= 0.045;
+    }
+    if (p.life <= 0) {
+      state.particles.splice(i, 1);
+    } else {
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawStarshipStack() {
+  // 1. Se o Booster Super Heavy já se separou, desenha ele retornando separadamente
+  if (state.stageSeparated && state.boosterY < height + 60) {
+    ctx.save();
+    ctx.translate(state.boosterX, state.boosterY);
+    ctx.rotate(state.boosterAngle);
+
+    // Cilindro de aço inoxidável do Super Heavy
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1;
+    ctx.fillRect(-26, -4.5, 28, 9);
+    ctx.strokeRect(-26, -4.5, 28, 9);
+
+    // Grid fins (aletas de grade pretas no topo do booster)
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-2, -7, 4, 14);
+
+    ctx.restore();
+  }
+
+  // 2. Desenha a Starship HLS (e o Booster acoplado antes da separação)
+  ctx.save();
+  ctx.translate(state.shipX, state.shipY);
+  ctx.rotate(state.pitchAngleRad);
+
+  // Se ainda não separou, desenha o Booster Super Heavy acoplado atrás da Starship
+  if (!state.stageSeparated) {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1;
+    ctx.fillRect(-44, -4.8, 30, 9.6);
+    ctx.strokeRect(-44, -4.8, 30, 9.6);
+
+    // Anel de Hot-Staging
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-16, -4.8, 3, 9.6);
+  }
+
+  // Corpo principal da Starship HLS (Branco lunar / Aço inox)
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+  ctx.fillRect(-13, -4.5, 22, 9);
+  ctx.strokeRect(-13, -4.5, 22, 9);
+
+  // Ogiva aerodinâmica (Nosecone) da Starship
+  ctx.beginPath();
+  ctx.moveTo(9, -4.5);
+  ctx.quadraticCurveTo(21, -2, 24, 0);
+  ctx.quadraticCurveTo(21, 2, 9, 4.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Janelas da cabine lunar e faixa solar
+  ctx.fillStyle = '#0284c7';
+  ctx.fillRect(11, -2, 4, 4);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(-4, -4.5, 9, 2);
+
+  // Flaps aerodinâmicos dianteiros e traseiros
+  ctx.fillStyle = '#94a3b8';
+  ctx.beginPath();
+  ctx.moveTo(8, -4.5);
+  ctx.lineTo(13, -8);
+  ctx.lineTo(15, -4.5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(8, 4.5);
+  ctx.lineTo(13, 8);
+  ctx.lineTo(15, 4.5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-13, -4.5);
+  ctx.lineTo(-14, -9.5);
+  ctx.lineTo(-7, -4.5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-13, 4.5);
+  ctx.lineTo(-14, 9.5);
+  ctx.lineTo(-7, 4.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Pernas de pouso lunar implantadas na fase final
+  if (state.phase === 'LUNAR_LANDING' || state.phase === 'LANDED') {
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-11, -4.5);
+    ctx.lineTo(-17, -10);
+    ctx.moveTo(-11, 4.5);
+    ctx.lineTo(-17, 10);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// TELEMETRIA E GRÁFICOS SVG EM TEMPO REAL
+// ============================================================================
+function updateTelemetry() {
+  const mins = String(Math.floor(state.missionTime / 60)).padStart(2, '0');
+  const secs = (state.missionTime % 60).toFixed(1).padStart(4, '0');
+  document.getElementById('mission-clock').textContent = `T+ ${mins}:${secs} | ${state.phaseLabel}`;
+
+  document.getElementById('hud-vel').textContent = Math.round(state.velocityKmh).toLocaleString('pt-BR') + ' km/h';
+  document.getElementById('hud-mach').textContent = `Mach ${state.mach.toFixed(1)} | G-Force: ${state.gForce.toFixed(2)} G`;
+
+  if (state.moonDistanceKm < 50000) {
+    document.getElementById('hud-alt').textContent = state.moonDistanceKm.toLocaleString('pt-BR') + ' km (Lua)';
+  } else {
+    document.getElementById('hud-alt').textContent = state.altitudeKm.toFixed(1) + ' km';
+  }
+  document.getElementById('hud-moon-dist').textContent = `Distância Lua: ${state.moonDistanceKm.toLocaleString('pt-BR')} km`;
+
+  document.getElementById('hud-q').textContent = state.dynamicPressureKpa.toFixed(1) + ' kPa';
+  document.getElementById('hud-stage').textContent = state.stageSeparated ? 'Estágio: Starship HLS (6x RVac)' : 'Estágio: Super Heavy (33x Raptor)';
+
+  document.getElementById('hud-thrust').textContent = state.thrustMN.toFixed(1) + ' MN';
+  const chamberBar = state.landed ? 0 : Math.round(350 * (state.throttle / 100));
+  document.getElementById('hud-chamber').textContent = `Pressão Câmara: ${chamberBar} bar`;
+
+  // Atualização das barras de combustível criogênico
+  const bLox = state.stageSeparated ? 0 : state.boosterLox;
+  const bCh4 = state.stageSeparated ? 0 : state.boosterCh4;
+  document.getElementById('val-b-lox').textContent = state.stageSeparated ? 'SEPARADO' : bLox.toFixed(1) + '%';
+  document.getElementById('bar-b-lox').style.width = bLox + '%';
+
+  document.getElementById('val-b-ch4').textContent = state.stageSeparated ? 'SEPARADO' : bCh4.toFixed(1) + '%';
+  document.getElementById('bar-b-ch4').style.width = bCh4 + '%';
+
+  document.getElementById('val-s-prop').textContent = state.shipPropellant.toFixed(1) + '%';
+  document.getElementById('bar-s-prop').style.width = state.shipPropellant + '%';
+
+  const totalMassTons = Math.round((bLox * 0.5 + bCh4 * 0.5) * 34 + (state.shipPropellant * 12));
+  document.getElementById('fuel-total-mass').textContent = totalMassTons.toLocaleString('pt-BR') + ' t';
+
+  renderFlightChart();
+  renderPropChart();
+}
+
+function renderFlightChart() {
+  const svg = document.getElementById('flight-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 340;
+  const h = rect.height || 130;
+
+  if (state.history.length < 2) return;
+
+  let velPath = '';
+  let gPath = '';
+
+  state.history.forEach((pt, idx) => {
+    const x = (idx / (state.maxHistory - 1)) * w;
+    const yVel = h - Math.min(h - 6, (pt.vel / 40000) * h);
+    const yG = h - Math.min(h - 6, (pt.gForce / 4.5) * h);
+
+    if (idx === 0) {
+      velPath += `M ${x.toFixed(1)} ${yVel.toFixed(1)} `;
+      gPath += `M ${x.toFixed(1)} ${yG.toFixed(1)} `;
+    } else {
+      velPath += `L ${x.toFixed(1)} ${yVel.toFixed(1)} `;
+      gPath += `L ${x.toFixed(1)} ${yG.toFixed(1)} `;
+    }
+  });
+
+  svg.innerHTML = `
+    <line x1="0" y1="${h * 0.5}" x2="${w}" y2="${h * 0.5}" stroke="#1e293b" stroke-dasharray="3,3" />
+    <path d="${gPath}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="3,2" />
+    <path d="${velPath}" fill="none" stroke="#38bdf8" stroke-width="2.2" />
+    <text x="6" y="13" fill="#38bdf8" font-size="9.5">Velocidade (km/h)</text>
+    <text x="120" y="13" fill="#f59e0b" font-size="9.5">Aceleração G</text>
+  `;
+}
+
+function renderPropChart() {
+  const svg = document.getElementById('prop-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 340;
+  const h = rect.height || 105;
+
+  if (state.history.length < 2) return;
+
+  let fuelPath = '';
+  let qPath = '';
+
+  state.history.forEach((pt, idx) => {
+    const x = (idx / (state.maxHistory - 1)) * w;
+    const yFuel = h - Math.min(h - 5, (pt.totalPropPct / 100) * h);
+    const yQ = h - Math.min(h - 5, (pt.qKpa / 38) * h);
+
+    if (idx === 0) {
+      fuelPath += `M ${x.toFixed(1)} ${yFuel.toFixed(1)} `;
+      qPath += `M ${x.toFixed(1)} ${yQ.toFixed(1)} `;
+    } else {
+      fuelPath += `L ${x.toFixed(1)} ${yFuel.toFixed(1)} `;
+      qPath += `L ${x.toFixed(1)} ${yQ.toFixed(1)} `;
+    }
+  });
+
+  svg.innerHTML = `
+    <line x1="0" y1="${h * 0.5}" x2="${w}" y2="${h * 0.5}" stroke="#1e293b" stroke-dasharray="2,2" />
+    <path d="${qPath}" fill="none" stroke="#e879f9" stroke-width="1.6" />
+    <path d="${fuelPath}" fill="none" stroke="#34d399" stroke-width="2.1" />
+    <text x="6" y="13" fill="#34d399" font-size="9.5">Propelente Restante (%)</text>
+    <text x="145" y="13" fill="#e879f9" font-size="9.5">Max-Q (kPa)</text>
+  `;
+}
+
+// ============================================================================
+// LOOP PRINCIPAL DE ANIMAÇÃO (60 FPS)
+// ============================================================================
+let lastFrame = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (!state.paused) {
+    updateSpacePhysics(dt);
+
+    ctx.clearRect(0, 0, width, height);
+    drawSpaceEnvironment();
+    drawTrajectoryAndParticles();
+    drawStarshipStack();
+
+    if (state.missionTime - state.lastLogTime >= 0.25) {
+      state.lastLogTime = state.missionTime;
+
+      const avgPropPct = state.stageSeparated
+        ? state.shipPropellant * 0.35
+        : (state.boosterLox * 0.35 + state.boosterCh4 * 0.35 + state.shipPropellant * 0.30);
+
+      state.history.push({
+        vel: state.velocityKmh,
+        gForce: state.gForce,
+        totalPropPct: avgPropPct,
+        qKpa: state.dynamicPressureKpa
+      });
+      if (state.history.length > state.maxHistory) {
+        state.history.shift();
+      }
+
+      state.csvLogs.push({
+        id: state.csvLogs.length + 1,
+        timestamp: new Date().toISOString(),
+        met: state.missionTime.toFixed(2),
+        phase: state.phaseLabel,
+        alt: state.altitudeKm.toFixed(2),
+        vel: Math.round(state.velocityKmh),
+        mach: state.mach.toFixed(2),
+        gForce: state.gForce.toFixed(2),
+        qKpa: state.dynamicPressureKpa.toFixed(2),
+        thrust: state.thrustMN.toFixed(1),
+        moonDist: state.moonDistanceKm,
+        bLox: (state.stageSeparated ? 0 : state.boosterLox).toFixed(1),
+        bCh4: (state.stageSeparated ? 0 : state.boosterCh4).toFixed(1),
+        sProp: state.shipPropellant.toFixed(1),
+        flow: state.fuelFlowTonSec.toFixed(2)
+      });
+      document.getElementById('btn-csv').textContent = `Baixar CSV (${state.csvLogs.length})`;
+    }
+
+    if (Math.floor(state.missionTime * 15) % 2 === 0) {
+      updateTelemetry();
+    }
+  } else {
+    audio.update(0, false, 0, true);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

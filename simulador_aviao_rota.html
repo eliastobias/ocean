@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlightNav Pro // Simulador de Rota Aérea e Telemetria</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #050b14;
+    color: #e2e8f0;
+    font-family: 'Segoe UI', Consolas, Monaco, monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    background: linear-gradient(90deg, #091322 0%, #10233f 100%);
+    border-bottom: 1px solid #1e3a5f;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+  }
+  .title-area h1 {
+    font-size: 1.05rem;
+    letter-spacing: 1px;
+    color: #38bdf8;
+    text-transform: uppercase;
+  }
+  .title-area p {
+    font-size: 0.74rem;
+    color: #94a3b8;
+  }
+  .controls {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+  .control-group label {
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .control-group span {
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  input[type="range"] {
+    accent-color: #38bdf8;
+    width: 110px;
+    cursor: pointer;
+  }
+  button {
+    background: #0f294a;
+    color: #38bdf8;
+    border: 1px solid #38bdf8;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: bold;
+    transition: all 0.2s;
+  }
+  button:hover {
+    background: #38bdf8;
+    color: #050b14;
+  }
+  button.active {
+    background: #38bdf8;
+    color: #050b14;
+  }
+  button.btn-csv {
+    background: #064e3b;
+    color: #34d399;
+    border-color: #34d399;
+  }
+  button.btn-csv:hover {
+    background: #34d399;
+    color: #050b14;
+  }
+  main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - 58px);
+  }
+  #sim-container {
+    flex: 2;
+    position: relative;
+    border-right: 1px solid #1e3a5f;
+    background: #040911;
+  }
+  #telemetry-panel {
+    flex: 1;
+    min-width: 340px;
+    max-width: 440px;
+    background: #08101e;
+    display: flex;
+    flex-direction: column;
+    padding: 15px;
+    gap: 14px;
+    overflow-y: auto;
+  }
+  .hud-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .hud-card {
+    background: #0d192d;
+    border: 1px solid #1e3a5f;
+    border-radius: 6px;
+    padding: 10px;
+  }
+  .hud-card .label {
+    font-size: 0.68rem;
+    color: #94a3b8;
+    text-transform: uppercase;
+  }
+  .hud-card .value {
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: #38bdf8;
+    margin-top: 4px;
+  }
+  .hud-card .sub {
+    font-size: 0.67rem;
+    color: #64748b;
+    margin-top: 2px;
+  }
+  .chart-box {
+    background: #0d192d;
+    border: 1px solid #1e3a5f;
+    border-radius: 6px;
+    padding: 10px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 200px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.76rem;
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .overlay-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(5, 11, 20, 0.86);
+    border: 1px solid #1e3a5f;
+    padding: 7px 11px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    pointer-events: none;
+    line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>FlightNav FMS // Navegação Aérea & Piloto Automático LNAV</h1>
+    <p>Rastreamento de Rota por Waypoints, Vento Cruzado e Telemetria ADS-B</p>
+  </div>
+  <div class="controls">
+    <div class="control-group">
+      <label>Velocidade (TAS) <span id="val-speed">460 kt</span></label>
+      <input type="range" id="ctrl-speed" min="220" max="620" step="10" value="460">
+    </div>
+    <div class="control-group">
+      <label>Vento Cruzado <span id="val-wind">25 kt</span></label>
+      <input type="range" id="ctrl-wind" min="0" max="80" step="5" value="25">
+    </div>
+    <div class="control-group">
+      <label>Altitude Cruzeiro <span id="val-alt">35.000 ft</span></label>
+      <input type="range" id="ctrl-alt" min="15000" max="41000" step="1000" value="35000">
+    </div>
+    <button id="btn-audio">Rádio/Turbina: OFF</button>
+    <button id="btn-pause">Pausar</button>
+    <button id="btn-reset">Nova Rota</button>
+    <button id="btn-csv" class="btn-csv">Baixar CSV (0)</button>
+  </div>
+</header>
+
+<main>
+  <div id="sim-container">
+    <div class="overlay-badge">
+      <div><strong>AERONAVE:</strong> B737-800 // <strong>VOO:</strong> GLO-1482 (SBGR → SBCF)</div>
+      <div><strong>PRÓXIMO WAYPOINT:</strong> <span id="badge-wpt" style="color:#f59e0b;">WPT-01</span> | <strong>MODO:</strong> <span style="color:#34d399;">LNAV / VNAV ATIVO</span></div>
+      <div style="color:#38bdf8; margin-top:2px;">Clique no mapa para adicionar novos pontos (waypoints) na rota</div>
+    </div>
+    <canvas id="flightCanvas"></canvas>
+  </div>
+
+  <div id="telemetry-panel">
+    <div class="hud-grid">
+      <div class="hud-card">
+        <div class="label">Proa / Curso (HDG)</div>
+        <div class="value" id="hud-hdg">045°</div>
+        <div class="sub" id="hud-crab">Correção Vento: +3.1°</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Velocidade Solo (GS)</div>
+        <div class="value" id="hud-gs">452 kt</div>
+        <div class="sub" id="hud-mach">Mach 0.78 | Vento 270°</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Desvio Lateral (XTE)</div>
+        <div class="value" id="hud-xte">0.00 NM</div>
+        <div class="sub">Precisão RNP 0.1 NM</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Distância / ETA</div>
+        <div class="value" id="hud-dist">0.0 NM</div>
+        <div class="sub" id="hud-eta">Próx. WPT: 00:00</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-header">
+        <span>DESVIO LATERAL DA ROTA (XTE) & INCLINAÇÃO (BANK)</span>
+        <span style="color:#f59e0b;">NM / GRAUS</span>
+      </div>
+      <svg id="nav-chart"></svg>
+    </div>
+
+    <div class="chart-box" style="min-height: 160px; flex: 0.7;">
+      <div class="chart-header">
+        <span>PERFIL VERTICAL DE VOO & TERRENO</span>
+        <span style="color:#34d399;">VNAV</span>
+      </div>
+      <svg id="vnav-chart"></svg>
+    </div>
+  </div>
+</main>
+
+<script>
+// ============================================================================
+// MOTOR DE RUÍDO PERLIN 2D SIMPLIFICADO PARA TOPOGRAFIA E NUVENS
+// ============================================================================
+const Noise = (() => {
+  const p = new Uint8Array(512);
+  const permutation = [151,160,137,91,90,15,131,13,201,95,96,53,194,233,7,225,140,36,103,30,69,142,8,99,37,240,21,10,23,190,6,148,247,120,234,75,0,26,197,62,94,252,219,203,117,35,11,32,57,177,33,88,237,149,56,87,174,20,125,136,171,168,68,175,74,165,71,134,139,48,27,166,77,146,158,231,83,111,229,122,60,211,133,230,220,105,92,41,55,46,245,40,244,102,143,54,65,25,63,161,1,216,80,73,209,76,132,187,208,89,18,169,200,196,135,130,116,188,159,86,164,100,109,198,173,186,3,64,52,217,226,250,124,123,5,202,38,147,118,126,255,82,85,212,207,206,59,227,47,16,58,17,182,189,28,42,223,183,170,213,119,248,152,2,44,154,163,70,221,153,101,155,167,43,172,9,129,22,39,253,19,98,108,110,79,113,224,232,178,185,112,104,218,246,97,228,251,34,242,193,238,210,144,12,191,179,162,241,81,51,145,235,249,14,239,107,49,192,214,31,181,199,106,157,184,84,204,176,115,121,50,45,127,4,150,254,138,236,205,93,222,114,67,29,24,72,243,141,128,195,78,66,215,61,156,180];
+  for (let i = 0; i < 256; i++) p[256 + i] = p[i] = permutation[i];
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+  const lerp = (t, a, b) => a + t * (b - a);
+  const grad = (hash, x, y) => {
+    const h = hash & 3;
+    const u = h < 2 ? x : y;
+    const v = h < 2 ? y : x;
+    return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+  };
+  return {
+    noise2D(x, y) {
+      const X = Math.floor(x) & 255;
+      const Y = Math.floor(y) & 255;
+      x -= Math.floor(x);
+      y -= Math.floor(y);
+      const u = fade(x);
+      const v = fade(y);
+      const A = p[X] + Y;
+      const B = p[X + 1] + Y;
+      return lerp(v,
+        lerp(u, grad(p[A], x, y), grad(p[B], x - 1, y)),
+        lerp(u, grad(p[A + 1], x, y - 1), grad(p[B + 1], x - 1, y - 1))
+      );
+    }
+  };
+})();
+
+// ============================================================================
+// SINTETIZADOR DE ÁUDIO DE CABINE (TURBINAS + BIP DE WAYPOINT)
+// ============================================================================
+class FlightAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = false;
+    this.engineGain = null;
+  }
+  toggle() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    this.enabled = !this.enabled;
+    if (this.enabled) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.startEngineNoise();
+    } else if (this.engineGain) {
+      this.engineGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.1);
+    }
+    return this.enabled;
+  }
+  startEngineNoise() {
+    if (!this.ctx) return;
+    if (this.engineGain) {
+      this.engineGain.gain.setTargetAtTime(0.045, this.ctx.currentTime, 0.2);
+      return;
+    }
+    const bufferSize = this.ctx.sampleRate * 2;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + (0.02 * white)) / 1.02;
+      lastOut = data[i];
+      data[i] *= 2.5;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(140, this.ctx.currentTime);
+
+    this.engineGain = this.ctx.createGain();
+    this.engineGain.gain.setValueAtTime(0.045, this.ctx.currentTime);
+
+    noise.connect(filter);
+    filter.connect(this.engineGain);
+    this.engineGain.connect(this.ctx.destination);
+    noise.start();
+  }
+  playWaypointChime() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.setValueAtTime(1174.66, now + 0.12);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.36);
+  }
+}
+
+// ============================================================================
+// CONFIGURAÇÃO E ESTADO DO SIMULADOR DE ROTA AÉREA
+// ============================================================================
+const canvas = document.getElementById('flightCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('sim-container');
+const audio = new FlightAudio();
+
+let width = 800, height = 600;
+function resize() {
+  width = container.clientWidth;
+  height = container.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const state = {
+  time: 0,
+  paused: false,
+  tasKnots: 460,
+  windKnots: 25,
+  windDirDeg: 270, // Vento soprando de Oeste para Leste
+  targetAlt: 35000,
+  currentAlt: 35000,
+  plane: {
+    x: 120,
+    y: 300,
+    heading: 0,     // Ângulo atual do nariz (radianos)
+    track: 0,       // Ângulo real da trajetória sobre o solo
+    bankDeg: 0,     // Inclinação das asas nas curvas
+    trail: []
+  },
+  waypoints: [],
+  activeWptIndex: 1,
+  totalDistanceNM: 0,
+  xteNM: 0,
+  gsKnots: 460,
+  crabAngleDeg: 0,
+  clouds: [],
+  terrainContours: [],
+  lastLogTime: 0,
+  history: [],
+  csvLogs: [],
+  maxHistory: 130
+};
+
+// Gera nuvens estratificadas e relevo fixo do mapa
+function initEnvironment() {
+  state.clouds = [];
+  for (let i = 0; i < 18; i++) {
+    state.clouds.push({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      rx: 35 + Math.random() * 55,
+      ry: 18 + Math.random() * 28,
+      alpha: 0.05 + Math.random() * 0.07
+    });
+  }
+
+  state.terrainContours = [];
+  for (let c = 0; c < 14; c++) {
+    const cx = Math.random() * width;
+    const cy = Math.random() * height;
+    const pts = [];
+    const baseR = 45 + Math.random() * 95;
+    for (let a = 0; a < Math.PI * 2; a += 0.35) {
+      const n = Noise.noise2D(Math.cos(a) * 1.5 + c, Math.sin(a) * 1.5 + c);
+      const r = baseR * (0.75 + n * 0.35);
+      pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+    }
+    state.terrainContours.push(pts);
+  }
+}
+
+// Cria uma rota aérea realista em arco/curvas suaves (estilo aerovia RNAV)
+function initRoute() {
+  const padX = Math.max(90, width * 0.12);
+  const padY = Math.max(80, height * 0.16);
+  state.waypoints = [
+    { name: 'SBGR (ORIG)', x: padX, y: height - padY },
+    { name: 'BRG-01', x: width * 0.28, y: height * 0.62 },
+    { name: 'CPN-02', x: width * 0.44, y: height * 0.28 },
+    { name: 'RBP-03', x: width * 0.68, y: height * 0.38 },
+    { name: 'UBR-04', x: width * 0.78, y: height * 0.74 },
+    { name: 'SBCF (DEST)', x: width - padX, y: padY }
+  ];
+
+  state.plane.x = state.waypoints[0].x;
+  state.plane.y = state.waypoints[0].y;
+  const dx = state.waypoints[1].x - state.waypoints[0].x;
+  const dy = state.waypoints[1].y - state.waypoints[0].y;
+  state.plane.heading = Math.atan2(dy, dx);
+  state.plane.track = state.plane.heading;
+  state.plane.bankDeg = 0;
+  state.plane.trail = [{ x: state.plane.x, y: state.plane.y }];
+  state.activeWptIndex = 1;
+}
+
+initEnvironment();
+initRoute();
+
+// Permite clicar no mapa para inserir novos waypoints na rota imaginária
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const clickX = e.clientX - rect.left;
+  const clickY = e.clientY - rect.top;
+  const wptNum = state.waypoints.length;
+  // Insere antes do destino final
+  const dest = state.waypoints.pop();
+  state.waypoints.push({
+    name: `USR-${String(wptNum).padStart(2, '0')}`,
+    x: clickX,
+    y: clickY
+  });
+  state.waypoints.push(dest);
+});
+
+// ============================================================================
+// EXPORTAÇÃO CSV DOS DADOS DE VOO
+// ============================================================================
+function exportCSV() {
+  if (state.csvLogs.length === 0) return;
+
+  const headers = [
+    'Registro_ID',
+    'Timestamp_ISO',
+    'Tempo_Voo_s',
+    'Latitude_Simulada',
+    'Longitude_Simulada',
+    'Altitude_ft',
+    'Velocidade_TAS_kt',
+    'Velocidade_Solo_GS_kt',
+    'Proa_Magnetica_Graus',
+    'Correcao_Vento_Crab_Graus',
+    'Inclinacao_Asas_Bank_Graus',
+    'Desvio_Lateral_Rota_XTE_NM',
+    'Distancia_Acumulada_NM',
+    'Proximo_Waypoint'
+  ];
+
+  const csvRows = [headers.join(',')];
+  for (const row of state.csvLogs) {
+    csvRows.push([
+      row.id,
+      row.timestamp,
+      row.simTime,
+      row.lat,
+      row.lon,
+      row.alt,
+      row.tas,
+      row.gs,
+      row.heading,
+      row.crab,
+      row.bank,
+      row.xte,
+      row.distance,
+      `"${row.nextWpt}"`
+    ].join(','));
+  }
+
+  const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `telemetria_voo_rota_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================================
+// CONTROLES DA INTERFACE
+// ============================================================================
+document.getElementById('ctrl-speed').addEventListener('input', (e) => {
+  state.tasKnots = parseFloat(e.target.value);
+  document.getElementById('val-speed').textContent = state.tasKnots + ' kt';
+});
+document.getElementById('ctrl-wind').addEventListener('input', (e) => {
+  state.windKnots = parseFloat(e.target.value);
+  document.getElementById('val-wind').textContent = state.windKnots + ' kt';
+});
+document.getElementById('ctrl-alt').addEventListener('input', (e) => {
+  state.targetAlt = parseFloat(e.target.value);
+  document.getElementById('val-alt').textContent = state.targetAlt.toLocaleString('pt-BR') + ' ft';
+});
+document.getElementById('btn-audio').addEventListener('click', (e) => {
+  const on = audio.toggle();
+  e.target.textContent = on ? 'Rádio/Turbina: ON' : 'Rádio/Turbina: OFF';
+  e.target.classList.toggle('active', on);
+});
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  state.paused = !state.paused;
+  e.target.textContent = state.paused ? 'Continuar' : 'Pausar';
+});
+document.getElementById('btn-reset').addEventListener('click', () => {
+  initEnvironment();
+  initRoute();
+});
+document.getElementById('btn-csv').addEventListener('click', exportCSV);
+
+// ============================================================================
+// FÍSICA DE NAVEGAÇÃO LNAV, CURVA ANTECIPADA (FLY-BY) E VENTO CRUZADO
+// ============================================================================
+function normalizeAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function updateFlightPhysics(dt) {
+  if (state.waypoints.length < 2) return;
+
+  const prevWpt = state.waypoints[Math.max(0, state.activeWptIndex - 1)];
+  const targetWpt = state.waypoints[state.activeWptIndex];
+
+  const dx = targetWpt.x - state.plane.x;
+  const dy = targetWpt.y - state.plane.y;
+  const distToWptPx = Math.hypot(dx, dy);
+
+  // Curva antecipada (Fly-By) típica de computadores de voo FMS reais
+  const isFinalDest = state.activeWptIndex === state.waypoints.length - 1;
+  const captureRadius = isFinalDest ? 14 : 38;
+
+  if (distToWptPx < captureRadius) {
+    audio.playWaypointChime();
+    if (!isFinalDest) {
+      state.activeWptIndex++;
+    } else {
+      // Reinicia o circuito mantendo o fluxo contínuo
+      state.activeWptIndex = 1;
+      state.plane.x = state.waypoints[0].x;
+      state.plane.y = state.waypoints[0].y;
+      state.plane.trail = [{ x: state.plane.x, y: state.plane.y }];
+    }
+  }
+
+  // Cálculo do erro lateral (Cross-Track Error - XTE) em relação à linha imaginária da rota
+  const legDx = targetWpt.x - prevWpt.x;
+  const legDy = targetWpt.y - prevWpt.y;
+  const legLen = Math.max(1, Math.hypot(legDx, legDy));
+  const crossPx = ((state.plane.x - prevWpt.x) * legDy - (state.plane.y - prevWpt.y) * legDx) / legLen;
+  state.xteNM = crossPx * 0.04; // Escala: 25px = 1 NM
+
+  // Curso desejado até o próximo waypoint com compensação proporcional de XTE
+  const desiredTrack = Math.atan2(dy, dx);
+
+  // Vetor de vento (soprando de 270° -> para a direita no mapa)
+  const windRad = ((state.windDirDeg - 90) * Math.PI) / 180;
+  const windVx = Math.cos(windRad) * (state.windKnots * 0.14);
+  const windVy = Math.sin(windRad) * (state.windKnots * 0.14);
+
+  // Cálculo do ângulo de deriva (Crab Angle) para o avião apontar contra o vento e manter a linha
+  const tasPxPerSec = (state.tasKnots / 460) * 68;
+  const crossWindComp = -Math.sin(desiredTrack - windRad) * (state.windKnots * 0.14);
+  const crabRad = Math.asin(Math.max(-0.5, Math.min(0.5, crossWindComp / Math.max(20, tasPxPerSec))));
+  const desiredHeading = desiredTrack + crabRad;
+
+  // Taxa de curva suave limitada pelo ângulo máximo de inclinação (Bank Angle ~25°)
+  const headingError = normalizeAngle(desiredHeading - state.plane.heading);
+  const maxTurnRate = 1.45; // rad/s
+  const turnRate = Math.max(-maxTurnRate, Math.min(maxTurnRate, headingError * 2.8));
+
+  state.plane.heading = normalizeAngle(state.plane.heading + turnRate * dt);
+  // Inclinação das asas (Bank Angle) proporcional à taxa de curva
+  const targetBank = (turnRate / maxTurnRate) * 26;
+  state.plane.bankDeg += (targetBank - state.plane.bankDeg) * Math.min(1, dt * 6);
+
+  // Velocidade resultante sobre o solo (Airspeed + Vento)
+  const airVx = Math.cos(state.plane.heading) * tasPxPerSec;
+  const airVy = Math.sin(state.plane.heading) * tasPxPerSec;
+  const groundVx = airVx + windVx;
+  const groundVy = airVy + windVy;
+
+  state.plane.x += groundVx * dt;
+  state.plane.y += groundVy * dt;
+  state.plane.track = Math.atan2(groundVy, groundVx);
+
+  const groundSpeedPx = Math.hypot(groundVx, groundVy);
+  state.gsKnots = (groundSpeedPx / 68) * 460;
+  state.crabAngleDeg = (normalizeAngle(state.plane.heading - state.plane.track) * 180) / Math.PI;
+  state.totalDistanceNM += (state.gsKnots / 3600) * (dt * 18);
+
+  // Suavização da altitude VNAV
+  state.currentAlt += (state.targetAlt - state.currentAlt) * Math.min(1, dt * 1.5);
+
+  // Grava rastro da trajetória real percorrida
+  const lastPt = state.plane.trail[state.plane.trail.length - 1];
+  if (!lastPt || Math.hypot(state.plane.x - lastPt.x, state.plane.y - lastPt.y) > 4) {
+    state.plane.trail.push({ x: state.plane.x, y: state.plane.y });
+    if (state.plane.trail.length > 260) {
+      state.plane.trail.shift();
+    }
+  }
+}
+
+// ============================================================================
+// RENDERIZAÇÃO GRÁFICA (CARTA AERONÁUTICA, ROTA IMAGINÁRIA E AERONAVE)
+// ============================================================================
+function drawAeronauticalChart() {
+  // Fundo estilo carta de navegação aérea noturna (EFIS / Navigation Display)
+  const bgGrad = ctx.createRadialGradient(width * 0.5, height * 0.5, 40, width * 0.5, height * 0.5, width * 0.75);
+  bgGrad.addColorStop(0, '#0a192f');
+  bgGrad.addColorStop(1, '#040914');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Curvas de nível topográficas sutis
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+  ctx.lineWidth = 1.2;
+  state.terrainContours.forEach(poly => {
+    ctx.beginPath();
+    poly.forEach((pt, i) => {
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.closePath();
+    ctx.stroke();
+  });
+
+  // Grade de coordenadas geográficas (Lat/Lon)
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+  ctx.font = '10px monospace';
+  const gridStep = 110;
+  for (let gx = gridStep; gx < width; gx += gridStep) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, height);
+    ctx.stroke();
+    const lon = (-46.6 + (gx / width) * 2.6).toFixed(2);
+    ctx.fillText(`${lon}°W`, gx + 4, height - 8);
+  }
+  for (let gy = gridStep; gy < height; gy += gridStep) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(width, gy);
+    ctx.stroke();
+    const lat = (-23.4 + (gy / height) * 3.8).toFixed(2);
+    ctx.fillText(`${lat}°S`, 8, gy - 4);
+  }
+
+  // Nuvens em altitude deslizando com o vento
+  const windRad = ((state.windDirDeg - 90) * Math.PI) / 180;
+  state.clouds.forEach(c => {
+    if (!state.paused) {
+      c.x += Math.cos(windRad) * (state.windKnots * 0.015);
+      c.y += Math.sin(windRad) * (state.windKnots * 0.015);
+      if (c.x > width + 80) c.x = -80;
+      if (c.x < -80) c.x = width + 80;
+      if (c.y > height + 80) c.y = -80;
+      if (c.y < -80) c.y = height + 80;
+    }
+    ctx.fillStyle = `rgba(226, 232, 240, ${c.alpha})`;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Indicador de direção e intensidade do vento no canto superior direito
+  const wx = width - 58;
+  const wy = 52;
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  ctx.beginPath();
+  ctx.arc(wx, wy, 24, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(wx, wy);
+  ctx.rotate(windRad);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-14, 0);
+  ctx.lineTo(14, 0);
+  ctx.lineTo(8, -5);
+  ctx.moveTo(14, 0);
+  ctx.lineTo(8, 5);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '9px monospace';
+  ctx.fillText(`VENTO ${state.windKnots}kt`, wx - 28, wy + 36);
+}
+
+function drawRouteAndWaypoints() {
+  if (state.waypoints.length < 2) return;
+
+  // 1. Corredor aéreo (Aerovia de segurança ao redor da linha imaginária)
+  ctx.strokeStyle = 'rgba(217, 70, 239, 0.12)';
+  ctx.lineWidth = 24;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  state.waypoints.forEach((w, i) => {
+    if (i === 0) ctx.moveTo(w.x, w.y);
+    else ctx.lineTo(w.x, w.y);
+  });
+  ctx.stroke();
+
+  // 2. Linha imaginária planejada (Magenta tracejado, padrão Boeing/Airbus)
+  ctx.strokeStyle = '#e879f9';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  state.waypoints.forEach((w, i) => {
+    if (i === 0) ctx.moveTo(w.x, w.y);
+    else ctx.lineTo(w.x, w.y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Trecho ativo destacado em magenta sólido brilhante
+  const prevWpt = state.waypoints[Math.max(0, state.activeWptIndex - 1)];
+  const activeWpt = state.waypoints[state.activeWptIndex];
+  if (prevWpt && activeWpt) {
+    ctx.strokeStyle = '#f0abfc';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(prevWpt.x, prevWpt.y);
+    ctx.lineTo(activeWpt.x, activeWpt.y);
+    ctx.stroke();
+  }
+
+  // 3. Rastro real percorrido pelo avião (Ciano contínuo)
+  if (state.plane.trail.length > 1) {
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    state.plane.trail.forEach((pt, i) => {
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.stroke();
+  }
+
+  // 4. Símbolos dos Waypoints (Estrela de 4 pontas aeronáutica)
+  state.waypoints.forEach((w, idx) => {
+    const isNext = idx === state.activeWptIndex;
+    const isEndpoint = idx === 0 || idx === state.waypoints.length - 1;
+
+    // Halo pulsante no próximo waypoint ativo
+    if (isNext) {
+      const pulseR = 14 + Math.sin(state.time * 5) * 4;
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, pulseR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(w.x, w.y);
+    ctx.fillStyle = isNext ? '#f59e0b' : (isEndpoint ? '#34d399' : '#e879f9');
+    ctx.beginPath();
+    const rOut = isEndpoint ? 8 : 7;
+    const rIn = 2.5;
+    for (let k = 0; k < 8; k++) {
+      const r = k % 2 === 0 ? rOut : rIn;
+      const a = (k * Math.PI) / 4;
+      if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Etiqueta do Waypoint
+    ctx.font = 'bold 11px monospace';
+    ctx.fillStyle = isNext ? '#fbbf24' : '#e2e8f0';
+    ctx.fillText(w.name, 11, -6);
+    ctx.restore();
+  });
+}
+
+function drawAircraft() {
+  const px = state.plane.x;
+  const py = state.plane.y;
+
+  // Linha de projeção de proa (Heading Vector - tracejado branco)
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(px, py);
+  ctx.lineTo(px + Math.cos(state.plane.heading) * 95, py + Math.sin(state.plane.heading) * 95);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Sombra da aeronave deslocada no solo (proporcional à altitude)
+  const shadowOffset = (state.currentAlt / 35000) * 28;
+  ctx.save();
+  ctx.translate(px + shadowOffset, py + shadowOffset);
+  ctx.rotate(state.plane.heading);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  drawPlaneSilhouette(0.82);
+  ctx.fill();
+  ctx.restore();
+
+  // Rastro de condensação (Contrails) saindo das pontas das asas
+  const wingSpan = 22;
+  const perpAngle = state.plane.heading + Math.PI / 2;
+  const leftTipX = px - Math.cos(state.plane.heading) * 6 + Math.cos(perpAngle) * wingSpan;
+  const leftTipY = py - Math.sin(state.plane.heading) * 6 + Math.sin(perpAngle) * wingSpan;
+  const rightTipX = px - Math.cos(state.plane.heading) * 6 - Math.cos(perpAngle) * wingSpan;
+  const rightTipY = py - Math.sin(state.plane.heading) * 6 - Math.sin(perpAngle) * wingSpan;
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(leftTipX, leftTipY);
+  ctx.lineTo(leftTipX - Math.cos(state.plane.track) * 35, leftTipY - Math.sin(state.plane.track) * 35);
+  ctx.moveTo(rightTipX, rightTipY);
+  ctx.lineTo(rightTipX - Math.cos(state.plane.track) * 35, rightTipY - Math.sin(state.plane.track) * 35);
+  ctx.stroke();
+
+  // Desenho principal do avião com perspectiva de inclinação (Bank Angle)
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(state.plane.heading);
+
+  // Simula perspectiva 3D da asa inclinando na curva
+  const bankScaleY = Math.cos((state.plane.bankDeg * Math.PI) / 180);
+  ctx.scale(1, Math.max(0.68, bankScaleY));
+
+  // Fuselagem e asas
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = '#0284c7';
+  ctx.lineWidth = 1.2;
+  drawPlaneSilhouette(1.0);
+  ctx.fill();
+  ctx.stroke();
+
+  // Turbinas sob as asas
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(-1, -11, 6, 3.5);
+  ctx.fillRect(-1, 7.5, 6, 3.5);
+
+  // Luzes de navegação nas pontas das asas (Vermelha bombordo / Verde boreste)
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.arc(-6, -24, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#22c55e';
+  ctx.beginPath();
+  ctx.arc(-6, 24, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Luz estroboscópica branca piscante
+  if (Math.sin(state.time * 12) > 0.85) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-20, 0, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  // Etiqueta ADS-B flutuante ao lado do avião
+  ctx.fillStyle = 'rgba(5, 11, 20, 0.85)';
+  ctx.fillRect(px + 24, py - 26, 94, 30);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(px + 24, py - 26, 94, 30);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText('GLO1482', px + 29, py - 14);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText(`FL${Math.round(state.currentAlt / 100)}  ${Math.round(state.gsKnots)}kt`, px + 29, py - 2);
+}
+
+function drawPlaneSilhouette(scale) {
+  ctx.beginPath();
+  // Nariz
+  ctx.moveTo(22 * scale, 0);
+  // Fuselagem direita até asa
+  ctx.lineTo(6 * scale, 2.8 * scale);
+  // Asa direita enflechada
+  ctx.lineTo(-7 * scale, 24 * scale);
+  ctx.lineTo(-11 * scale, 24 * scale);
+  ctx.lineTo(-4 * scale, 2.8 * scale);
+  // Cauda direita
+  ctx.lineTo(-16 * scale, 2 * scale);
+  ctx.lineTo(-22 * scale, 9 * scale);
+  ctx.lineTo(-24 * scale, 9 * scale);
+  ctx.lineTo(-20 * scale, 0);
+  // Cauda esquerda
+  ctx.lineTo(-24 * scale, -9 * scale);
+  ctx.lineTo(-22 * scale, -9 * scale);
+  ctx.lineTo(-16 * scale, -2 * scale);
+  // Asa esquerda enflechada
+  ctx.lineTo(-4 * scale, -2.8 * scale);
+  ctx.lineTo(-11 * scale, -24 * scale);
+  ctx.lineTo(-7 * scale, -24 * scale);
+  ctx.lineTo(6 * scale, -2.8 * scale);
+  ctx.closePath();
+}
+
+// ============================================================================
+// TELEMETRIA E GRÁFICOS SVG EM TEMPO REAL
+// ============================================================================
+function updateTelemetry() {
+  let hdgDeg = Math.round(((state.plane.heading * 180) / Math.PI + 90 + 360) % 360);
+  document.getElementById('hud-hdg').textContent = String(hdgDeg).padStart(3, '0') + '°';
+
+  const crabSign = state.crabAngleDeg >= 0 ? '+' : '';
+  document.getElementById('hud-crab').textContent = `Correção Vento: ${crabSign}${state.crabAngleDeg.toFixed(1)}°`;
+
+  document.getElementById('hud-gs').textContent = Math.round(state.gsKnots) + ' kt';
+  const mach = (state.tasKnots / 585).toFixed(2);
+  document.getElementById('hud-mach').textContent = `Mach ${mach} | Vento ${state.windDirDeg}°`;
+
+  const xteDir = state.xteNM > 0.01 ? 'D' : (state.xteNM < -0.01 ? 'E' : '');
+  document.getElementById('hud-xte').textContent = `${Math.abs(state.xteNM).toFixed(2)} NM ${xteDir}`;
+
+  const targetWpt = state.waypoints[state.activeWptIndex];
+  if (targetWpt) {
+    document.getElementById('badge-wpt').textContent = targetWpt.name;
+    const distRemNM = Math.hypot(targetWpt.x - state.plane.x, targetWpt.y - state.plane.y) * 0.04;
+    const etaSec = Math.round((distRemNM / Math.max(100, state.gsKnots)) * 3600 / 18);
+    const mins = String(Math.floor(etaSec / 60)).padStart(2, '0');
+    const secs = String(etaSec % 60).padStart(2, '0');
+    document.getElementById('hud-dist').textContent = state.totalDistanceNM.toFixed(1) + ' NM';
+    document.getElementById('hud-eta').textContent = `Próx. WPT: ${mins}:${secs}`;
+  }
+
+  renderNavChart();
+  renderVnavChart();
+}
+
+function renderNavChart() {
+  const svg = document.getElementById('nav-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 320;
+  const h = rect.height || 170;
+
+  if (state.history.length < 2) return;
+
+  const midY = h * 0.5;
+  let xtePath = '';
+  let bankPath = '';
+
+  state.history.forEach((pt, idx) => {
+    const x = (idx / (state.maxHistory - 1)) * w;
+    const yXte = midY - Math.max(-midY + 8, Math.min(midY - 8, pt.xte * 45));
+    const yBank = midY - Math.max(-midY + 8, Math.min(midY - 8, (pt.bank / 30) * (midY - 10)));
+
+    if (idx === 0) {
+      xtePath += `M ${x.toFixed(1)} ${yXte.toFixed(1)} `;
+      bankPath += `M ${x.toFixed(1)} ${yBank.toFixed(1)} `;
+    } else {
+      xtePath += `L ${x.toFixed(1)} ${yXte.toFixed(1)} `;
+      bankPath += `L ${x.toFixed(1)} ${yBank.toFixed(1)} `;
+    }
+  });
+
+  svg.innerHTML = `
+    <line x1="0" y1="${midY}" x2="${w}" y2="${midY}" stroke="#334155" stroke-dasharray="4,3" />
+    <path d="${bankPath}" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3,2" />
+    <path d="${xtePath}" fill="none" stroke="#38bdf8" stroke-width="2.2" />
+    <text x="6" y="14" fill="#38bdf8" font-size="10">Desvio Rota (XTE)</text>
+    <text x="125" y="14" fill="#f59e0b" font-size="10">Inclinação Asas (Bank)</text>
+  `;
+}
+
+function renderVnavChart() {
+  const svg = document.getElementById('vnav-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 320;
+  const h = rect.height || 110;
+
+  // Perfil de terreno abaixo do avião + linha de altitude de cruzeiro
+  let terrainD = `M 0 ${h} `;
+  for (let i = 0; i <= 40; i++) {
+    const x = (i / 40) * w;
+    const elev = 12 + Math.abs(Noise.noise2D(i * 0.25 + state.time * 0.4, 1.2)) * 28;
+    terrainD += `L ${x.toFixed(1)} ${(h - elev).toFixed(1)} `;
+  }
+  terrainD += `L ${w} ${h} Z`;
+
+  const altY = h - 15 - ((state.currentAlt - 10000) / 35000) * (h - 28);
+
+  svg.innerHTML = `
+    <path d="${terrainD}" fill="rgba(52, 211, 153, 0.2)" stroke="#34d399" stroke-width="1.2" />
+    <line x1="0" y1="${altY.toFixed(1)}" x2="${w}" y2="${altY.toFixed(1)}" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="5,3" />
+    <circle cx="${w * 0.65}" cy="${altY.toFixed(1)}" r="4" fill="#f59e0b" />
+    <text x="6" y="${Math.max(12, altY - 5).toFixed(1)}" fill="#38bdf8" font-size="10">FL${Math.round(state.currentAlt / 100)}</text>
+  `;
+}
+
+// ============================================================================
+// LOOP PRINCIPAL DE ANIMAÇÃO (60 FPS)
+// ============================================================================
+let lastFrame = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (!state.paused) {
+    state.time += dt;
+    updateFlightPhysics(dt);
+
+    ctx.clearRect(0, 0, width, height);
+    drawAeronauticalChart();
+    drawRouteAndWaypoints();
+    drawAircraft();
+
+    if (state.time - state.lastLogTime >= 0.25) {
+      state.lastLogTime = state.time;
+
+      state.history.push({
+        xte: state.xteNM,
+        bank: state.plane.bankDeg
+      });
+      if (state.history.length > state.maxHistory) {
+        state.history.shift();
+      }
+
+      const latSim = (-23.4 + (state.plane.y / height) * 3.8).toFixed(5);
+      const lonSim = (-46.6 + (state.plane.x / width) * 2.6).toFixed(5);
+      const hdgDeg = Math.round(((state.plane.heading * 180) / Math.PI + 90 + 360) % 360);
+      const nextWpt = state.waypoints[state.activeWptIndex] ? state.waypoints[state.activeWptIndex].name : 'DEST';
+
+      state.csvLogs.push({
+        id: state.csvLogs.length + 1,
+        timestamp: new Date().toISOString(),
+        simTime: state.time.toFixed(2),
+        lat: latSim,
+        lon: lonSim,
+        alt: Math.round(state.currentAlt),
+        tas: state.tasKnots,
+        gs: Math.round(state.gsKnots),
+        heading: hdgDeg,
+        crab: state.crabAngleDeg.toFixed(2),
+        bank: state.plane.bankDeg.toFixed(2),
+        xte: state.xteNM.toFixed(3),
+        distance: state.totalDistanceNM.toFixed(2),
+        nextWpt: nextWpt
+      });
+      document.getElementById('btn-csv').textContent = `Baixar CSV (${state.csvLogs.length})`;
+    }
+
+    if (Math.floor(state.time * 15) % 2 === 0) {
+      updateTelemetry();
+    }
+  }
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

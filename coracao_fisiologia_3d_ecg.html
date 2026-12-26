@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fisiologia Cardíaca 3D Realista, Hemodinâmica e ECG (p5.js)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      background-color: #05070c;
+      color: #e2e8f0;
+      overflow: hidden;
+      user-select: none;
+    }
+    #ui-container {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 10;
+      background: rgba(10, 14, 24, 0.86);
+      backdrop-filter: blur(14px);
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      max-width: 410px;
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.7);
+    }
+    h1 {
+      font-size: 1.15rem;
+      margin-bottom: 14px;
+      color: #f8fafc;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+    button:hover {
+      background: #334155;
+      color: #ffffff;
+    }
+    button#btn-normal.active {
+      background: #16a34a;
+      color: #ffffff;
+      border-color: #4ade80;
+      box-shadow: 0 0 14px rgba(22, 163, 74, 0.5);
+    }
+    button#btn-stress.active {
+      background: #ea580c;
+      color: #ffffff;
+      border-color: #fb923c;
+      box-shadow: 0 0 14px rgba(234, 88, 12, 0.5);
+    }
+    button#btn-depression.active {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #f87171;
+      box-shadow: 0 0 14px rgba(220, 38, 38, 0.5);
+    }
+    button.action-btn {
+      background: #0f172a;
+      border-color: #475569;
+    }
+    button.action-btn:hover {
+      border-color: #94a3b8;
+    }
+    button.action-btn.toggled {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    #info-panel {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.85rem;
+      line-height: 1.5;
+      color: #94a3b8;
+    }
+    #info-panel strong {
+      color: #f1f5f9;
+    }
+    .metrics {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.83rem;
+      color: #38bdf8;
+    }
+    .legend {
+      display: flex;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+    }
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    /* Monitor de ECG Sincronizado */
+    #ecg-container {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 10;
+      background: rgba(8, 12, 20, 0.88);
+      backdrop-filter: blur(12px);
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.75);
+      width: 340px;
+    }
+    .ecg-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-family: monospace;
+      font-size: 0.82rem;
+    }
+    .ecg-title {
+      color: #94a3b8;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    #ecg-bpm-badge {
+      font-weight: bold;
+      font-size: 0.95rem;
+      color: #4ade80;
+    }
+    #ecg-canvas {
+      display: block;
+      width: 100%;
+      height: 120px;
+      border-radius: 6px;
+      background: #04070d;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .ecg-footer {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-family: monospace;
+      font-size: 0.72rem;
+      color: #64748b;
+    }
+    #instructions {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(10, 14, 24, 0.82);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #disclaimer {
+      margin-top: 10px;
+      font-size: 0.72rem;
+      color: #64748b;
+      line-height: 1.3;
+    }
+    @media (max-width: 820px) {
+      #ecg-container {
+        top: auto;
+        bottom: 52px;
+        right: 20px;
+        width: 280px;
+      }
+      #ecg-canvas {
+        height: 90px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="ui-container">
+    <h1>Fisiologia Cardíaca 3D Realista e Hemodinâmica</h1>
+    
+    <div class="btn-group">
+      <button id="btn-normal" class="active" onclick="setMode('normal')">1. Normal (Verde)</button>
+      <button id="btn-stress" onclick="setMode('stress')">2. Estresse (Laranja)</button>
+      <button id="btn-depression" onclick="setMode('depression')">3. Depressão (Vermelho)</button>
+    </div>
+
+    <div class="btn-group">
+      <button id="btn-sound" class="action-btn" onclick="toggleSound()">🔇 Ativar Som</button>
+      <button id="btn-xray" class="action-btn" onclick="toggleXRay()">🔬 Transparência (Fluxo Interno)</button>
+      <button class="action-btn" onclick="triggerAdrenaline()">⚡ Estímulo Autonômico</button>
+    </div>
+
+    <div id="info-panel">
+      <div id="desc-text">
+        <strong>Coração Normal (Verde — Homeostase):</strong> Ritmo sinusal equilibrado com perfusão coronariana arterial e venosa ativa, fluxo laminar nas câmaras e boa Variabilidade da Frequência Cardíaca (VFC).
+      </div>
+      <div class="metrics">
+        <span id="bpm-display">FC: 72 BPM</span>
+        <span id="flow-display">Débito: 5.0 L/min</span>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:#ff3b4e; box-shadow:0 0 6px #ff3b4e;"></i> Sangue Arterial (O₂)</span>
+        <span><i class="dot" style="background:#3b82f6; box-shadow:0 0 6px #3b82f6;"></i> Sangue Venoso (CO₂)</span>
+      </div>
+      <div id="disclaimer">
+        This is for informational purposes only. For medical advice or diagnosis, consult a professional. AI responses may include mistakes.
+      </div>
+    </div>
+  </div>
+
+  <!-- Monitor de Eletrocardiograma (ECG) Sincronizado -->
+  <div id="ecg-container">
+    <div class="ecg-header">
+      <span class="ecg-title">MONITOR ECG • DERIVAÇÃO II</span>
+      <span id="ecg-bpm-badge">♥ 72 BPM</span>
+    </div>
+    <canvas id="ecg-canvas" width="308" height="120"></canvas>
+    <div class="ecg-footer">
+      <span id="ecg-wave-label">Onda P • Complexo QRS • Onda T</span>
+      <span>25 mm/s</span>
+    </div>
+  </div>
+
+  <div id="instructions">
+    Interação 3D: Arraste com o botão esquerdo para girar • Scroll para zoom • Botão direito para mover
+  </div>
+
+  <script>
+    let currentState = 'normal';
+    let xrayMode = false;
+    let soundEnabled = false;
+    let audioCtx = null;
+
+    let phase = 0;
+    let currentBPM = 72;
+    let stimulusBoost = 0;
+    let lastBeatPhase = 0;
+
+    // Variáveis do Monitor ECG 2D sincronizado
+    let ecgCanvas, ecgCtx;
+    let ecgHistory = [];
+    const ECG_POINTS = 260;
+
+    // Estruturas anatômicas 3D pré-calculadas
+    let coronaryTree = [];
+    let venousBloodParticles = [];
+    let arterialBloodParticles = [];
+    let coronaryParticles = [];
+
+    const states = {
+      normal: {
+        baseBPM: 72,
+        hrvAmp: 5.5,
+        contractionForce: 1.0,
+        flowSpeed: 1.0,
+        cardiacOutput: "5.0 L/min",
+        color: [28, 148, 76],
+        ecgColor: "#4ade80",
+        ecgGlow: "rgba(74, 222, 128, 0.65)",
+        ecgLabel: "Ritmo Sinusal Normal",
+        desc: "<strong>Coração Normal (Verde — Homeostase):</strong> Ritmo sinusal equilibrado com perfusão coronariana arterial e venosa ativa, fluxo laminar nas câmaras e boa Variabilidade da Frequência Cardíaca (VFC)."
+      },
+      stress: {
+        baseBPM: 142,
+        hrvAmp: 13,
+        contractionForce: 1.38,
+        flowSpeed: 1.95,
+        cardiacOutput: "8.4 L/min",
+        color: [225, 95, 18],
+        ecgColor: "#fb923c",
+        ecgGlow: "rgba(251, 146, 60, 0.75)",
+        ecgLabel: "Taquicardia Sinusal (QRS Agudo)",
+        desc: "<strong>Estresse Agudo (Laranja — Hiperativação Simpática):</strong> Descarga adrenérgica acelera o fluxo sanguíneo, aumenta a pressão nas artérias coronárias e provoca contrações rápidas e abruptas."
+      },
+      depression: {
+        baseBPM: 55,
+        hrvAmp: 0.7,
+        contractionForce: 0.62,
+        flowSpeed: 0.58,
+        cardiacOutput: "3.6 L/min",
+        color: [185, 24, 34],
+        ecgColor: "#f87171",
+        ecgGlow: "rgba(248, 113, 113, 0.65)",
+        ecgLabel: "Bradicardia / Baixa Amplitude",
+        desc: "<strong>Depressão (Vermelho — Disfunção Autonômica):</strong> Redução do tônus vagal e baixa Variabilidade da Frequência Cardíaca, acompanhada de fluxo sanguíneo lentificado e menor vigor contrátil."
+      }
+    };
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight, WEBGL);
+      initECG();
+      buildCoronaryVasculature();
+      initBloodParticles();
+    }
+
+    function initECG() {
+      ecgCanvas = document.getElementById('ecg-canvas');
+      ecgCtx = ecgCanvas.getContext('2d');
+      ecgHistory = new Array(ECG_POINTS).fill(0);
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+    }
+
+    function setMode(mode) {
+      currentState = mode;
+      document.querySelectorAll('.btn-group button').forEach(b => {
+        if (!b.classList.contains('action-btn')) b.classList.remove('active');
+      });
+      document.getElementById('btn-' + mode).classList.add('active');
+      
+      document.getElementById('desc-text').innerHTML = states[mode].desc;
+      document.getElementById('flow-display').innerText = `Débito: ${states[mode].cardiacOutput}`;
+      document.getElementById('ecg-bpm-badge').style.color = states[mode].ecgColor;
+      document.getElementById('ecg-wave-label').innerText = states[mode].ecgLabel;
+    }
+
+    function toggleXRay() {
+      xrayMode = !xrayMode;
+      const btn = document.getElementById('btn-xray');
+      btn.classList.toggle('toggled', xrayMode);
+    }
+
+    function triggerAdrenaline() {
+      stimulusBoost = currentState === 'depression' ? 28 : 35;
+      if (soundEnabled) playSynthTone(520, 0.15, 'sine');
+    }
+
+    function toggleSound() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('btn-sound');
+      btn.innerText = soundEnabled ? '🔊 Desativar Som' : '🔇 Ativar Som';
+    }
+
+    function playHeartSound(type) {
+      if (!soundEnabled || !audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'triangle';
+      
+      if (type === 'lub') {
+        osc.frequency.setValueAtTime(62, now);
+        osc.frequency.exponentialRampToValueAtTime(30, now + 0.14);
+        gain.gain.setValueAtTime(0.65, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      } else {
+        osc.frequency.setValueAtTime(84, now);
+        osc.frequency.exponentialRampToValueAtTime(40, now + 0.10);
+        gain.gain.setValueAtTime(0.48, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      }
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    }
+
+    function playSynthTone(freq, duration, type) {
+      if (!soundEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    // Calcula o sinal eletrocardiográfico (P - QRS - T) perfeitamente sincronizado com a fase do coração
+    function computeECGSignal(p, cfg) {
+      // p vai de 0 a TWO_PI
+      // 0.00 -> pico da Onda R (início da sístole ventricular / 1ª bulha "Lub")
+      // 0.45 -> Onda T (repolarização ventricular / 2ª bulha "Dub")
+      // 5.20 -> Onda P (despolarização atrial que antecede o QRS)
+      
+      let ampScale = currentState === 'stress' ? 1.18 : (currentState === 'depression' ? 0.72 : 1.0);
+
+      // Distância angular circular
+      function angDiff(a, b) {
+        let d = a - b;
+        while (d > PI) d -= TWO_PI;
+        while (d < -PI) d += TWO_PI;
+        return d;
+      }
+
+      // Onda P (contração atrial logo antes do ciclo ventricular)
+      let pWave = 0.16 * exp(-pow(angDiff(p, 5.45) / 0.24, 2));
+
+      // Onda Q (pequena deflexão negativa antes do R)
+      let qWave = -0.14 * exp(-pow(angDiff(p, 6.14) / 0.06, 2));
+
+      // Onda R (pico principal de despolarização ventricular - sístole)
+      let rWave = 1.05 * exp(-pow(angDiff(p, 0.04) / 0.075, 2));
+
+      // Onda S (deflexão negativa após o R)
+      let sWave = -0.26 * exp(-pow(angDiff(p, 0.19) / 0.07, 2));
+
+      // Onda T (repolarização ventricular)
+      let tWave = 0.28 * exp(-pow(angDiff(p, 1.35) / 0.34, 2));
+
+      // Leve ruído muscular no estado de estresse
+      let emgNoise = currentState === 'stress' ? (random(-0.035, 0.035)) : (random(-0.008, 0.008));
+
+      return (pWave + qWave + rWave + sWave + tWave) * ampScale + emgNoise;
+    }
+
+    // Atualiza e desenha o traçado do ECG no canvas 2D superior direito
+    function updateAndDrawECG(p, cfg) {
+      if (!ecgCtx) return;
+
+      let val = computeECGSignal(p, cfg);
+      ecgHistory.push(val);
+      if (ecgHistory.length > ECG_POINTS) {
+        ecgHistory.shift();
+      }
+
+      let w = ecgCanvas.width;
+      let h = ecgCanvas.height;
+
+      // Fundo escuro hospitalar
+      ecgCtx.fillStyle = '#04070d';
+      ecgCtx.fillRect(0, 0, w, h);
+
+      // Grade milimetrada sutil de ECG
+      ecgCtx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      ecgCtx.lineWidth = 1;
+      let gridStep = 15;
+      for (let x = 0; x < w; x += gridStep) {
+        ecgCtx.beginPath();
+        ecgCtx.moveTo(x, 0);
+        ecgCtx.lineTo(x, h);
+        ecgCtx.stroke();
+      }
+      for (let y = 0; y < h; y += gridStep) {
+        ecgCtx.beginPath();
+        ecgCtx.moveTo(0, y);
+        ecgCtx.lineTo(w, y);
+        ecgCtx.stroke();
+      }
+
+      // Linha isoelétrica central
+      let baselineY = h * 0.68;
+      ecgCtx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+      ecgCtx.beginPath();
+      ecgCtx.moveTo(0, baselineY);
+      ecgCtx.lineTo(w, baselineY);
+      ecgCtx.stroke();
+
+      // Traçado principal com brilho (glow)
+      ecgCtx.save();
+      ecgCtx.strokeStyle = cfg.ecgColor;
+      ecgCtx.shadowColor = cfg.ecgGlow;
+      ecgCtx.shadowBlur = 8;
+      ecgCtx.lineWidth = 2.2;
+      ecgCtx.lineJoin = 'round';
+
+      ecgCtx.beginPath();
+      let lastX = 0;
+      let lastY = baselineY;
+      for (let i = 0; i < ecgHistory.length; i++) {
+        let x = (i / (ECG_POINTS - 1)) * (w - 14);
+        let y = baselineY - ecgHistory[i] * (h * 0.52);
+        if (i === 0) {
+          ecgCtx.moveTo(x, y);
+        } else {
+          ecgCtx.lineTo(x, y);
+        }
+        lastX = x;
+        lastY = y;
+      }
+      ecgCtx.stroke();
+
+      // Ponto luminoso na ponta do traçado (feixe do osciloscópio)
+      ecgCtx.fillStyle = '#ffffff';
+      ecgCtx.beginPath();
+      ecgCtx.arc(lastX, lastY, 3.2, 0, Math.PI * 2);
+      ecgCtx.fill();
+      ecgCtx.restore();
+    }
+
+    function buildCoronaryVasculature() {
+      coronaryTree = [];
+
+      coronaryTree.push(createSurfaceVessel(
+        t => 0.65 + sin(t * 10) * 0.035,
+        t => lerp(0.08, 0.90, t),
+        2.6, 0.7, 'artery', 28
+      ));
+
+      coronaryTree.push(createSurfaceVessel(
+        t => 0.56 + sin(t * 10 + 0.4) * 0.035,
+        t => lerp(0.10, 0.85, t),
+        2.3, 0.6, 'vein', 26
+      ));
+
+      for (let i = 0; i < 4; i++) {
+        let tStart = 0.18 + i * 0.17;
+        coronaryTree.push(createSurfaceVessel(
+          t => 0.65 + t * (0.65 + i * 0.12) + sin(t * 12) * 0.03,
+          t => lerp(tStart, min(0.92, tStart + 0.28), t),
+          1.7 - i * 0.15, 0.35, 'artery', 16
+        ));
+        coronaryTree.push(createSurfaceVessel(
+          t => 0.56 + t * (0.55 + i * 0.1) + cos(t * 11) * 0.03,
+          t => lerp(tStart + 0.04, min(0.90, tStart + 0.26), t),
+          1.5 - i * 0.12, 0.3, 'vein', 14
+        ));
+      }
+
+      coronaryTree.push(createSurfaceVessel(
+        t => lerp(0.75, 2.85, t),
+        t => 0.11 + sin(t * 6) * 0.02,
+        2.4, 1.4, 'artery', 24
+      ));
+      coronaryTree.push(createSurfaceVessel(
+        t => lerp(0.80, 3.10, t),
+        t => 0.08 + cos(t * 6) * 0.02,
+        2.7, 1.6, 'vein', 24
+      ));
+
+      coronaryTree.push(createSurfaceVessel(
+        t => -0.35 - t * 0.55 + sin(t * 9) * 0.04,
+        t => lerp(0.10, 0.82, t),
+        2.3, 0.6, 'artery', 24
+      ));
+      coronaryTree.push(createSurfaceVessel(
+        t => -0.22 - t * 0.48 + cos(t * 9) * 0.04,
+        t => lerp(0.12, 0.78, t),
+        2.0, 0.55, 'vein', 22
+      ));
+
+      coronaryTree.push(createSurfaceVessel(
+        t => 3.85 + sin(t * 11) * 0.04,
+        t => lerp(0.12, 0.88, t),
+        2.3, 0.6, 'artery', 24
+      ));
+      coronaryTree.push(createSurfaceVessel(
+        t => 3.96 + cos(t * 11) * 0.04,
+        t => lerp(0.14, 0.86, t),
+        2.2, 0.6, 'vein', 24
+      ));
+
+      for (let k = 0; k < 8; k++) {
+        let baseU = map(k, 0, 8, 0, TWO_PI);
+        let baseT = random(0.18, 0.55);
+        let type = k % 2 === 0 ? 'artery' : 'vein';
+        coronaryTree.push(createSurfaceVessel(
+          t => baseU + t * random(-0.45, 0.45) + sin(t * 14) * 0.03,
+          t => lerp(baseT, min(0.92, baseT + random(0.22, 0.35)), t),
+          1.35, 0.3, type, 12
+        ));
+      }
+    }
+
+    function createSurfaceVessel(uFn, tFn, rStart, rEnd, type, segments) {
+      let pts = [];
+      for (let i = 0; i <= segments; i++) {
+        let frac = i / segments;
+        let u = uFn(frac);
+        let t = tFn(frac);
+        let p = anatomicalHeartPoint(u, t * PI);
+        let rad = lerp(rStart, rEnd, frac);
+        p.mult(1.015);
+        pts.push({ pos: p, r: rad });
+      }
+      return { pts: pts, type: type };
+    }
+
+    function initBloodParticles() {
+      venousBloodParticles = [];
+      arterialBloodParticles = [];
+      coronaryParticles = [];
+
+      for (let i = 0; i < 65; i++) {
+        venousBloodParticles.push({
+          t: random(1),
+          speed: random(0.005, 0.009),
+          jitter: createVector(random(-6, 6), random(-6, 6), random(-6, 6))
+        });
+      }
+
+      for (let i = 0; i < 65; i++) {
+        arterialBloodParticles.push({
+          t: random(1),
+          speed: random(0.005, 0.009),
+          branch: i % 4,
+          jitter: createVector(random(-5, 5), random(-5, 5), random(-5, 5))
+        });
+      }
+
+      for (let vIdx = 0; vIdx < coronaryTree.length; vIdx++) {
+        let vessel = coronaryTree[vIdx];
+        let count = vessel.pts.length > 20 ? 5 : 3;
+        for (let k = 0; k < count; k++) {
+          coronaryParticles.push({
+            vesselIdx: vIdx,
+            progress: random(1),
+            speed: random(0.006, 0.012)
+          });
+        }
+      }
+    }
+
+    function draw() {
+      background(5, 7, 12);
+
+      orbitControl(2, 2, 0.5);
+
+      ambientLight(60, 65, 80);
+      directionalLight(255, 248, 240, 0.5, 0.65, -0.8);
+      directionalLight(110, 150, 230, -0.6, -0.4, 0.6);
+      pointLight(255, 240, 235, 340, -280, 360);
+
+      let cfg = states[currentState];
+      let hrvNoise = (noise(frameCount * 0.02) - 0.5) * 2 * cfg.hrvAmp;
+      
+      if (stimulusBoost > 0) {
+        stimulusBoost = lerp(stimulusBoost, 0, 0.015);
+      }
+
+      let targetBPM = cfg.baseBPM + hrvNoise + stimulusBoost;
+      currentBPM = lerp(currentBPM, targetBPM, 0.08);
+
+      if (frameCount % 10 === 0) {
+        let roundedBPM = Math.round(currentBPM);
+        document.getElementById('bpm-display').innerText = `FC: ${roundedBPM} BPM`;
+        document.getElementById('ecg-bpm-badge').innerText = `♥ ${roundedBPM} BPM`;
+      }
+
+      let beatsPerSecond = currentBPM / 60.0;
+      let deltaPhase = (beatsPerSecond * TWO_PI) / 60.0;
+      phase = (phase + deltaPhase) % TWO_PI;
+
+      // Atualiza o monitor ECG sincronizado com a fase exata do ciclo cardíaco
+      updateAndDrawECG(phase, cfg);
+
+      // Dinâmica de contração sincronizada com as ondas do ECG:
+      // Onda P (final da fase ~5.45) -> Contração Atrial
+      // Complexo QRS (início da fase ~0.04) -> Sístole Ventricular
+      let atrialSystole = pow(max(0, sin(phase + 0.55)), 4) * 0.65 * cfg.contractionForce;
+      let ventricularSystole = pow(max(0, sin(phase)), 3) * cfg.contractionForce;
+      let diastole = pow(max(0, sin(phase - 0.65)), 2) * 0.35 * cfg.contractionForce;
+
+      if (lastBeatPhase > phase) {
+        playHeartSound('lub');
+      }
+      if (lastBeatPhase < 1.35 && phase >= 1.35) {
+        playHeartSound('dub');
+      }
+      lastBeatPhase = phase;
+
+      rotateY(sin(frameCount * 0.0035) * 0.35);
+
+      push();
+      scale(1.42);
+
+      // 1. Correntes sanguíneas internas e nos grandes vasos
+      drawBloodCurrents(cfg, atrialSystole, ventricularSystole);
+
+      // 2. Ventrículos e rede coronariana 3D
+      push();
+      let vScale = 1.0 + (ventricularSystole * 0.13) - (diastole * 0.04);
+      scale(vScale, 1.0 - ventricularSystole * 0.055, vScale);
+      drawRealisticVentricles(cfg, ventricularSystole);
+      draw3DCoronaryVasculature(cfg, ventricularSystole);
+      drawCoronaryBloodFlow(cfg, ventricularSystole);
+      pop();
+
+      // 3. Átrios e aurículas
+      push();
+      let aScale = 1.0 + (atrialSystole * 0.16);
+      scale(aScale);
+      drawRealisticAtria(cfg, atrialSystole);
+      pop();
+
+      // 4. Grandes vasos anatômicos
+      drawRealisticGreatVessels(cfg, ventricularSystole);
+
+      pop();
+    }
+
+    function drawRealisticVentricles(cfg, systole) {
+      let baseR = constrain(cfg.color[0] + systole * 42, 0, 255);
+      let baseG = constrain(cfg.color[1] + systole * 32, 0, 255);
+      let baseB = constrain(cfg.color[2] + systole * 22, 0, 255);
+
+      noStroke();
+      shininess(38);
+
+      let uSteps = 56;
+      let vSteps = 40;
+
+      for (let i = 0; i < uSteps; i++) {
+        let u1 = map(i, 0, uSteps, 0, TWO_PI);
+        let u2 = map(i + 1, 0, uSteps, 0, TWO_PI);
+
+        beginShape(TRIANGLE_STRIP);
+        for (let j = 0; j <= vSteps; j++) {
+          let v = map(j, 0, vSteps, 0, PI);
+          let t = v / PI;
+
+          let sulcusMask = exp(-pow((u1 - 0.65) * 4.2, 2)) + exp(-pow((u1 - 3.85) * 4.2, 2));
+          let fiberWave = sin(u1 * 22 + t * 14) * 0.08 + noise(cos(u1) * 2 + 3, t * 4) * 0.18;
+          
+          let r = lerp(baseR * (0.85 + fiberWave), 215, sulcusMask * 0.35);
+          let g = lerp(baseG * (0.85 + fiberWave), 195, sulcusMask * 0.35);
+          let b = lerp(baseB * (0.85 + fiberWave), 130, sulcusMask * 0.25);
+
+          if (xrayMode) {
+            fill(r, g, b, 58);
+          } else {
+            specularMaterial(r, g, b);
+          }
+
+          let p1 = anatomicalHeartPoint(u1, v);
+          let p2 = anatomicalHeartPoint(u2, v);
+
+          vertex(p1.x, p1.y, p1.z);
+          vertex(p2.x, p2.y, p2.z);
+        }
+        endShape();
+      }
+    }
+
+    function anatomicalHeartPoint(u, v) {
+      let t = v / PI;
+      let radiusProfile = sin(pow(t, 0.72) * PI);
+      
+      let anteriorSulcus = exp(-pow((u - 0.65) * 4.5, 2)) * 12 * sin(t * PI);
+      let posteriorSulcus = exp(-pow((u - 3.85) * 4.5, 2)) * 10 * sin(t * PI);
+      
+      let lvBulge = (u > 0.65 && u < 3.85) ? 1.19 : 0.91;
+      let organicRelief = (noise(cos(u) * 2.5 + 5, sin(u) * 2.5 + 5, t * 4.5) - 0.5) * 4.5 * sin(t * PI);
+
+      let rx = (76 * lvBulge - anteriorSulcus - posteriorSulcus + organicRelief) * radiusProfile;
+      let rz = (58 * lvBulge - anteriorSulcus * 0.8 - posteriorSulcus * 0.8 + organicRelief) * radiusProfile;
+
+      let apexShiftX = pow(t, 1.62) * 29;
+      let apexShiftZ = pow(t, 1.5) * 14;
+
+      let x = cos(u) * rx + apexShiftX;
+      let z = sin(u) * rz + apexShiftZ;
+      let y = lerp(-42, 118, t);
+
+      return createVector(x, y, z);
+    }
+
+    function drawRealisticAtria(cfg, atrialSystole) {
+      let r = constrain(cfg.color[0] * 0.85 + atrialSystole * 38, 0, 255);
+      let g = constrain(cfg.color[1] * 0.85 + atrialSystole * 28, 0, 255);
+      let b = constrain(cfg.color[2] * 0.85 + atrialSystole * 22, 0, 255);
+
+      noStroke();
+      shininess(30);
+      if (xrayMode) {
+        fill(r, g, b, 55);
+      } else {
+        specularMaterial(r, g, b);
+      }
+
+      push();
+      translate(-48, -48, 12);
+      scale(1.15, 1.25, 1.05);
+      sphere(32, 24, 18);
+      translate(18, -8, 18);
+      scale(0.9, 0.65, 0.7);
+      sphere(20, 16, 14);
+      pop();
+
+      push();
+      translate(38, -52, -16);
+      scale(1.2, 1.15, 1.1);
+      sphere(30, 24, 18);
+      translate(14, 2, 24);
+      scale(0.85, 0.6, 0.75);
+      sphere(18, 16, 14);
+      pop();
+    }
+
+    function draw3DCoronaryVasculature(cfg, systole) {
+      noStroke();
+      shininess(45);
+
+      for (let vessel of coronaryTree) {
+        if (vessel.type === 'artery') {
+          specularMaterial(225 + systole * 30, 32, 45);
+        } else {
+          specularMaterial(32, 85, 195 + systole * 35);
+        }
+
+        for (let i = 0; i < vessel.pts.length - 1; i++) {
+          let pA = vessel.pts[i].pos;
+          let pB = vessel.pts[i + 1].pos;
+          let rad = vessel.pts[i].r * (1 + systole * 0.18);
+
+          drawTubeSegment(pA, pB, rad);
+        }
+      }
+    }
+
+    function drawTubeSegment(p1, p2, radius) {
+      let dir = p5.Vector.sub(p2, p1);
+      let len = dir.mag();
+      if (len < 0.001) return;
+
+      let mid = p5.Vector.add(p1, p2).mult(0.5);
+      push();
+      translate(mid.x, mid.y, mid.z);
+
+      let up = createVector(0, 1, 0);
+      let axis = up.cross(dir);
+      let angle = acos(constrain(up.dot(dir.copy().normalize()), -1, 1));
+      if (axis.mag() > 0.0001) {
+        rotate(angle, axis);
+      }
+      cylinder(radius, len * 1.15, 7, 1);
+      pop();
+    }
+
+    function drawCoronaryBloodFlow(cfg, systole) {
+      noStroke();
+      let speedMult = cfg.flowSpeed * (1 + systole * 1.4);
+
+      for (let cp of coronaryParticles) {
+        let vessel = coronaryTree[cp.vesselIdx];
+        let dir = vessel.type === 'artery' ? 1 : -1;
+        cp.progress = (cp.progress + cp.speed * speedMult * dir + 1.0) % 1.0;
+
+        let idxFloat = cp.progress * (vessel.pts.length - 1);
+        let idx = floor(idxFloat);
+        let frac = idxFloat - idx;
+        let nextIdx = min(idx + 1, vessel.pts.length - 1);
+
+        let pos = p5.Vector.lerp(vessel.pts[idx].pos, vessel.pts[nextIdx].pos, frac);
+        let rad = vessel.pts[idx].r * 1.25;
+
+        push();
+        translate(pos.x, pos.y, pos.z);
+        if (vessel.type === 'artery') {
+          emissiveMaterial(255, 80, 95);
+        } else {
+          emissiveMaterial(80, 165, 255);
+        }
+        sphere(max(1.3, rad), 6, 6);
+        pop();
+      }
+    }
+
+    function drawRealisticGreatVessels(cfg, systole) {
+      noStroke();
+      shininess(42);
+      let alphaWall = xrayMode ? 75 : 175;
+
+      push();
+      fill(210, 42, 54, alphaWall);
+      translate(-6, -72, 2);
+      rotateZ(-0.18);
+      cylinder(17 + systole * 2.5, 58, 22);
+      
+      translate(16, -28, -6);
+      rotateZ(0.35);
+      rotateY(-0.25);
+      torus(26, 15.5 + systole * 2.2, 22, 18);
+
+      push();
+      translate(-14, -28, 2);
+      rotateZ(-0.15);
+      cylinder(6.5, 36, 14);
+      pop();
+
+      push();
+      translate(0, -32, -1);
+      rotateZ(-0.05);
+      cylinder(5.5, 38, 14);
+      pop();
+
+      push();
+      translate(13, -29, -4);
+      rotateZ(0.1);
+      cylinder(5.5, 36, 14);
+      pop();
+      pop();
+
+      push();
+      fill(48, 98, 188, alphaWall);
+      translate(14, -68, 22);
+      rotateZ(0.38);
+      rotateX(-0.22);
+      cylinder(15 + systole * 2, 56, 22);
+
+      translate(0, -26, -6);
+      rotateZ(1.45);
+      cylinder(11.5, 68, 18);
+      pop();
+
+      push();
+      fill(40, 80, 165, alphaWall);
+      translate(-48, -82, -2);
+      rotateZ(0.06);
+      cylinder(13.5, 68, 20);
+
+      translate(4, 155, -14);
+      cylinder(14, 46, 20);
+      pop();
+
+      push();
+      fill(205, 48, 65, alphaWall);
+      translate(58, -56, -18);
+      rotateZ(1.35);
+      cylinder(7.5, 34, 14);
+      translate(14, 0, 8);
+      cylinder(7.5, 34, 14);
+      pop();
+    }
+
+    function drawBloodCurrents(cfg, atrialSystole, ventricularSystole) {
+      noStroke();
+      let pulseBoost = 1.0 + ventricularSystole * 2.2 + atrialSystole * 1.1;
+      let speedBase = cfg.flowSpeed * pulseBoost;
+
+      for (let p of venousBloodParticles) {
+        p.t = (p.t + p.speed * speedBase) % 1.0;
+        let pos = getVenousPathPoint(p.t);
+        pos.add(p.jitter);
+
+        push();
+        translate(pos.x, pos.y, pos.z);
+        emissiveMaterial(65, 155, 255);
+        sphere(2.7 + ventricularSystole * 0.8, 7, 7);
+        pop();
+      }
+
+      for (let p of arterialBloodParticles) {
+        p.t = (p.t + p.speed * speedBase) % 1.0;
+        let pos = getArterialPathPoint(p.t, p.branch);
+        pos.add(p.jitter);
+
+        push();
+        translate(pos.x, pos.y, pos.z);
+        emissiveMaterial(255, 65, 80);
+        sphere(2.8 + ventricularSystole * 0.9, 7, 7);
+        pop();
+      }
+    }
+
+    function getVenousPathPoint(t) {
+      if (t < 0.28) {
+        let f = t / 0.28;
+        return createVector(lerp(-46, -48, f), lerp(-118, -48, f), lerp(-2, 12, f));
+      } else if (t < 0.58) {
+        let f = (t - 0.28) / 0.30;
+        return createVector(lerp(-48, -14, f), lerp(-48, 52, f), lerp(12, 26, f));
+      } else if (t < 0.82) {
+        let f = (t - 0.58) / 0.24;
+        return createVector(lerp(-14, 14, f), lerp(52, -92, f), lerp(26, 18, f));
+      } else {
+        let f = (t - 0.82) / 0.18;
+        let side = (f > 0.5) ? 1 : -1;
+        return createVector(14 + side * f * 34, -92, 16);
+      }
+    }
+
+    function getArterialPathPoint(t, branch) {
+      if (t < 0.25) {
+        let f = t / 0.25;
+        return createVector(lerp(72, 36, f), lerp(-56, -50, f), lerp(-18, -12, f));
+      } else if (t < 0.56) {
+        let f = (t - 0.25) / 0.31;
+        return createVector(lerp(36, 26, f), lerp(-50, 74, f), lerp(-12, 8, f));
+      } else if (t < 0.82) {
+        let f = (t - 0.56) / 0.26;
+        return createVector(lerp(26, 6, f), lerp(74, -124, f), lerp(8, -4, f));
+      } else {
+        let f = (t - 0.82) / 0.18;
+        if (branch === 1) {
+          return createVector(lerp(-4, -8, f), lerp(-124, -158, f), -4);
+        } else if (branch === 2) {
+          return createVector(lerp(8, 8, f), lerp(-126, -162, f), -6);
+        } else if (branch === 3) {
+          return createVector(lerp(20, 24, f), lerp(-124, -158, f), -8);
+        } else {
+          return createVector(lerp(10, 36, f), lerp(-124, -104, f), lerp(-6, -16, f));
+        }
+      }
+    }
+  </script>
+</body>
+</html>
