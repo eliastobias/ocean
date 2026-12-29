@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HydroScan Pro // Malha Integrada Atlântico Sul & Antártida (7 Nós)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #040d14;
+    color: #c8e6f5;
+    font-family: 'Segoe UI', Consolas, Monaco, monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    background: linear-gradient(90deg, #071926 0%, #0d2b40 100%);
+    border-bottom: 1px solid #1c4e6e;
+    padding: 7px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .title-area h1 {
+    font-size: 0.94rem;
+    letter-spacing: 0.6px;
+    color: #38bdf8;
+    text-transform: uppercase;
+  }
+  .title-area p {
+    font-size: 0.67rem;
+    color: #7dd3fc;
+    opacity: 0.85;
+  }
+  .controls {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.64rem;
+    color: #94a3b8;
+    margin-right: 4px;
+  }
+  .control-group label {
+    margin-bottom: 1px;
+    display: flex;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .control-group span {
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  input[type="range"] {
+    accent-color: #00f5d4;
+    width: 78px;
+    cursor: pointer;
+  }
+  button {
+    background: #0f3a54;
+    color: #c8e6f5;
+    border: 1px solid #1c4e6e;
+    padding: 4px 7px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.68rem;
+    font-weight: bold;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  button:hover {
+    filter: brightness(1.2);
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* Cores individuais das 7 boias/estações */
+  .btn-spsp.active     { background: rgba(168, 85, 247, 0.22); border-color: #a855f7; color: #d8b4fe; }
+  .btn-noronha.active  { background: rgba(245, 158, 11, 0.22); border-color: #f59e0b; color: #fbbf24; }
+  .btn-trindade.active { background: rgba(16, 185, 129, 0.22); border-color: #10b981; color: #34d399; }
+  .btn-mann.active     { background: rgba(244, 63, 94, 0.22);  border-color: #f43f5e; color: #fb7185; }
+  .btn-a.active        { background: rgba(56, 189, 248, 0.22); border-color: #38bdf8; color: #7dd3fc; }
+  .btn-b.active        { background: rgba(234, 179, 8, 0.22);  border-color: #eab308; color: #fde047; }
+  .btn-c.active        { background: rgba(236, 72, 153, 0.22); border-color: #ec4899; color: #f9a8d4; }
+
+  button[id^="toggle-"]:not(.active) {
+    opacity: 0.38;
+    background: #07131c;
+  }
+
+  #btn-audio { border-color: #00f5d4; color: #00f5d4; }
+  #btn-audio.active { background: #00f5d4; color: #040d14; }
+  #btn-pause { border-color: #38bdf8; color: #38bdf8; }
+  .btn-csv { background: #064e3b; color: #34d399; border-color: #34d399; }
+  .btn-csv:hover { background: #34d399; color: #040d14; }
+
+  main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - 52px);
+  }
+  #map-container {
+    flex: 3; /* Área do mapa ampliada para maior clareza espacial */
+    position: relative;
+    border-right: 1px solid #1c4e6e;
+    background: #02080d;
+  }
+  #telemetry-panel {
+    flex: 1;
+    min-width: 315px;
+    max-width: 375px; /* Painel lateral mais compacto para dar destaque ao mapa */
+    background: #06131d;
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    gap: 8px;
+    overflow-y: auto;
+  }
+  .tri-banner {
+    background: #091d2c;
+    border: 1px solid #1c4e6e;
+    border-radius: 5px;
+    padding: 6px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.68rem;
+  }
+  .hud-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .hud-card {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 5px;
+    padding: 5px 7px;
+  }
+  .hud-card .label {
+    font-size: 0.59rem;
+    color: #94a3b8;
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+  }
+  .hud-card .value {
+    font-size: 0.96rem;
+    font-weight: bold;
+    margin-top: 1px;
+  }
+  .hud-card .sub {
+    font-size: 0.56rem;
+    color: #64748b;
+    margin-top: 1px;
+  }
+  .chart-box {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 5px;
+    padding: 8px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 155px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    font-size: 0.68rem;
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  /* Legenda compacta posicionada na área continental esquerda (sem cobrir o oceano) */
+  .overlay-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    max-width: 310px;
+    background: rgba(4, 13, 20, 0.85);
+    border: 1px solid #1c4e6e;
+    padding: 7px 10px;
+    border-radius: 4px;
+    font-size: 0.64rem;
+    pointer-events: none;
+    line-height: 1.38;
+    backdrop-filter: blur(2px);
+  }
+  .legend-row {
+    display: flex;
+    gap: 7px;
+    margin-top: 4px;
+    font-size: 0.61rem;
+    flex-wrap: wrap;
+    border-top: 1px solid rgba(28, 78, 110, 0.5);
+    padding-top: 4px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>HydroScan Pro // Rede Integrada Atlântico–Antártida (7 Nós)</h1>
+    <p>Malha Insular (SPSP, Noronha, Trindade) + Triangulação Oceânica (Boias A, B, C) + Base Dr. Guillermo Mann</p>
+  </div>
+  <div class="controls">
+    <div class="control-group">
+      <label>Ping <span id="val-rate">2.5 Hz</span></label>
+      <input type="range" id="ctrl-rate" min="0.5" max="7" step="0.5" value="2.5">
+    </div>
+
+    <button id="toggle-spsp" class="btn-spsp active" onclick="toggleNode('SPSP')">
+      <span class="dot" style="background:#a855f7;"></span> SPSP
+    </button>
+    <button id="toggle-noronha" class="btn-noronha active" onclick="toggleNode('NORONHA')">
+      <span class="dot" style="background:#f59e0b;"></span> Noronha
+    </button>
+    <button id="toggle-trindade" class="btn-trindade active" onclick="toggleNode('TRINDADE')">
+      <span class="dot" style="background:#10b981;"></span> Trindade
+    </button>
+    <button id="toggle-a" class="btn-a active" onclick="toggleNode('A')">
+      <span class="dot" style="background:#38bdf8;"></span> Boia A
+    </button>
+    <button id="toggle-b" class="btn-b active" onclick="toggleNode('B')">
+      <span class="dot" style="background:#eab308;"></span> Boia B
+    </button>
+    <button id="toggle-c" class="btn-c active" onclick="toggleNode('C')">
+      <span class="dot" style="background:#ec4899;"></span> Boia C
+    </button>
+    <button id="toggle-mann" class="btn-mann active" onclick="toggleNode('MANN')">
+      <span class="dot" style="background:#f43f5e;"></span> Base Mann
+    </button>
+
+    <button id="btn-audio">Áudio: OFF</button>
+    <button id="btn-pause">Pausar</button>
+    <button id="btn-csv" class="btn-csv">CSV (0)</button>
+  </div>
+</header>
+
+<main>
+  <div id="map-container">
+    <div class="overlay-badge">
+      <div><strong>MALHA DUPLA INTEGRADA (ATLÂNTICO SUL)</strong></div>
+      <div>• <strong>Insular:</strong> SPSP ↔ Noronha (631 km) ↔ Trindade (1.882 km) ↔ Mann (5.244 km)</div>
+      <div>• <strong>SSD:</strong> Guarapari ↔ B ↔ C (3.450 km) | Punta Arenas ↔ A ↔ C (3.450 km)</div>
+      <div class="legend-row">
+        <span style="color:#a855f7;">● SPSP</span>
+        <span style="color:#f59e0b;">● Noronha</span>
+        <span style="color:#10b981;">● Trindade</span>
+        <span style="color:#38bdf8;">● Boia A</span>
+        <span style="color:#eab308;">● Boia B</span>
+        <span style="color:#ec4899;">● Boia C</span>
+        <span style="color:#f43f5e;">■ Base Mann</span>
+      </div>
+    </div>
+    <canvas id="radarCanvas"></canvas>
+  </div>
+
+  <div id="telemetry-panel">
+    <div class="tri-banner">
+      <div>
+        <span style="color:#7dd3fc; font-weight:bold;">MALHA:</span>
+        <span id="hud-tri" style="color:#00f5d4; font-weight:bold; margin-left:4px;">100% (7/7)</span>
+      </div>
+      <div id="hud-tri-sub" style="color:#94a3b8; font-size:0.62rem;">Dupla Triangulação Ativa</div>
+    </div>
+
+    <div class="hud-grid">
+      <div class="hud-card" style="border-left: 3px solid #a855f7;">
+        <div class="label"><span>Boia SPSP (PE)</span><span id="status-spsp" style="color:#d8b4fe;">ON</span></div>
+        <div class="value" id="hud-sig-spsp" style="color:#a855f7;">-61.5 dBm</div>
+        <div class="sub">00°55'N 29°20'W | 392 Hz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #f59e0b;">
+        <div class="label"><span>Boia F. Noronha</span><span id="status-noronha" style="color:#fbbf24;">ON</span></div>
+        <div class="value" id="hud-sig-noronha" style="color:#f59e0b;">-58.0 dBm</div>
+        <div class="sub">03°51'S 32°25'W | 440 Hz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #10b981;">
+        <div class="label"><span>Boia Trindade (ES)</span><span id="status-trindade" style="color:#34d399;">ON</span></div>
+        <div class="value" id="hud-sig-trindade" style="color:#10b981;">-65.5 dBm</div>
+        <div class="sub">20°30'S 29°18'W | 494 Hz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #38bdf8;">
+        <div class="label"><span>Boia A (Lado A)</span><span id="status-a" style="color:#7dd3fc;">ON</span></div>
+        <div class="value" id="hud-sig-a" style="color:#38bdf8;">-64.0 dBm</div>
+        <div class="sub">Dist: 1.725 km | 523 Hz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #eab308;">
+        <div class="label"><span>Boia B (Lado B)</span><span id="status-b" style="color:#fde047;">ON</span></div>
+        <div class="value" id="hud-sig-b" style="color:#eab308;">-63.5 dBm</div>
+        <div class="sub">Dist: 1.725 km | 587 Hz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #ec4899;">
+        <div class="label"><span>Boia C (Vértice)</span><span id="status-c" style="color:#f9a8d4;">ON</span></div>
+        <div class="value" id="hud-sig-c" style="color:#ec4899;">-78.0 dBm</div>
+        <div class="sub">Dist: 3.450 km | 659 Hz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #f43f5e; grid-column: span 2;">
+        <div class="label"><span>Base Dr. Guillermo Mann (INACH • Antártida)</span><span id="status-mann" style="color:#fb7185;">ONLINE</span></div>
+        <div class="value" id="hud-sig-mann" style="color:#f43f5e;">-81.0 dBm</div>
+        <div class="sub">62°28'S 60°46'W • Ilha Livingston | Frequência: 784 Hz</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-header">
+        <span>INTENSIDADE DO SINAL — 7 ESTAÇÕES (dBm)</span>
+        <span style="color:#7dd3fc;">TEMPO REAL</span>
+      </div>
+      <svg id="signal-chart"></svg>
+    </div>
+
+    <div class="chart-box" style="min-height: 145px; flex: 0.72;">
+      <div class="chart-header">
+        <span>ESPECTRO DE TELEMETRIA (7 CANAIS)</span>
+        <span style="color:#00f5d4;">FFT</span>
+      </div>
+      <svg id="spectrum-chart"></svg>
+    </div>
+  </div>
+</main>
+
+<script>
+// ============================================================================
+// SINTETIZADOR DE ÁUDIO WEB (7 FREQUÊNCIAS MUSICAIS DISTINTAS — ESCALA DE SOL)
+// ============================================================================
+class TelemetryAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = false;
+  }
+  toggle() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    this.enabled = !this.enabled;
+    if (this.enabled && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+    return this.enabled;
+  }
+  playNodeBeep(key) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    const freqs = {
+      SPSP:     392.00,
+      NORONHA:  440.00,
+      TRINDADE: 493.88,
+      A:        523.25,
+      B:        587.33,
+      C:        659.25,
+      MANN:     783.99
+    };
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = (key === 'MANN' || key === 'C') ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(freqs[key], now);
+    osc.frequency.exponentialRampToValueAtTime(freqs[key] * 1.02, now + 0.08);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.09, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  }
+}
+
+// ============================================================================
+// ESTADO GLOBAL E CONFIGURAÇÃO DOS 7 NÓS + 4 BASES TERRESTRES
+// ============================================================================
+const canvas = document.getElementById('radarCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('map-container');
+const audio = new TelemetryAudio();
+
+let width = 1050, height = 720;
+function resize() {
+  width = container.clientWidth;
+  height = container.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const NODE_KEYS = ['SPSP', 'NORONHA', 'TRINDADE', 'A', 'B', 'C', 'MANN'];
+
+const state = {
+  time: 0,
+  txRate: 2.5,
+  paused: false,
+  lastTxTime: 0,
+  txStep: 0,
+  packets: [],
+  history: [],
+  maxHistory: 85,
+  csvLogs: [],
+  nodes: {
+    SPSP: {
+      id: 'SPSP',
+      name: 'Boia São Pedro e São Paulo',
+      sub: "00°55'N 29°20'W",
+      active: true,
+      color: '#a855f7',
+      rgb: '168, 85, 247',
+      baseDbm: -61.5,
+      signalDbm: -61.5,
+      phase: 0.0,
+      specPos: 0.10
+    },
+    NORONHA: {
+      id: 'NORONHA',
+      name: 'Boia F. Noronha',
+      sub: "03°51'S 32°25'W",
+      active: true,
+      color: '#f59e0b',
+      rgb: '245, 158, 11',
+      baseDbm: -58.0,
+      signalDbm: -58.0,
+      phase: 0.9,
+      specPos: 0.23
+    },
+    TRINDADE: {
+      id: 'TRINDADE',
+      name: 'Boia Trindade (ES)',
+      sub: "20°30'S 29°18'W",
+      active: true,
+      color: '#10b981',
+      rgb: '16, 185, 129',
+      baseDbm: -65.5,
+      signalDbm: -65.5,
+      phase: 1.8,
+      specPos: 0.36
+    },
+    A: {
+      id: 'A',
+      name: 'Boia A (Lado A)',
+      sub: '1.725 km',
+      active: true,
+      color: '#38bdf8',
+      rgb: '56, 189, 248',
+      baseDbm: -64.0,
+      signalDbm: -64.0,
+      phase: 2.7,
+      specPos: 0.50
+    },
+    B: {
+      id: 'B',
+      name: 'Boia B (Lado B)',
+      sub: '1.725 km',
+      active: true,
+      color: '#eab308',
+      rgb: '234, 179, 8',
+      baseDbm: -63.5,
+      signalDbm: -63.5,
+      phase: 3.6,
+      specPos: 0.64
+    },
+    C: {
+      id: 'C',
+      name: 'Boia C (Vértice)',
+      sub: '3.450 km',
+      active: true,
+      color: '#ec4899',
+      rgb: '236, 72, 153',
+      baseDbm: -78.0,
+      signalDbm: -78.0,
+      phase: 4.5,
+      specPos: 0.77
+    },
+    MANN: {
+      id: 'MANN',
+      name: 'Base Dr. Guillermo Mann',
+      sub: "62°28'S 60°46'W",
+      active: true,
+      color: '#f43f5e',
+      rgb: '244, 63, 94',
+      baseDbm: -81.0,
+      signalDbm: -81.0,
+      phase: 5.4,
+      specPos: 0.90
+    }
+  }
+};
+
+// Coordenadas bem espaçadas no canvas ampliado, mantendo SPSP totalmente livre da legenda
+function getLayout() {
+  // Bases terrestres da rede continental
+  const guarapari = { x: width * 0.34, y: height * 0.46, label: 'Guarapari ES', isReceiver: true };
+  const contagem  = { x: width * 0.29, y: height * 0.49, label: 'Contagem MG (SSD)', isReceiver: true };
+  const areado    = { x: width * 0.26, y: height * 0.54, label: 'Areado MG', isReceiver: false };
+  const punta     = { x: width * 0.17, y: height * 0.80, label: 'Punta Arenas Chile', isReceiver: true };
+
+  // Ilhas Oceânicas posicionadas bem à direita da legenda superior esquerda
+  const spsp     = { x: width * 0.68, y: height * 0.12 };
+  const noronha  = { x: width * 0.54, y: height * 0.23 };
+  const trindade = { x: width * 0.60, y: height * 0.43 };
+
+  // Vértice oceânico Boia C e pontos médios Boia A e Boia B (triângulo isósceles)
+  const boiaC = { x: width * 0.89, y: height * 0.62 };
+  const boiaB = {
+    x: (guarapari.x + boiaC.x) * 0.5,
+    y: (guarapari.y + boiaC.y) * 0.5
+  };
+  const boiaA = {
+    x: (punta.x + boiaC.x) * 0.5,
+    y: (punta.y + boiaC.y) * 0.5
+  };
+
+  // Base Antártica Dr. Guillermo Mann (Ilha Livingston, ao sul de Punta Arenas)
+  const mann = { x: width * 0.23, y: height * 0.92 };
+
+  return {
+    bases: [guarapari, contagem, areado, punta],
+    guarapari, contagem, areado, punta,
+    SPSP: spsp,
+    NORONHA: noronha,
+    TRINDADE: trindade,
+    A: boiaA,
+    B: boiaB,
+    C: boiaC,
+    MANN: mann
+  };
+}
+
+// ============================================================================
+// CONTROLES INTERATIVOS
+// ============================================================================
+function toggleNode(key) {
+  const node = state.nodes[key];
+  node.active = !node.active;
+
+  const btn = document.getElementById('toggle-' + key.toLowerCase());
+  btn.classList.toggle('active', node.active);
+
+  const statusEl = document.getElementById('status-' + key.toLowerCase());
+  statusEl.textContent = node.active ? (key === 'MANN' ? 'ONLINE' : 'ON') : 'OFF';
+  statusEl.style.color = node.active ? node.color : '#64748b';
+
+  if (node.active) {
+    audio.playNodeBeep(key);
+  }
+}
+
+document.getElementById('ctrl-rate').addEventListener('input', (e) => {
+  state.txRate = parseFloat(e.target.value);
+  document.getElementById('val-rate').textContent = state.txRate.toFixed(1) + ' Hz';
+});
+
+document.getElementById('btn-audio').addEventListener('click', (e) => {
+  const on = audio.toggle();
+  e.target.textContent = on ? 'Áudio: ON' : 'Áudio: OFF';
+  e.target.classList.toggle('active', on);
+});
+
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  state.paused = !state.paused;
+  e.target.textContent = state.paused ? 'Continuar' : 'Pausar';
+});
+
+document.getElementById('btn-csv').addEventListener('click', () => {
+  if (state.csvLogs.length === 0) return;
+  const headers = [
+    'ID', 'Timestamp_ISO', 'Tempo_s',
+    'SPSP_dBm', 'Noronha_dBm', 'Trindade_dBm',
+    'Boia_A_dBm', 'Boia_B_dBm', 'Boia_C_dBm', 'Base_Mann_dBm',
+    'Nos_Ativos'
+  ];
+  const rows = [headers.join(',')];
+  state.csvLogs.forEach(r => {
+    rows.push([
+      r.id, r.ts, r.t,
+      r.SPSP, r.NORONHA, r.TRINDADE,
+      r.A, r.B, r.C, r.MANN,
+      r.activeCount
+    ].join(','));
+  });
+  const csvString = '\uFEFF' + rows.join('\n');
+  const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `rede_integrada_7_nos_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+// ============================================================================
+// RENDERIZAÇÃO DO MAPA ESQUEMÁTICO E DUPLA TRIANGULAÇÃO NO CANVAS
+// ============================================================================
+function drawOceanAndContinents() {
+  const grad = ctx.createRadialGradient(width * 0.58, height * 0.48, 50, width * 0.5, height * 0.5, width * 0.85);
+  grad.addColorStop(0, '#072236');
+  grad.addColorStop(0.65, '#04131f');
+  grad.addColorStop(1, '#02080d');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Grade náutica
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.055)';
+  ctx.lineWidth = 1;
+  const step = 50;
+  for (let x = 0; x < width; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < height; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+
+  // Linha do Equador
+  const eqY = height * 0.145;
+  ctx.save();
+  ctx.setLineDash([6, 6]);
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+  ctx.beginPath();
+  ctx.moveTo(0, eqY);
+  ctx.lineTo(width, eqY);
+  ctx.stroke();
+  ctx.font = '10px monospace';
+  ctx.fillStyle = 'rgba(125, 211, 252, 0.45)';
+  ctx.fillText("EQUADOR (00°00')", width - 115, eqY - 5);
+  ctx.restore();
+
+  // Contorno esquemático da América do Sul (Nordeste -> Espírito Santo -> Patagônia/Punta Arenas)
+  ctx.fillStyle = 'rgba(15, 41, 61, 0.44)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, height * 0.14);
+  ctx.lineTo(width * 0.41, height * 0.22); // Nordeste (RN/PE)
+  ctx.lineTo(width * 0.38, height * 0.35); // Bahia
+  ctx.lineTo(width * 0.36, height * 0.47); // Guarapari ES
+  ctx.lineTo(width * 0.27, height * 0.61); // Sul / Uruguai
+  ctx.lineTo(width * 0.19, height * 0.81); // Punta Arenas Chile
+  ctx.lineTo(width * 0.13, height * 0.83);
+  ctx.lineTo(0, height * 0.83);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Contorno esquemático da Península Antártica / Ilha Livingston (Base Dr. Guillermo Mann)
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.12)';
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)';
+  ctx.beginPath();
+  ctx.moveTo(width * 0.09, height);
+  ctx.quadraticCurveTo(width * 0.20, height * 0.89, width * 0.32, height * 0.91);
+  ctx.quadraticCurveTo(width * 0.40, height * 0.96, width * 0.43, height);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawUnifiedMesh(layout) {
+  const { guarapari, contagem, areado, punta, SPSP, NORONHA, TRINDADE, A, B, C, MANN } = layout;
+
+  // 1. Polígono do Triângulo Isósceles Oceânico (Guarapari -> Boia C -> Punta Arenas)
+  if (state.nodes.A.active && state.nodes.B.active && state.nodes.C.active) {
+    const triGrad = ctx.createLinearGradient(guarapari.x, guarapari.y, C.x, C.y);
+    triGrad.addColorStop(0, 'rgba(56, 189, 248, 0.04)');
+    triGrad.addColorStop(1, 'rgba(236, 72, 153, 0.09)');
+    ctx.fillStyle = triGrad;
+    ctx.beginPath();
+    ctx.moveTo(guarapari.x, guarapari.y);
+    ctx.lineTo(C.x, C.y);
+    ctx.lineTo(punta.x, punta.y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 2. Polígono da Malha Insular-Antártica (SPSP - Noronha - Trindade - Mann)
+  const insularActive = ['SPSP', 'NORONHA', 'TRINDADE', 'MANN'].filter(k => state.nodes[k].active);
+  if (insularActive.length >= 3) {
+    const polyGrad = ctx.createLinearGradient(SPSP.x, SPSP.y, MANN.x, MANN.y);
+    polyGrad.addColorStop(0, 'rgba(168, 85, 247, 0.06)');
+    polyGrad.addColorStop(0.5, 'rgba(16, 185, 129, 0.05)');
+    polyGrad.addColorStop(1, 'rgba(244, 63, 94, 0.07)');
+    ctx.fillStyle = polyGrad;
+    ctx.beginPath();
+    insularActive.forEach((k, idx) => {
+      if (idx === 0) ctx.moveTo(layout[k].x, layout[k].y);
+      else ctx.lineTo(layout[k].x, layout[k].y);
+    });
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const drawEdge = (p1, p2, active1, active2, color1, color2, distLabel, offX = 0, offY = 0, dashed = false) => {
+    const both = active1 && active2;
+    ctx.save();
+    ctx.lineWidth = both ? 2.0 : 1.0;
+    ctx.setLineDash(both && !dashed ? [] : [5, 5]);
+    if (both) {
+      const g = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
+      g.addColorStop(0, color1);
+      g.addColorStop(1, color2);
+      ctx.strokeStyle = g;
+      ctx.globalAlpha = dashed ? 0.42 : 0.68;
+    } else {
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.18)';
+    }
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
+    ctx.restore();
+
+    if (distLabel) {
+      const mx = (p1.x + p2.x) * 0.5 + offX;
+      const my = (p1.y + p2.y) * 0.5 + offY;
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = both ? '#cbd5e1' : 'rgba(100, 116, 139, 0.4)';
+      ctx.fillText(distLabel, mx, my);
+    }
+  };
+
+  // Arestas do Triângulo Oceânico
+  drawEdge(guarapari, B, true, state.nodes.B.active, '#38bdf8', '#eab308', 'Lado B • 1.725 km', -30, -10);
+  drawEdge(B, C, state.nodes.B.active, state.nodes.C.active, '#eab308', '#ec4899', '1.725 km', -15, -10);
+  drawEdge(punta, A, true, state.nodes.A.active, '#38bdf8', '#38bdf8', 'Lado A • 1.725 km', -25, 16);
+  drawEdge(A, C, state.nodes.A.active, state.nodes.C.active, '#38bdf8', '#ec4899', '1.725 km', -10, 16);
+
+  // Conexões internas das bases Contagem MG e Areado MG
+  drawEdge(contagem, B, true, state.nodes.B.active, '#38bdf8', '#eab308', '', 0, 0, true);
+  drawEdge(areado, A, true, state.nodes.A.active, '#38bdf8', '#38bdf8', '', 0, 0, true);
+  drawEdge(A, B, state.nodes.A.active, state.nodes.B.active, '#38bdf8', '#eab308', '', 0, 0, true);
+
+  // Arestas da Rede Insular-Antártica
+  drawEdge(SPSP, NORONHA, state.nodes.SPSP.active, state.nodes.NORONHA.active, '#a855f7', '#f59e0b', '631 km', -42, -8);
+  drawEdge(NORONHA, TRINDADE, state.nodes.NORONHA.active, state.nodes.TRINDADE.active, '#f59e0b', '#10b981', '1.882 km', -56, 8);
+  drawEdge(SPSP, TRINDADE, state.nodes.SPSP.active, state.nodes.TRINDADE.active, '#a855f7', '#10b981', '2.382 km', 8, 0);
+  drawEdge(TRINDADE, MANN, state.nodes.TRINDADE.active, state.nodes.MANN.active, '#10b981', '#f43f5e', '5.244 km', -48, -6);
+  drawEdge(NORONHA, MANN, state.nodes.NORONHA.active, state.nodes.MANN.active, '#f59e0b', '#f43f5e', '', 0, 0, true);
+
+  // Arestas de Integração entre as duas Redes
+  drawEdge(TRINDADE, B, state.nodes.TRINDADE.active, state.nodes.B.active, '#10b981', '#eab308', '', 0, 0, true);
+  drawEdge(TRINDADE, C, state.nodes.TRINDADE.active, state.nodes.C.active, '#10b981', '#ec4899', '', 0, 0, true);
+  drawEdge(MANN, A, state.nodes.MANN.active, state.nodes.A.active, '#f43f5e', '#38bdf8', '', 0, 0, true);
+  drawEdge(MANN, C, state.nodes.MANN.active, state.nodes.C.active, '#f43f5e', '#ec4899', '', 0, 0, true);
+}
+
+function drawLandBases(layout) {
+  layout.bases.forEach(base => {
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.beginPath();
+    ctx.arc(base.x, base.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(base.x, base.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    if (base.isReceiver) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(base.x, base.y, 14, -Math.PI * 0.35, Math.PI * 0.35);
+      ctx.stroke();
+    }
+
+    ctx.font = 'bold 11px Segoe UI, sans-serif';
+    ctx.fillStyle = '#e2e8f0';
+    let lx = base.x - 108;
+    let ly = base.y + 4;
+    if (base.label.includes('Guarapari')) { lx = base.x - 86; ly = base.y - 8; }
+    if (base.label.includes('Contagem'))  { lx = base.x - 115; ly = base.y + 3; }
+    if (base.label.includes('Areado'))    { lx = base.x - 74; ly = base.y + 12; }
+    if (base.label.includes('Punta'))     { lx = base.x - 116; ly = base.y + 4; }
+    ctx.fillText(base.label, lx, ly);
+  });
+}
+
+function drawActiveNodes(layout) {
+  NODE_KEYS.forEach(key => {
+    const node = state.nodes[key];
+    const p = layout[key];
+
+    if (node.active) {
+      const waveRadius = 11 + ((state.time * 28 + node.phase * 8) % 32);
+      const waveAlpha = Math.max(0, 1 - (waveRadius - 11) / 32);
+      ctx.strokeStyle = `rgba(${node.rgb}, ${waveAlpha * 0.72})`;
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, waveRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(${node.rgb}, 0.24)`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = node.active ? node.color : '#334155';
+    ctx.strokeStyle = node.active ? '#ffffff' : '#64748b';
+    ctx.lineWidth = 1.5;
+
+    if (key === 'MANN') {
+      ctx.beginPath();
+      ctx.rect(p.x - 6.5, p.y - 6.5, 13, 13);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 6.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    let offX = 13, offY = -6;
+    if (key === 'SPSP')    { offX = 14; offY = -5; }
+    if (key === 'NORONHA') { offX = -118; offY = -8; }
+    if (key === 'C')       { offX = -68; offY = -16; }
+    if (key === 'MANN')    { offX = 14; offY = -4; }
+
+    ctx.font = 'bold 11.5px Segoe UI, sans-serif';
+    ctx.fillStyle = node.active ? node.color : '#64748b';
+    ctx.fillText(node.name, p.x + offX, p.y + offY);
+
+    ctx.font = '9.5px monospace';
+    ctx.fillStyle = node.active ? '#e2e8f0' : '#475569';
+    const infoLine = node.active ? `${node.sub} | ${node.signalDbm.toFixed(1)} dBm` : 'DESLIGADA';
+    ctx.fillText(infoLine, p.x + offX, p.y + offY + 12);
+  });
+}
+
+function updateAndDrawPackets(layout) {
+  const interval = 1 / state.txRate;
+  if (state.time - state.lastTxTime >= interval) {
+    state.lastTxTime = state.time;
+    const currentKey = NODE_KEYS[state.txStep % NODE_KEYS.length];
+    state.txStep++;
+
+    const originNode = state.nodes[currentKey];
+    if (originNode.active) {
+      audio.playNodeBeep(currentKey);
+      const start = layout[currentKey];
+
+      let targetCoords = [layout.contagem];
+      if (currentKey === 'SPSP')     targetCoords = [layout.NORONHA, layout.TRINDADE];
+      if (currentKey === 'NORONHA')  targetCoords = [layout.SPSP, layout.TRINDADE, layout.contagem];
+      if (currentKey === 'TRINDADE') targetCoords = [layout.NORONHA, layout.B, layout.MANN];
+      if (currentKey === 'A')        targetCoords = [layout.punta, layout.C, layout.contagem];
+      if (currentKey === 'B')        targetCoords = [layout.guarapari, layout.C, layout.contagem];
+      if (currentKey === 'C')        targetCoords = [layout.A, layout.B, layout.MANN];
+      if (currentKey === 'MANN')     targetCoords = [layout.TRINDADE, layout.punta, layout.C];
+
+      targetCoords.forEach(dest => {
+        state.packets.push({
+          x: start.x,
+          y: start.y,
+          tx: dest.x,
+          ty: dest.y,
+          progress: 0,
+          speed: 1.0,
+          color: originNode.color,
+          rgb: originNode.rgb
+        });
+      });
+    }
+
+    recordTelemetrySnapshot();
+  }
+
+  for (let i = state.packets.length - 1; i >= 0; i--) {
+    const pkt = state.packets[i];
+    pkt.progress += pkt.speed * 0.024;
+
+    const curX = pkt.x + (pkt.tx - pkt.x) * pkt.progress;
+    const curY = pkt.y + (pkt.ty - pkt.y) * pkt.progress;
+
+    ctx.fillStyle = pkt.color;
+    ctx.beginPath();
+    ctx.arc(curX, curY, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = `rgba(${pkt.rgb}, 0.55)`;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    const tailP = Math.max(0, pkt.progress - 0.12);
+    ctx.moveTo(pkt.x + (pkt.tx - pkt.x) * tailP, pkt.y + (pkt.ty - pkt.y) * tailP);
+    ctx.lineTo(curX, curY);
+    ctx.stroke();
+
+    if (pkt.progress >= 1) {
+      state.packets.splice(i, 1);
+    }
+  }
+}
+
+// ============================================================================
+// TELEMETRIA E GRÁFICOS SVG (7 SÉRIES + ESPECTRO DE 7 CANAIS)
+// ============================================================================
+function recordTelemetrySnapshot() {
+  const snap = {};
+  NODE_KEYS.forEach(k => {
+    const node = state.nodes[k];
+    if (!node.active) {
+      node.signalDbm = -120;
+    } else {
+      const wave = Math.sin(state.time * 1.7 + node.phase) * 2.2 + (Math.random() - 0.5) * 1.4;
+      node.signalDbm = node.baseDbm + wave;
+    }
+    snap[k] = node.signalDbm;
+  });
+
+  state.history.push(snap);
+  if (state.history.length > state.maxHistory) {
+    state.history.shift();
+  }
+
+  const activeCount = NODE_KEYS.filter(k => state.nodes[k].active).length;
+
+  const logRow = {
+    id: state.csvLogs.length + 1,
+    ts: new Date().toISOString(),
+    t: state.time.toFixed(2),
+    activeCount
+  };
+  NODE_KEYS.forEach(k => {
+    logRow[k] = state.nodes[k].active ? state.nodes[k].signalDbm.toFixed(2) : 'OFF';
+  });
+  state.csvLogs.push(logRow);
+  document.getElementById('btn-csv').textContent = `CSV (${state.csvLogs.length})`;
+
+  updateHUD(activeCount);
+  renderSignalChart();
+  renderSpectrumChart();
+}
+
+function updateHUD(activeCount) {
+  NODE_KEYS.forEach(key => {
+    const node = state.nodes[key];
+    const el = document.getElementById('hud-sig-' + key.toLowerCase());
+    el.textContent = node.active ? `${node.signalDbm.toFixed(1)} dBm` : 'SEM SINAL';
+    el.style.color = node.active ? node.color : '#475569';
+  });
+
+  const triEl = document.getElementById('hud-tri');
+  const triSub = document.getElementById('hud-tri-sub');
+  const pct = Math.round((activeCount / NODE_KEYS.length) * 100);
+
+  triEl.textContent = `${pct}% (${activeCount}/7)`;
+  if (activeCount === 7) {
+    triEl.style.color = '#00f5d4';
+    triSub.textContent = 'Dupla Triangulação Ativa';
+  } else if (activeCount >= 4) {
+    triEl.style.color = '#38bdf8';
+    triSub.textContent = 'Malha Parcial Operacional';
+  } else if (activeCount >= 2) {
+    triEl.style.color = '#fbbf24';
+    triSub.textContent = 'Alerta: Cobertura Reduzida';
+  } else if (activeCount === 1) {
+    triEl.style.color = '#fb7185';
+    triSub.textContent = 'Aviso: Nó Isolado';
+  } else {
+    triEl.style.color = '#64748b';
+    triSub.textContent = 'Todas as estações desligadas';
+  }
+}
+
+function renderSignalChart() {
+  const svg = document.getElementById('signal-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 310;
+  const h = rect.height || 145;
+
+  if (state.history.length < 2) return;
+
+  const dbmToY = (dbm) => {
+    const clamped = Math.max(-120, Math.min(-45, dbm));
+    return ((clamped - (-45)) / (-120 - (-45))) * h;
+  };
+
+  let gridHtml = '';
+  [-50, -70, -90, -110].forEach(db => {
+    const gy = dbmToY(db);
+    gridHtml += `<line x1="0" y1="${gy}" x2="${w}" y2="${gy}" stroke="#163d57" stroke-dasharray="3,3" />`;
+    gridHtml += `<text x="4" y="${gy - 3}" fill="#64748b" font-size="8.5">${db} dBm</text>`;
+  });
+
+  let linesHtml = '';
+  NODE_KEYS.forEach(k => {
+    let d = '';
+    state.history.forEach((pt, idx) => {
+      const x = (idx / (state.maxHistory - 1)) * w;
+      const y = dbmToY(pt[k]);
+      d += (idx === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)} ` : `L ${x.toFixed(1)} ${y.toFixed(1)} `);
+    });
+    linesHtml += `<path d="${d}" fill="none" stroke="${state.nodes[k].color}" stroke-width="1.7" />`;
+  });
+
+  svg.innerHTML = `${gridHtml}${linesHtml}`;
+}
+
+function renderSpectrumChart() {
+  const svg = document.getElementById('spectrum-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 310;
+  const h = rect.height || 115;
+
+  const bins = 95;
+  let pathD = `M 0 ${h} `;
+
+  for (let i = 0; i <= bins; i++) {
+    const normX = i / bins;
+    const x = normX * w;
+    let power = 5 + Math.random() * 4.5;
+
+    NODE_KEYS.forEach(k => {
+      const node = state.nodes[k];
+      if (node.active) {
+        const dist = Math.abs(normX - node.specPos);
+        if (dist < 0.055) {
+          const amp = (k === 'MANN' || k === 'C') ? 56 : 78;
+          power += amp * Math.exp(-(dist * dist) / 0.00045);
+        }
+      }
+    });
+
+    const y = h - Math.min(h - 6, (power / 100) * h);
+    pathD += `L ${x.toFixed(1)} ${y.toFixed(1)} `;
+  }
+  pathD += `L ${w} ${h} Z`;
+
+  const labelsHtml = NODE_KEYS.map(k => {
+    const node = state.nodes[k];
+    const shortTag = k === 'NORONHA' ? 'NOR' : (k === 'TRINDADE' ? 'TRN' : k);
+    return `<text x="${w * node.specPos}" y="11" fill="${node.color}" font-size="8" text-anchor="middle" font-weight="bold">${shortTag}</text>`;
+  }).join('');
+
+  svg.innerHTML = `
+    <line x1="0" y1="${h * 0.5}" x2="${w}" y2="${h * 0.5}" stroke="#163d57" stroke-dasharray="2,2" />
+    <path d="${pathD}" fill="rgba(0, 245, 212, 0.16)" stroke="#00f5d4" stroke-width="1.5" />
+    ${labelsHtml}
+  `;
+}
+
+// ============================================================================
+// LOOP PRINCIPAL (60 FPS)
+// ============================================================================
+let lastFrame = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (!state.paused) {
+    state.time += dt;
+    ctx.clearRect(0, 0, width, height);
+
+    const layout = getLayout();
+    drawOceanAndContinents();
+    drawUnifiedMesh(layout);
+    drawLandBases(layout);
+    drawActiveNodes(layout);
+    updateAndDrawPackets(layout);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+for (let i = 0; i < 15; i++) recordTelemetrySnapshot();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

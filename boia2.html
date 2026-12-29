@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HydroScan Pro // Rede Oceânica Atlântico-Antártica (Noronha, SPSP, Trindade & Base Mann)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #040d14;
+    color: #c8e6f5;
+    font-family: 'Segoe UI', Consolas, Monaco, monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    background: linear-gradient(90deg, #071926 0%, #0d2b40 100%);
+    border-bottom: 1px solid #1c4e6e;
+    padding: 9px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .title-area h1 {
+    font-size: 1.02rem;
+    letter-spacing: 0.8px;
+    color: #38bdf8;
+    text-transform: uppercase;
+  }
+  .title-area p {
+    font-size: 0.72rem;
+    color: #7dd3fc;
+    opacity: 0.85;
+  }
+  .controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.68rem;
+    color: #94a3b8;
+    margin-right: 4px;
+  }
+  .control-group label {
+    margin-bottom: 2px;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .control-group span {
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  input[type="range"] {
+    accent-color: #00f5d4;
+    width: 95px;
+    cursor: pointer;
+  }
+  button {
+    background: #0f3a54;
+    color: #c8e6f5;
+    border: 1px solid #1c4e6e;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.73rem;
+    font-weight: bold;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  button:hover {
+    filter: brightness(1.2);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .btn-spsp.active { background: rgba(168, 85, 247, 0.22); border-color: #a855f7; color: #d8b4fe; }
+  .btn-noronha.active { background: rgba(245, 158, 11, 0.22); border-color: #f59e0b; color: #fbbf24; }
+  .btn-trindade.active { background: rgba(16, 185, 129, 0.22); border-color: #10b981; color: #34d399; }
+  .btn-mann.active { background: rgba(244, 63, 94, 0.22); border-color: #f43f5e; color: #fb7185; }
+
+  .btn-spsp:not(.active), .btn-noronha:not(.active), .btn-trindade:not(.active), .btn-mann:not(.active) {
+    opacity: 0.42;
+    background: #07131c;
+  }
+
+  #btn-audio { border-color: #00f5d4; color: #00f5d4; }
+  #btn-audio.active { background: #00f5d4; color: #040d14; }
+  #btn-pause { border-color: #38bdf8; color: #38bdf8; }
+  .btn-csv { background: #064e3b; color: #34d399; border-color: #34d399; }
+  .btn-csv:hover { background: #34d399; color: #040d14; }
+
+  main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - 58px);
+  }
+  #map-container {
+    flex: 2;
+    position: relative;
+    border-right: 1px solid #1c4e6e;
+    background: #02080d;
+  }
+  #telemetry-panel {
+    flex: 1;
+    min-width: 360px;
+    max-width: 460px;
+    background: #06131d;
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .hud-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .hud-card {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .hud-card .label {
+    font-size: 0.66rem;
+    color: #7dd3fc;
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+  }
+  .hud-card .value {
+    font-size: 1.15rem;
+    font-weight: bold;
+    margin-top: 2px;
+  }
+  .hud-card .sub {
+    font-size: 0.63rem;
+    color: #64748b;
+    margin-top: 2px;
+  }
+  .tri-banner {
+    background: #091d2c;
+    border: 1px solid #1c4e6e;
+    border-radius: 6px;
+    padding: 8px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.74rem;
+  }
+  .chart-box {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 6px;
+    padding: 10px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 195px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 0.74rem;
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .overlay-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(4, 13, 20, 0.86);
+    border: 1px solid #1c4e6e;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    pointer-events: none;
+    line-height: 1.45;
+  }
+  .legend-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+    font-size: 0.68rem;
+    flex-wrap: wrap;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>HydroScan Pro // Malha Oceânica Atlântico–Antártida</h1>
+    <p>Triangulação Geodésica: São Pedro e São Paulo • Fernando de Noronha • Ilha da Trindade • Base Dr. Guillermo Mann</p>
+  </div>
+  <div class="controls">
+    <div class="control-group">
+      <label>Taxa Ping RF <span id="val-rate">2.0 Hz</span></label>
+      <input type="range" id="ctrl-rate" min="0.5" max="6" step="0.5" value="2">
+    </div>
+
+    <button id="toggle-spsp" class="btn-spsp active" onclick="toggleNode('SPSP')">
+      <span class="dot" style="background:#a855f7;"></span> Boia SPSP
+    </button>
+    <button id="toggle-noronha" class="btn-noronha active" onclick="toggleNode('NORONHA')">
+      <span class="dot" style="background:#f59e0b;"></span> Boia Noronha
+    </button>
+    <button id="toggle-trindade" class="btn-trindade active" onclick="toggleNode('TRINDADE')">
+      <span class="dot" style="background:#10b981;"></span> Boia Trindade
+    </button>
+    <button id="toggle-mann" class="btn-mann active" onclick="toggleNode('MANN')">
+      <span class="dot" style="background:#f43f5e;"></span> Base Dr. G. Mann
+    </button>
+
+    <button id="btn-audio">Áudio RF: OFF</button>
+    <button id="btn-pause">Pausar</button>
+    <button id="btn-csv" class="btn-csv">Exportar CSV (0)</button>
+  </div>
+</header>
+
+<main>
+  <div id="map-container">
+    <div class="overlay-badge">
+      <div><strong>MALHA INSULAR & ANTÁRTICA:</strong> Corredor Atlântico Sul (00°55'N a 62°28'S)</div>
+      <div><strong>ENLACES ORTODRÔMICOS:</strong> SPSP ↔ Noronha (631 km) | Noronha ↔ Trindade (1.882 km)</div>
+      <div><strong>EIXO AUSTRAL:</strong> Trindade ↔ Base Dr. Guillermo Mann (5.244 km) | Noronha ↔ Mann (6.923 km)</div>
+      <div class="legend-row">
+        <span style="color:#a855f7;">● SPSP (PE)</span>
+        <span style="color:#f59e0b;">● F. Noronha (PE)</span>
+        <span style="color:#10b981;">● Trindade (ES)</span>
+        <span style="color:#f43f5e;">● Base Dr. Guillermo Mann (INACH)</span>
+      </div>
+    </div>
+    <canvas id="radarCanvas"></canvas>
+  </div>
+
+  <div id="telemetry-panel">
+    <div class="tri-banner">
+      <div>
+        <span style="color:#7dd3fc; font-weight:bold;">MALHA DE TRIANGULAÇÃO:</span>
+        <span id="hud-tri" style="color:#00f5d4; font-weight:bold; margin-left:6px;">100% (4/4 NÓS)</span>
+      </div>
+      <div id="hud-tri-sub" style="color:#94a3b8; font-size:0.68rem;">Fechamento Insular-Antártico Ativo</div>
+    </div>
+
+    <div class="hud-grid">
+      <div class="hud-card" style="border-left: 3px solid #a855f7;">
+        <div class="label"><span>Arq. São Pedro e S. Paulo</span><span id="status-spsp" style="color:#d8b4fe;">ONLINE</span></div>
+        <div class="value" id="hud-sig-spsp" style="color:#a855f7;">-61.4 dBm</div>
+        <div class="sub">00°55'N 29°20'W | Freq: 440 Hz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #f59e0b;">
+        <div class="label"><span>Fernando de Noronha</span><span id="status-noronha" style="color:#fbbf24;">ONLINE</span></div>
+        <div class="value" id="hud-sig-noronha" style="color:#f59e0b;">-58.2 dBm</div>
+        <div class="sub">03°51'S 32°25'W | Freq: 554 Hz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #10b981;">
+        <div class="label"><span>Ilha da Trindade (ES)</span><span id="status-trindade" style="color:#34d399;">ONLINE</span></div>
+        <div class="value" id="hud-sig-trindade" style="color:#10b981;">-65.9 dBm</div>
+        <div class="sub">20°30'S 29°18'W | Freq: 659 Hz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #f43f5e;">
+        <div class="label"><span>Base Dr. Guillermo Mann</span><span id="status-mann" style="color:#fb7185;">ONLINE</span></div>
+        <div class="value" id="hud-sig-mann" style="color:#f43f5e;">-81.0 dBm</div>
+        <div class="sub">62°28'S 60°46'W | Freq: 880 Hz</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-header">
+        <span>INTENSIDADE DO SINAL POR ESTAÇÃO / BOIA (RSSI / dBm)</span>
+        <span style="color:#7dd3fc;">TEMPO REAL</span>
+      </div>
+      <svg id="signal-chart"></svg>
+    </div>
+
+    <div class="chart-box" style="min-height: 170px; flex: 0.8;">
+      <div class="chart-header">
+        <span>ESPECTRO DE TELEMETRIA MULTICANAL (4 CANAIS)</span>
+        <span style="color:#00f5d4;">SPSP / FN / TRN / MANN</span>
+      </div>
+      <svg id="spectrum-chart"></svg>
+    </div>
+  </div>
+</main>
+
+<script>
+// ============================================================================
+// SINTETIZADOR DE ÁUDIO WEB (4 FREQUÊNCIAS DISTINTAS — ACORDE HARMÔNICO)
+// ============================================================================
+class TelemetryAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = false;
+  }
+  toggle() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    this.enabled = !this.enabled;
+    if (this.enabled && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+    return this.enabled;
+  }
+  playNodeBeep(key) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    const freqs = {
+      SPSP: 440.00,
+      NORONHA: 554.37,
+      TRINDADE: 659.25,
+      MANN: 880.00
+    };
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = key === 'MANN' ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(freqs[key], now);
+    osc.frequency.exponentialRampToValueAtTime(freqs[key] * 1.025, now + 0.09);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.10, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+}
+
+// ============================================================================
+// ESTADO GLOBAL E CONFIGURAÇÕES DOS 4 PONTOS GEOGRÁFICOS
+// ============================================================================
+const canvas = document.getElementById('radarCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('map-container');
+const audio = new TelemetryAudio();
+
+let width = 900, height = 650;
+function resize() {
+  width = container.clientWidth;
+  height = container.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const state = {
+  time: 0,
+  txRate: 2.0,
+  paused: false,
+  lastTxTime: 0,
+  txStep: 0,
+  packets: [],
+  history: [],
+  maxHistory: 90,
+  csvLogs: [],
+  nodes: {
+    SPSP: {
+      id: 'SPSP',
+      name: 'Boia Arq. São Pedro e São Paulo',
+      shortName: 'SPSP (PE)',
+      coords: "00°55'N, 29°20'W",
+      active: true,
+      color: '#a855f7',
+      rgb: '168, 85, 247',
+      baseDbm: -61.5,
+      signalDbm: -61.5,
+      phase: 0.0
+    },
+    NORONHA: {
+      id: 'NORONHA',
+      name: 'Boia Fernando de Noronha',
+      shortName: 'F. Noronha (PE)',
+      coords: "03°51'S, 32°25'W",
+      active: true,
+      color: '#f59e0b',
+      rgb: '245, 158, 11',
+      baseDbm: -58.0,
+      signalDbm: -58.0,
+      phase: 1.5
+    },
+    TRINDADE: {
+      id: 'TRINDADE',
+      name: 'Boia Ilha da Trindade (ES)',
+      shortName: 'Trindade (ES)',
+      coords: "20°30'S, 29°18'W",
+      active: true,
+      color: '#10b981',
+      rgb: '16, 185, 129',
+      baseDbm: -65.5,
+      signalDbm: -65.5,
+      phase: 3.1
+    },
+    MANN: {
+      id: 'MANN',
+      name: 'Base Dr. Guillermo Mann (INACH)',
+      shortName: 'Base Dr. G. Mann',
+      coords: "62°28'S, 60°46'W",
+      active: true,
+      color: '#f43f5e',
+      rgb: '244, 63, 94',
+      baseDbm: -81.0,
+      signalDbm: -81.0,
+      phase: 4.7
+    }
+  }
+};
+
+function getScreenPositions() {
+  return {
+    SPSP:     { x: width * 0.78, y: height * 0.16 },
+    NORONHA:  { x: width * 0.62, y: height * 0.25 },
+    TRINDADE: { x: width * 0.76, y: height * 0.48 },
+    MANN:     { x: width * 0.28, y: height * 0.86 }
+  };
+}
+
+// ============================================================================
+// CONTROLES INTERATIVOS (LIGAR/DESLIGAR INDIVIDUALMENTE, ÁUDIO, PAUSA, CSV)
+// ============================================================================
+function toggleNode(key) {
+  const node = state.nodes[key];
+  node.active = !node.active;
+
+  const btn = document.getElementById('toggle-' + key.toLowerCase());
+  btn.classList.toggle('active', node.active);
+
+  const statusEl = document.getElementById('status-' + key.toLowerCase());
+  statusEl.textContent = node.active ? 'ONLINE' : 'OFFLINE';
+  statusEl.style.color = node.active ? node.color : '#64748b';
+
+  if (node.active) {
+    audio.playNodeBeep(key);
+  }
+}
+
+document.getElementById('ctrl-rate').addEventListener('input', (e) => {
+  state.txRate = parseFloat(e.target.value);
+  document.getElementById('val-rate').textContent = state.txRate.toFixed(1) + ' Hz';
+});
+
+document.getElementById('btn-audio').addEventListener('click', (e) => {
+  const on = audio.toggle();
+  e.target.textContent = on ? 'Áudio RF: ON' : 'Áudio RF: OFF';
+  e.target.classList.toggle('active', on);
+});
+
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  state.paused = !state.paused;
+  e.target.textContent = state.paused ? 'Continuar' : 'Pausar';
+});
+
+document.getElementById('btn-csv').addEventListener('click', () => {
+  if (state.csvLogs.length === 0) return;
+  const headers = [
+    'ID', 'Timestamp_ISO', 'Tempo_s',
+    'SPSP_Status', 'SPSP_dBm',
+    'Noronha_Status', 'Noronha_dBm',
+    'Trindade_Status', 'Trindade_dBm',
+    'Base_Mann_Status', 'Base_Mann_dBm',
+    'Nos_Ativos'
+  ];
+  const rows = [headers.join(',')];
+  state.csvLogs.forEach(r => {
+    rows.push([
+      r.id, r.ts, r.t,
+      r.stSpsp, r.dbSpsp,
+      r.stNor, r.dbNor,
+      r.stTri, r.dbTri,
+      r.stMann, r.dbMann,
+      r.activeCount
+    ].join(','));
+  });
+  const csvString = '\uFEFF' + rows.join('\n');
+  const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `malha_atlantica_antartica_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+// ============================================================================
+// RENDERIZAÇÃO DO MAPA ESQUEMÁTICO E TRIANGULAÇÃO NO CANVAS
+// ============================================================================
+function drawOceanAndContinents() {
+  const grad = ctx.createRadialGradient(width * 0.55, height * 0.45, 50, width * 0.5, height * 0.5, width * 0.85);
+  grad.addColorStop(0, '#072236');
+  grad.addColorStop(0.65, '#04131f');
+  grad.addColorStop(1, '#02080d');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+  ctx.lineWidth = 1;
+  const step = 50;
+  for (let x = 0; x < width; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < height; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+
+  const eqY = height * 0.185;
+  ctx.save();
+  ctx.setLineDash([6, 6]);
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+  ctx.beginPath();
+  ctx.moveTo(0, eqY);
+  ctx.lineTo(width, eqY);
+  ctx.stroke();
+  ctx.font = '10px monospace';
+  ctx.fillStyle = 'rgba(125, 211, 252, 0.45)';
+  ctx.fillText("EQUADOR (00°00')", width - 115, eqY - 5);
+  ctx.restore();
+
+  ctx.fillStyle = 'rgba(15, 41, 61, 0.42)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, height * 0.14);
+  ctx.lineTo(width * 0.48, height * 0.23);
+  ctx.lineTo(width * 0.45, height * 0.36);
+  ctx.lineTo(width * 0.41, height * 0.49);
+  ctx.lineTo(width * 0.32, height * 0.61);
+  ctx.lineTo(width * 0.24, height * 0.76);
+  ctx.lineTo(width * 0.16, height * 0.78);
+  ctx.lineTo(0, height * 0.78);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.12)';
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)';
+  ctx.beginPath();
+  ctx.moveTo(width * 0.12, height);
+  ctx.quadraticCurveTo(width * 0.22, height * 0.87, width * 0.35, height * 0.88);
+  ctx.quadraticCurveTo(width * 0.44, height * 0.94, width * 0.48, height);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawTriangulationMesh(pos) {
+  const keys = ['SPSP', 'NORONHA', 'TRINDADE', 'MANN'];
+  const activeKeys = keys.filter(k => state.nodes[k].active);
+
+  if (activeKeys.length >= 3) {
+    const cx = activeKeys.reduce((s, k) => s + pos[k].x, 0) / activeKeys.length;
+    const cy = activeKeys.reduce((s, k) => s + pos[k].y, 0) / activeKeys.length;
+    const sorted = [...activeKeys].sort((a, b) => {
+      return Math.atan2(pos[a].y - cy, pos[a].x - cx) - Math.atan2(pos[b].y - cy, pos[b].x - cx);
+    });
+
+    const polyGrad = ctx.createLinearGradient(pos.SPSP.x, pos.SPSP.y, pos.MANN.x, pos.MANN.y);
+    polyGrad.addColorStop(0, 'rgba(168, 85, 247, 0.06)');
+    polyGrad.addColorStop(0.5, 'rgba(16, 185, 129, 0.06)');
+    polyGrad.addColorStop(1, 'rgba(244, 63, 94, 0.08)');
+
+    ctx.fillStyle = polyGrad;
+    ctx.beginPath();
+    sorted.forEach((k, i) => {
+      if (i === 0) ctx.moveTo(pos[k].x, pos[k].y);
+      else ctx.lineTo(pos[k].x, pos[k].y);
+    });
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const links = [
+    { a: 'SPSP',     b: 'NORONHA',  dist: '631 km',   labelOffset: { x: -42, y: -10 } },
+    { a: 'NORONHA',  b: 'TRINDADE', dist: '1.882 km', labelOffset: { x: -58, y: 12 } },
+    { a: 'SPSP',     b: 'TRINDADE', dist: '2.382 km', labelOffset: { x: 10,  y: 0 } },
+    { a: 'TRINDADE', b: 'MANN',     dist: '5.244 km', labelOffset: { x: 12,  y: 12 } },
+    { a: 'NORONHA',  b: 'MANN',     dist: '6.923 km', labelOffset: { x: -68, y: -6 } },
+    { a: 'SPSP',     b: 'MANN',     dist: '7.523 km', labelOffset: { x: -45, y: -12 } }
+  ];
+
+  links.forEach(link => {
+    const nA = state.nodes[link.a];
+    const nB = state.nodes[link.b];
+    const pA = pos[link.a];
+    const pB = pos[link.b];
+    const bothActive = nA.active && nB.active;
+
+    ctx.save();
+    ctx.lineWidth = bothActive ? 2.0 : 1.0;
+    ctx.setLineDash(bothActive ? [] : [5, 5]);
+
+    if (bothActive) {
+      const lineGrad = ctx.createLinearGradient(pA.x, pA.y, pB.x, pB.y);
+      lineGrad.addColorStop(0, nA.color);
+      lineGrad.addColorStop(1, nB.color);
+      ctx.strokeStyle = lineGrad;
+      ctx.globalAlpha = 0.65;
+    } else {
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.20)';
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(pA.x, pA.y);
+    ctx.lineTo(pB.x, pB.y);
+    ctx.stroke();
+    ctx.restore();
+
+    const mx = (pA.x + pB.x) * 0.5 + link.labelOffset.x;
+    const my = (pA.y + pB.y) * 0.5 + link.labelOffset.y;
+    ctx.font = 'bold 10px monospace';
+    ctx.fillStyle = bothActive ? '#cbd5e1' : 'rgba(100, 116, 139, 0.45)';
+    ctx.fillText(link.dist, mx, my);
+  });
+}
+
+function drawNodes(pos) {
+  ['SPSP', 'NORONHA', 'TRINDADE', 'MANN'].forEach(key => {
+    const node = state.nodes[key];
+    const p = pos[key];
+
+    if (node.active) {
+      const waveRadius = 12 + ((state.time * 30 + node.phase * 9) % 36);
+      const waveAlpha = Math.max(0, 1 - (waveRadius - 12) / 36);
+      ctx.strokeStyle = `rgba(${node.rgb}, ${waveAlpha * 0.75})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, waveRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(${node.rgb}, 0.25)`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = node.active ? node.color : '#334155';
+    ctx.strokeStyle = node.active ? '#ffffff' : '#64748b';
+    ctx.lineWidth = 1.6;
+
+    if (key === 'MANN') {
+      ctx.beginPath();
+      ctx.rect(p.x - 7, p.y - 7, 14, 14);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    let offX = 14, offY = -8;
+    if (key === 'NORONHA') { offX = -155; offY = -10; }
+    if (key === 'MANN') { offX = 16; offY = -6; }
+
+    ctx.font = 'bold 12px Segoe UI, sans-serif';
+    ctx.fillStyle = node.active ? node.color : '#64748b';
+    ctx.fillText(node.name, p.x + offX, p.y + offY);
+
+    ctx.font = '10px monospace';
+    ctx.fillStyle = node.active ? '#e2e8f0' : '#475569';
+    const infoLine = node.active
+      ? `${node.coords} | ${node.signalDbm.toFixed(1)} dBm`
+      : `${node.coords} | DESLIGADA`;
+    ctx.fillText(infoLine, p.x + offX, p.y + offY + 13);
+  });
+}
+
+function updateAndDrawPackets(pos) {
+  const interval = 1 / state.txRate;
+  if (state.time - state.lastTxTime >= interval) {
+    state.lastTxTime = state.time;
+    const keys = ['SPSP', 'NORONHA', 'TRINDADE', 'MANN'];
+    const currentKey = keys[state.txStep % 4];
+    state.txStep++;
+
+    const originNode = state.nodes[currentKey];
+    if (originNode.active) {
+      audio.playNodeBeep(currentKey);
+      const start = pos[currentKey];
+
+      keys.forEach(targetKey => {
+        if (targetKey !== currentKey && state.nodes[targetKey].active) {
+          const dest = pos[targetKey];
+          state.packets.push({
+            x: start.x,
+            y: start.y,
+            tx: dest.x,
+            ty: dest.y,
+            progress: 0,
+            speed: 0.95,
+            color: originNode.color,
+            rgb: originNode.rgb
+          });
+        }
+      });
+    }
+
+    recordTelemetrySnapshot();
+  }
+
+  for (let i = state.packets.length - 1; i >= 0; i--) {
+    const pkt = state.packets[i];
+    pkt.progress += pkt.speed * 0.022;
+
+    const curX = pkt.x + (pkt.tx - pkt.x) * pkt.progress;
+    const curY = pkt.y + (pkt.ty - pkt.y) * pkt.progress;
+
+    ctx.fillStyle = pkt.color;
+    ctx.beginPath();
+    ctx.arc(curX, curY, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = `rgba(${pkt.rgb}, 0.55)`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const tailP = Math.max(0, pkt.progress - 0.12);
+    ctx.moveTo(pkt.x + (pkt.tx - pkt.x) * tailP, pkt.y + (pkt.ty - pkt.y) * tailP);
+    ctx.lineTo(curX, curY);
+    ctx.stroke();
+
+    if (pkt.progress >= 1) {
+      state.packets.splice(i, 1);
+    }
+  }
+}
+
+// ============================================================================
+// TELEMETRIA E GRÁFICOS SVG (4 SÉRIES DE SINAL + ESPECTRO MULTICANAL)
+// ============================================================================
+function recordTelemetrySnapshot() {
+  const calcSignal = (node) => {
+    if (!node.active) return -120;
+    const wave = Math.sin(state.time * 1.7 + node.phase) * 2.3 + (Math.random() - 0.5) * 1.5;
+    return node.baseDbm + wave;
+  };
+
+  ['SPSP', 'NORONHA', 'TRINDADE', 'MANN'].forEach(k => {
+    state.nodes[k].signalDbm = calcSignal(state.nodes[k]);
+  });
+
+  state.history.push({
+    spsp: state.nodes.SPSP.signalDbm,
+    noronha: state.nodes.NORONHA.signalDbm,
+    trindade: state.nodes.TRINDADE.signalDbm,
+    mann: state.nodes.MANN.signalDbm
+  });
+  if (state.history.length > state.maxHistory) {
+    state.history.shift();
+  }
+
+  const activeCount = ['SPSP', 'NORONHA', 'TRINDADE', 'MANN'].filter(k => state.nodes[k].active).length;
+
+  state.csvLogs.push({
+    id: state.csvLogs.length + 1,
+    ts: new Date().toISOString(),
+    t: state.time.toFixed(2),
+    stSpsp: state.nodes.SPSP.active ? 'ON' : 'OFF',
+    dbSpsp: state.nodes.SPSP.active ? state.nodes.SPSP.signalDbm.toFixed(2) : 'N/A',
+    stNor: state.nodes.NORONHA.active ? 'ON' : 'OFF',
+    dbNor: state.nodes.NORONHA.active ? state.nodes.NORONHA.signalDbm.toFixed(2) : 'N/A',
+    stTri: state.nodes.TRINDADE.active ? 'ON' : 'OFF',
+    dbTri: state.nodes.TRINDADE.active ? state.nodes.TRINDADE.signalDbm.toFixed(2) : 'N/A',
+    stMann: state.nodes.MANN.active ? 'ON' : 'OFF',
+    dbMann: state.nodes.MANN.active ? state.nodes.MANN.signalDbm.toFixed(2) : 'N/A',
+    activeCount
+  });
+  document.getElementById('btn-csv').textContent = `Exportar CSV (${state.csvLogs.length})`;
+
+  updateHUD(activeCount);
+  renderSignalChart();
+  renderSpectrumChart();
+}
+
+function updateHUD(activeCount) {
+  ['SPSP', 'NORONHA', 'TRINDADE', 'MANN'].forEach(key => {
+    const node = state.nodes[key];
+    const el = document.getElementById('hud-sig-' + key.toLowerCase());
+    el.textContent = node.active ? `${node.signalDbm.toFixed(1)} dBm` : 'SEM SINAL';
+    el.style.color = node.active ? node.color : '#475569';
+  });
+
+  const triEl = document.getElementById('hud-tri');
+  const triSub = document.getElementById('hud-tri-sub');
+
+  if (activeCount === 4) {
+    triEl.textContent = '100% (4/4 NÓS)';
+    triEl.style.color = '#00f5d4';
+    triSub.textContent = 'Quadrilátero Geodésico Completo';
+  } else if (activeCount === 3) {
+    triEl.textContent = '75% (3/4 NÓS)';
+    triEl.style.color = '#38bdf8';
+    triSub.textContent = 'Triangulação Simples Ativa';
+  } else if (activeCount === 2) {
+    triEl.textContent = '50% (2/4 NÓS)';
+    triEl.style.color = '#fbbf24';
+    triSub.textContent = 'Alerta: Apenas Linha de Base';
+  } else if (activeCount === 1) {
+    triEl.textContent = '25% (1/4 NÓS)';
+    triEl.style.color = '#fb7185';
+    triSub.textContent = 'Aviso: Nó Isolado (Sem Triangulação)';
+  } else {
+    triEl.textContent = '0% (0/4 NÓS)';
+    triEl.style.color = '#64748b';
+    triSub.textContent = 'Toda a rede desligada';
+  }
+}
+
+function renderSignalChart() {
+  const svg = document.getElementById('signal-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 340;
+  const h = rect.height || 165;
+
+  if (state.history.length < 2) return;
+
+  const dbmToY = (dbm) => {
+    const clamped = Math.max(-120, Math.min(-45, dbm));
+    return ((clamped - (-45)) / (-120 - (-45))) * h;
+  };
+
+  let gridHtml = '';
+  [-50, -70, -90, -110].forEach(db => {
+    const gy = dbmToY(db);
+    gridHtml += `<line x1="0" y1="${gy}" x2="${w}" y2="${gy}" stroke="#163d57" stroke-dasharray="3,3" />`;
+    gridHtml += `<text x="4" y="${gy - 3}" fill="#64748b" font-size="9">${db} dBm</text>`;
+  });
+
+  const buildLine = (prop, color) => {
+    let d = '';
+    state.history.forEach((pt, idx) => {
+      const x = (idx / (state.maxHistory - 1)) * w;
+      const y = dbmToY(pt[prop]);
+      d += (idx === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)} ` : `L ${x.toFixed(1)} ${y.toFixed(1)} `);
+    });
+    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.1" />`;
+  };
+
+  svg.innerHTML = `
+    ${gridHtml}
+    ${buildLine('spsp', '#a855f7')}
+    ${buildLine('noronha', '#f59e0b')}
+    ${buildLine('trindade', '#10b981')}
+    ${buildLine('mann', '#f43f5e')}
+  `;
+}
+
+function renderSpectrumChart() {
+  const svg = document.getElementById('spectrum-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 340;
+  const h = rect.height || 125;
+
+  const bins = 80;
+  let pathD = `M 0 ${h} `;
+
+  for (let i = 0; i <= bins; i++) {
+    const normX = i / bins;
+    const x = normX * w;
+    let power = 6 + Math.random() * 5;
+
+    if (state.nodes.SPSP.active) {
+      const d1 = Math.abs(normX - 0.16);
+      if (d1 < 0.07) power += 76 * Math.exp(-(d1 * d1) / 0.0007);
+    }
+    if (state.nodes.NORONHA.active) {
+      const d2 = Math.abs(normX - 0.38);
+      if (d2 < 0.07) power += 82 * Math.exp(-(d2 * d2) / 0.0007);
+    }
+    if (state.nodes.TRINDADE.active) {
+      const d3 = Math.abs(normX - 0.62);
+      if (d3 < 0.07) power += 72 * Math.exp(-(d3 * d3) / 0.0007);
+    }
+    if (state.nodes.MANN.active) {
+      const d4 = Math.abs(normX - 0.85);
+      if (d4 < 0.07) power += 54 * Math.exp(-(d4 * d4) / 0.0007);
+    }
+
+    const y = h - Math.min(h - 6, (power / 100) * h);
+    pathD += `L ${x.toFixed(1)} ${y.toFixed(1)} `;
+  }
+  pathD += `L ${w} ${h} Z`;
+
+  svg.innerHTML = `
+    <line x1="0" y1="${h * 0.5}" x2="${w}" y2="${h * 0.5}" stroke="#163d57" stroke-dasharray="2,2" />
+    <path d="${pathD}" fill="rgba(0, 245, 212, 0.16)" stroke="#00f5d4" stroke-width="1.6" />
+    <text x="${w * 0.16}" y="12" fill="#a855f7" font-size="9" text-anchor="middle" font-weight="bold">SPSP</text>
+    <text x="${w * 0.38}" y="12" fill="#f59e0b" font-size="9" text-anchor="middle" font-weight="bold">NORONHA</text>
+    <text x="${w * 0.62}" y="12" fill="#10b981" font-size="9" text-anchor="middle" font-weight="bold">TRINDADE</text>
+    <text x="${w * 0.85}" y="12" fill="#f43f5e" font-size="9" text-anchor="middle" font-weight="bold">BASE MANN</text>
+  `;
+}
+
+// ============================================================================
+// LOOP PRINCIPAL (60 FPS)
+// ============================================================================
+let lastFrame = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (!state.paused) {
+    state.time += dt;
+    ctx.clearRect(0, 0, width, height);
+
+    const pos = getScreenPositions();
+    drawOceanAndContinents();
+    drawTriangulationMesh(pos);
+    drawNodes(pos);
+    updateAndDrawPackets(pos);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+for (let i = 0; i < 15; i++) recordTelemetrySnapshot();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

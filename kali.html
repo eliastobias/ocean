@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kali Linux 2026.4 // KALI-ROLLING SECOPS &amp; TELEMETRY HUD</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #06090f;
+    color: #d8e1e8;
+    font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Courier New', monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    user-select: none;
+  }
+
+  /* Barra superior estilo Kali XFCE / i3wm Top Panel */
+  header {
+    background: linear-gradient(90deg, #0b111c 0%, #101b2d 50%, #0b111c 100%);
+    border-bottom: 1px solid #2677e8;
+    padding: 5px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    box-shadow: 0 2px 12px rgba(38, 119, 232, 0.25);
+    z-index: 10;
+  }
+  .kali-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.82rem;
+    font-weight: bold;
+  }
+  .kali-badge {
+    background: #2677e8;
+    color: #ffffff;
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-size: 0.72rem;
+    letter-spacing: 0.8px;
+  }
+  .kali-meta {
+    color: #7aa2f7;
+    font-size: 0.74rem;
+  }
+  .controls {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  button {
+    background: #0d1626;
+    color: #7aa2f7;
+    border: 1px solid #2677e8;
+    padding: 4px 9px;
+    border-radius: 3px;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+  button:hover, button.active {
+    background: #2677e8;
+    color: #ffffff;
+  }
+  button.btn-cyan {
+    border-color: #00f0ff;
+    color: #00f0ff;
+  }
+  button.btn-cyan:hover {
+    background: #00f0ff;
+    color: #06090f;
+  }
+  button.btn-red {
+    border-color: #ff2a6d;
+    color: #ff2a6d;
+  }
+  button.btn-red:hover {
+    background: #ff2a6d;
+    color: #ffffff;
+  }
+
+  /* Grade Tiling Window Manager (6 janelas Kali) */
+  main {
+    display: grid;
+    grid-template-columns: 1.25fr 1.35fr 1.05fr;
+    grid-template-rows: 1.15fr 1fr;
+    gap: 6px;
+    padding: 6px;
+    flex: 1;
+    height: calc(100vh - 38px);
+  }
+
+  .win {
+    background: rgba(11, 16, 27, 0.94);
+    border: 1px solid #1e3557;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
+  }
+  .win:hover {
+    border-color: #2677e8;
+  }
+  .win-bar {
+    background: #10192b;
+    border-bottom: 1px solid #1e3557;
+    padding: 4px 9px;
+    font-size: 0.71rem;
+    font-weight: bold;
+    color: #a9b1d6;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .win-dots {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .w-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .win-title { color: #00f0ff; margin-left: 6px; }
+  .win-tag { color: #7aa2f7; font-size: 0.66rem; }
+
+  .win-body {
+    padding: 6px 8px;
+    flex: 1;
+    overflow: hidden;
+    font-size: 0.72rem;
+    line-height: 1.32;
+  }
+
+  /* Painel 1: htop + processos Kali */
+  .htop-bars {
+    border-bottom: 1px solid #1b2b48;
+    padding-bottom: 5px;
+    margin-bottom: 5px;
+    font-size: 0.69rem;
+    white-space: pre;
+  }
+  .proc-table {
+    font-size: 0.68rem;
+    white-space: pre;
+    color: #c0caf5;
+  }
+  .proc-hdr {
+    background: #1b3b6f;
+    color: #ffffff;
+    padding: 1px 3px;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  /* Painel 4: Packet Sniffer (tcpdump / tshark) */
+  .sniffer-stream {
+    white-space: pre;
+    font-size: 0.68rem;
+    line-height: 1.34;
+  }
+  .c-time { color: #565f89; }
+  .c-ip   { color: #7aa2f7; }
+  .c-proto{ color: #00f0ff; font-weight: bold; }
+  .c-warn { color: #ff2a6d; font-weight: bold; }
+  .c-ok   { color: #9ece6a; }
+
+  /* Painel 5: Terminal ZSH Interativo Kali (root@kali:~#) */
+  .zsh-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  #zsh-output {
+    flex: 1;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    font-size: 0.71rem;
+    color: #c0caf5;
+    padding-bottom: 4px;
+  }
+  #zsh-output::-webkit-scrollbar { width: 4px; }
+  #zsh-output::-webkit-scrollbar-thumb { background: #2677e8; }
+  .zsh-prompt {
+    display: flex;
+    align-items: center;
+    border-top: 1px solid #1b2b48;
+    padding-top: 4px;
+    font-size: 0.74rem;
+  }
+  .p-red  { color: #ff2a6d; font-weight: bold; }
+  .p-blue { color: #2677e8; font-weight: bold; }
+  #zsh-input {
+    background: transparent;
+    border: none;
+    color: #00f0ff;
+    font-family: inherit;
+    font-size: 0.74rem;
+    flex: 1;
+    outline: none;
+    margin-left: 6px;
+  }
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="kali-brand">
+    <span class="kali-badge">KALI LINUX 2026.4</span>
+    <span>root@kali-secops:~#</span>
+    <span class="kali-meta">[KERNEL 6.12.9-amd64 | ETH0: 192.168.10.42 | TUN0: 10.8.0.14 (VPN ACTIVE)]</span>
+  </div>
+  <div class="controls">
+    <button id="btn-audio">AUDIO TELEMETRY: OFF</button>
+    <button id="btn-nmap" class="btn-cyan" onclick="runNmapBurst()">NMAP -sV -O</button>
+    <button id="btn-ids" class="btn-red" onclick="triggerIdsAlert()">SIMULAR ALERTA IDS</button>
+    <button id="btn-pause">PAUSE</button>
+    <button onclick="clearZsh()">CLEAR</button>
+  </div>
+</header>
+
+<main>
+  <!-- JANELA 1: HTOP / SYSTEM MONITOR -->
+  <div class="win">
+    <div class="win-bar">
+      <div class="win-dots">
+        <span class="w-dot" style="background:#ff5f56;"></span>
+        <span class="w-dot" style="background:#ffbd2e;"></span>
+        <span class="w-dot" style="background:#27c93f;"></span>
+        <span class="win-title">htop — Process &amp; Thread Telemetry</span>
+      </div>
+      <span class="win-tag" id="htop-uptime">UP: 14d 06:42:19</span>
+    </div>
+    <div class="win-body">
+      <div class="htop-bars" id="htop-cpu"></div>
+      <div class="proc-table">
+        <span class="proc-hdr">  PID USER      PRI  NI  VIRT   RES   S CPU% MEM%   TIME+  COMMAND</span>
+        <div id="htop-procs"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JANELA 2: TOPOLOGIA DE REDE & MAPA DE NÓS GLOBAL (ESTILO TELEJORNAL) -->
+  <div class="win">
+    <div class="win-bar">
+      <div class="win-dots">
+        <span class="w-dot" style="background:#ff5f56;"></span>
+        <span class="w-dot" style="background:#ffbd2e;"></span>
+        <span class="w-dot" style="background:#27c93f;"></span>
+        <span class="win-title">NetMap 3D // Global Threat &amp; Buoy Relay Mesh</span>
+      </div>
+      <span class="win-tag" id="geo-tag">TOR EXIT: ZURICH [CH]</span>
+    </div>
+    <div class="win-body" style="padding:0;">
+      <canvas id="globeCanvas"></canvas>
+    </div>
+  </div>
+
+  <!-- JANELA 3: ANALISADOR DE ESPECTRO RF / WIFI / SDR -->
+  <div class="win">
+    <div class="win-bar">
+      <div class="win-dots">
+        <span class="w-dot" style="background:#ff5f56;"></span>
+        <span class="w-dot" style="background:#ffbd2e;"></span>
+        <span class="w-dot" style="background:#27c93f;"></span>
+        <span class="win-title">airodump-ng // RF &amp; Packet Waterfall</span>
+      </div>
+      <span class="win-tag" id="rf-rate">2.4/5GHz • 1.48 Gbps</span>
+    </div>
+    <div class="win-body" style="padding:0;">
+      <canvas id="rfCanvas"></canvas>
+    </div>
+  </div>
+
+  <!-- JANELA 4: LIVE PACKET SNIFFER (TSHARK / TCPDUMP) -->
+  <div class="win">
+    <div class="win-bar">
+      <div class="win-dots">
+        <span class="w-dot" style="background:#ff5f56;"></span>
+        <span class="w-dot" style="background:#ffbd2e;"></span>
+        <span class="w-dot" style="background:#27c93f;"></span>
+        <span class="win-title">tshark -i tun0 -Y "tcp || telemetry"</span>
+      </div>
+      <span class="win-tag" id="pkt-counter">CAP: 48,920 PKTS</span>
+    </div>
+    <div class="win-body">
+      <div class="sniffer-stream" id="sniffer-out"></div>
+    </div>
+  </div>
+
+  <!-- JANELA 5: TERMINAL ZSH INTERATIVO DO KALI LINUX -->
+  <div class="win">
+    <div class="win-bar">
+      <div class="win-dots">
+        <span class="w-dot" style="background:#ff5f56;"></span>
+        <span class="w-dot" style="background:#ffbd2e;"></span>
+        <span class="w-dot" style="background:#27c93f;"></span>
+        <span class="win-title">zsh — root@kali: ~/secops</span>
+      </div>
+      <span class="win-tag" style="color:#9ece6a;">● SHELL READY</span>
+    </div>
+    <div class="win-body zsh-wrap" onclick="document.getElementById('zsh-input').focus()">
+      <div id="zsh-output">┌──(root㉿kali)-[~/secops]
+└─# neofetch --stdout
+OS: Kali GNU/Linux Rolling x86_64 | Kernel: 6.12.9-amd64
+Shell: zsh 5.9 | Interfaces: eth0 (UP), wlan0mon (MONITOR), tun0 (VPN)
+
+┌──(root㉿kali)-[~/secops]
+└─# ./init_telemetry_hud.sh --stealth
+[+] Módulos carregados. Digite 'help' (nmap, netstat, whoami, ps, scan, clear)...
+</div>
+      <div class="zsh-prompt">
+        <span class="p-red">┌──(root㉿kali)</span><span class="p-blue">-[~]</span><span class="p-red">#</span>
+        <input type="text" id="zsh-input" autocomplete="off" spellcheck="false" placeholder="digite um comando linux...">
+      </div>
+    </div>
+  </div>
+
+  <!-- JANELA 6: TELEMETRIA DE CRIPTOGRAFIA, ENTROPIA E TRÁFEGO DE REDE -->
+  <div class="win">
+    <div class="win-bar">
+      <div class="win-dots">
+        <span class="w-dot" style="background:#ff5f56;"></span>
+        <span class="w-dot" style="background:#ffbd2e;"></span>
+        <span class="w-dot" style="background:#27c93f;"></span>
+        <span class="win-title">btop // Bandwidth &amp; Entropy Matrix</span>
+      </div>
+      <span class="win-tag" style="color:#00f0ff;">AES-256-GCM</span>
+    </div>
+    <div class="win-body" style="padding:0;">
+      <canvas id="netGraphCanvas"></canvas>
+    </div>
+  </div>
+</main>
+
+<script>
+// ============================================================================
+// SINTETIZADOR DE ÁUDIO CYBER / TELEMETRIA (WEB AUDIO API)
+// ============================================================================
+class CyberAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = false;
+  }
+  toggle() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    this.enabled = !this.enabled;
+    if (this.enabled && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+    if (this.enabled) this.ping(920, 0.07, 'sine');
+    return this.enabled;
+  }
+  ping(freq = 760, dur = 0.04, type = 'sine', vol = 0.05) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.05, now + dur);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.01);
+  }
+  alertSound() {
+    if (!this.enabled || !this.ctx) return;
+    this.ping(580, 0.09, 'sawtooth', 0.07);
+    setTimeout(() => this.ping(880, 0.12, 'sawtooth', 0.07), 100);
+  }
+}
+
+const audio = new CyberAudio();
+let paused = false;
+let simTime = 0;
+let packetCount = 48920;
+
+// ============================================================================
+// JANELA 1: HTOP SIMULATOR (CPU CORES + PROCESSOS KALI)
+// ============================================================================
+const kaliProcesses = [
+  { pid: 1337, user: 'root', cmd: '/usr/bin/tshark -i tun0 -w capture.pcap' },
+  { pid: 1402, user: 'root', cmd: 'nmap -sS -T4 -A 10.8.0.0/24' },
+  { pid: 1589, user: 'root', cmd: 'python3 ocean_buoy_relay.py --tls' },
+  { pid: 1710, user: 'root', cmd: 'openvpn --config /etc/kali/zurich.ovpn' },
+  { pid: 1844, user: 'root', cmd: 'suricata -c /etc/suricata/ids.yaml -i eth0' },
+  { pid: 1921, user: 'root', cmd: 'airodump-ng --band abg wlan0mon' },
+  { pid: 2048, user: 'root', cmd: 'tor --RunAsDaemon 1 --SocksPort 9050' },
+  { pid: 2190, user: 'root', cmd: 'sdr_demodulator --freq 433.92M' },
+  { pid: 2305, user: 'root', cmd: 'sshd: root@pts/0 [encrypted]' }
+];
+
+function makeBar(pct, width = 18) {
+  const filled = Math.round((pct / 100) * width);
+  return '[' + '|'.repeat(filled).padEnd(width, ' ') + ` ${pct.toFixed(1).padStart(4, ' ')}%]`;
+}
+
+function updateHtop() {
+  const c1 = 35 + Math.random() * 55;
+  const c2 = 25 + Math.random() * 60;
+  const c3 = 40 + Math.random() * 50;
+  const c4 = 20 + Math.random() * 55;
+  const mem = 58.4 + Math.sin(simTime) * 4.2;
+
+  document.getElementById('htop-cpu').innerHTML =
+    `<span style="color:#00f0ff;">CPU0</span> ${makeBar(c1)}   <span style="color:#00f0ff;">CPU2</span> ${makeBar(c3)}\n` +
+    `<span style="color:#00f0ff;">CPU1</span> ${makeBar(c2)}   <span style="color:#00f0ff;">CPU3</span> ${makeBar(c4)}\n` +
+    `<span style="color:#9ece6a;">MEM </span> ${makeBar(mem)}   <span style="color:#ff2a6d;">SWP </span> [||                  4.2%]`;
+
+  const lines = kaliProcesses.map(p => {
+    const cpu = (Math.random() * 18 + (p.pid === 1337 ? 14 : 1)).toFixed(1).padStart(4, ' ');
+    const m = (Math.random() * 4 + 0.8).toFixed(1).padStart(4, ' ');
+    const min = String(Math.floor(simTime / 60) + 12).padStart(2, '0');
+    const sec = (simTime % 60).toFixed(2).padStart(5, '0');
+    return `${String(p.pid).padStart(5, ' ')} ${p.user.padEnd(8, ' ')}  20   0  412M  68M R ${cpu} ${m}  ${min}:${sec} ${p.cmd}`;
+  });
+  document.getElementById('htop-procs').textContent = lines.join('\n');
+}
+
+// ============================================================================
+// JANELA 4: TSHARK PACKET SNIFFER STREAM
+// ============================================================================
+const snifferLines = [];
+const sampleHosts = [
+  ['10.8.0.14', '185.220.101.4', 'TLSv1.3', 'Application Data [Len: 1420]'],
+  ['192.168.10.42', '200.142.18.9', 'SSHv2', 'Encrypted packet (len=128)'],
+  ['10.8.0.14', '172.16.88.4', 'BUOY-RF', 'TELEMETRY SYNC [SPSP->MANN OK]'],
+  ['45.33.32.156', '10.8.0.14', 'TCP', '443 -> 51892 [ACK] Seq=4091 Win=65535'],
+  ['10.8.0.14', '9.9.9.9', 'DNS', 'Standard query AAAA relay.antarctica.int'],
+  ['185.107.56.2', '10.8.0.14', 'ICMP', 'Echo (ping) reply id=0x0622 ttl=54']
+];
+
+function pushSnifferLine(customAlert = null) {
+  const now = new Date();
+  const ts = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+  let htmlLine = '';
+
+  if (customAlert) {
+    htmlLine = `<span class="c-time">${ts}</span> <span class="c-warn">[ALERTA IDS] ${customAlert}</span>`;
+  } else {
+    const [src, dst, proto, info] = sampleHosts[Math.floor(Math.random() * sampleHosts.length)];
+    const cls = proto === 'BUOY-RF' ? 'c-ok' : 'c-proto';
+    htmlLine = `<span class="c-time">${ts}</span> <span class="c-ip">${src.padEnd(13,' ')}</span> → <span class="c-ip">${dst.padEnd(13,' ')}</span> <span class="${cls}">${proto.padEnd(7,' ')}</span> ${info}`;
+  }
+
+  snifferLines.push(htmlLine);
+  if (snifferLines.length > 16) snifferLines.shift();
+  document.getElementById('sniffer-out').innerHTML = snifferLines.join('\n');
+
+  packetCount += Math.floor(Math.random() * 14) + 3;
+  document.getElementById('pkt-counter').textContent = `CAP: ${packetCount.toLocaleString('pt-BR')} PKTS`;
+}
+
+// ============================================================================
+// JANELA 5: TERMINAL ZSH INTERATIVO DO KALI LINUX
+// ============================================================================
+const zshOut = document.getElementById('zsh-output');
+const zshInput = document.getElementById('zsh-input');
+
+function printZsh(txt) {
+  zshOut.textContent += '\n' + txt;
+  zshOut.scrollTop = zshOut.scrollHeight;
+}
+
+function clearZsh() {
+  zshOut.textContent = '';
+  audio.ping(620, 0.04);
+}
+
+function runNmapBurst() {
+  audio.ping(1040, 0.06);
+  printZsh('┌──(root㉿kali)-[~/secops]\n└─# nmap -sV -T4 10.8.0.14');
+  printZsh('Starting Nmap 7.95 ( https://nmap.org )\nPORT     STATE SERVICE    VERSION\n22/tcp   open  ssh        OpenSSH 9.8p1 Debian\n443/tcp  open  ssl/https  nginx 1.26.2\n9050/tcp open  tor-socks  Tor 0.4.8.13\nNmap done: 1 IP address (1 host up) scanned in 0.42 seconds');
+  pushSnifferLine('NMAP SYN SCAN DETECTED ON SUBNET 10.8.0.0/24');
+}
+
+function triggerIdsAlert() {
+  audio.alertSound();
+  pushSnifferLine('SURICATA: ANOMALIA DE PORTADORA DETECTADA EM TUN0!');
+  printZsh('[!] SURICATA IDS: Pacote anômalo interceptado e isolado em quarentena.');
+}
+
+zshInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const raw = zshInput.value.trim();
+    const cmd = raw.toLowerCase();
+    zshInput.value = '';
+    audio.ping(950, 0.03);
+
+    printZsh(`┌──(root㉿kali)-[~/secops]\n└─# ${raw}`);
+
+    if (cmd === 'help') {
+      printZsh('Comandos disponíveis: nmap, netstat, whoami, uname, ps, scan, clear');
+    } else if (cmd === 'whoami') {
+      printZsh('root');
+    } else if (cmd === 'uname' || cmd === 'uname -a') {
+      printZsh('Linux kali 6.12.9-amd64 #1 SMP PREEMPT_DYNAMIC Kali 6.12.9-1kali1 x86_64 GNU/Linux');
+    } else if (cmd === 'nmap') {
+      runNmapBurst();
+    } else if (cmd === 'netstat') {
+      printZsh('Proto Local Address           Foreign Address         State\ntcp   10.8.0.14:51892         185.220.101.4:443       ESTABLISHED\ntcp   192.168.10.42:22        200.142.18.9:60412      ESTABLISHED\nudp   0.0.0.0:9050            0.0.0.0:*               LISTEN');
+    } else if (cmd === 'ps') {
+      printZsh('  PID TTY          TIME CMD\n 1337 pts/0    00:01:42 tshark\n 1402 pts/0    00:00:19 nmap\n 1589 pts/0    00:03:11 ocean_buoy_relay.py');
+    } else if (cmd === 'scan') {
+      triggerIdsAlert();
+    } else if (cmd === 'clear') {
+      zshOut.textContent = '';
+    } else if (raw !== '') {
+      printZsh(`zsh: command not found: ${raw}`);
+    }
+  } else {
+    audio.ping(680 + Math.random() * 180, 0.015, 'sine', 0.02);
+  }
+});
+
+// ============================================================================
+// JANELA 2: GLOBO 3D INTERATIVO DE ROTAS E NÓS (AZUL KALI + CIANO)
+// ============================================================================
+const globeCanvas = document.getElementById('globeCanvas');
+const gCtx = globeCanvas.getContext('2d');
+
+const relayNodes = [
+  { lat: -19.9, lon: -44.2, name: 'MG-SSD', color: '#00f0ff' },
+  { lat: -3.8,  lon: -32.4, name: 'FN-PE',  color: '#00f0ff' },
+  { lat: -20.5, lon: -29.3, name: 'TRN-ES', color: '#00f0ff' },
+  { lat: -62.4, lon: -60.7, name: 'ANT-MANN', color: '#ff2a6d' },
+  { lat: 47.3,  lon: 8.5,   name: 'TOR-CH', color: '#9ece6a' },
+  { lat: 40.7,  lon: -74.0, name: 'NYC-01', color: '#7aa2f7' },
+  { lat: 35.6,  lon: 139.7, name: 'TYO-04', color: '#7aa2f7' }
+];
+
+function proj3D(latDeg, lonDeg, rotY, r, cx, cy) {
+  const lat = (latDeg * Math.PI) / 180;
+  const lon = (lonDeg * Math.PI) / 180 + rotY;
+  return {
+    x: cx + r * Math.cos(lat) * Math.sin(lon),
+    y: cy - r * Math.sin(lat),
+    z: r * Math.cos(lat) * Math.cos(lon)
+  };
+}
+
+function drawGlobe() {
+  const w = globeCanvas.width = globeCanvas.clientWidth;
+  const h = globeCanvas.height = globeCanvas.clientHeight;
+  gCtx.clearRect(0, 0, w, h);
+
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+  const r = Math.min(w, h) * 0.40;
+  const rotY = simTime * 0.5;
+
+  // Brilho radial de fundo
+  const bg = gCtx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.25);
+  bg.addColorStop(0, 'rgba(38, 119, 232, 0.16)');
+  bg.addColorStop(1, 'rgba(6, 9, 15, 0)');
+  gCtx.fillStyle = bg;
+  gCtx.fillRect(0, 0, w, h);
+
+  // Anéis externos de radar
+  gCtx.strokeStyle = 'rgba(0, 240, 255, 0.25)';
+  gCtx.lineWidth = 1;
+  gCtx.beginPath();
+  gCtx.arc(cx, cy, r + 10, 0, Math.PI * 2);
+  gCtx.stroke();
+
+  // Paralelos e Meridianos
+  for (let lat = -60; lat <= 60; lat += 30) {
+    gCtx.beginPath();
+    for (let lon = -180; lon <= 180; lon += 10) {
+      const p = proj3D(lat, lon, rotY, r, cx, cy);
+      if (lon === -180) gCtx.moveTo(p.x, p.y);
+      else gCtx.lineTo(p.x, p.y);
+    }
+    gCtx.strokeStyle = lat === 0 ? 'rgba(0, 240, 255, 0.45)' : 'rgba(38, 119, 232, 0.22)';
+    gCtx.stroke();
+  }
+  for (let lon = 0; lon < 180; lon += 30) {
+    gCtx.beginPath();
+    for (let lat = -90; lat <= 90; lat += 10) {
+      const p = proj3D(lat, lon, rotY, r, cx, cy);
+      if (lat === -90) gCtx.moveTo(p.x, p.y);
+      else gCtx.lineTo(p.x, p.y);
+    }
+    gCtx.strokeStyle = 'rgba(38, 119, 232, 0.22)';
+    gCtx.stroke();
+  }
+
+  const pts = relayNodes.map(n => ({ ...n, ...proj3D(n.lat, n.lon, rotY, r, cx, cy) }));
+
+  // Conexões entre os nós
+  gCtx.strokeStyle = 'rgba(0, 240, 255, 0.55)';
+  gCtx.lineWidth = 1.2;
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (pts[i].z > -r * 0.25 && pts[i + 1].z > -r * 0.25) {
+      gCtx.beginPath();
+      gCtx.moveTo(pts[i].x, pts[i].y);
+      gCtx.lineTo(pts[i + 1].x, pts[i + 1].y);
+      gCtx.stroke();
+    }
+  }
+
+  pts.forEach(p => {
+    if (p.z > 0) {
+      gCtx.fillStyle = p.color;
+      gCtx.beginPath();
+      gCtx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      gCtx.fill();
+
+      gCtx.font = 'bold 10px monospace';
+      gCtx.fillStyle = '#e0f2fe';
+      gCtx.fillText(p.name, p.x + 7, p.y + 3);
+    }
+  });
+}
+
+// ============================================================================
+// JANELA 3: ANALISADOR DE ESPECTRO RF / AIRODUMP-NG
+// ============================================================================
+const rfCanvas = document.getElementById('rfCanvas');
+const rCtx = rfCanvas.getContext('2d');
+
+function drawRfSpectrum() {
+  const w = rfCanvas.width = rfCanvas.clientWidth;
+  const h = rfCanvas.height = rfCanvas.clientHeight;
+  rCtx.clearRect(0, 0, w, h);
+
+  // Grade
+  rCtx.strokeStyle = 'rgba(38, 119, 232, 0.14)';
+  for (let y = 20; y < h; y += 24) {
+    rCtx.beginPath(); rCtx.moveTo(0, y); rCtx.lineTo(w, y); rCtx.stroke();
+  }
+
+  // Curva FFT em Ciano Neon
+  const bins = 70;
+  rCtx.beginPath();
+  rCtx.moveTo(0, h);
+  for (let i = 0; i <= bins; i++) {
+    const nx = i / bins;
+    const x = nx * w;
+    let amp = 12 + Math.random() * 10;
+
+    // Picos de canais ativos
+    [0.2, 0.5, 0.8].forEach((peak, idx) => {
+      const d = Math.abs(nx - peak);
+      if (d < 0.09) {
+        amp += (65 + Math.sin(simTime * 4 + idx) * 18) * Math.exp(-(d * d) / 0.0012);
+      }
+    });
+
+    const y = h - Math.min(h - 12, (amp / 105) * h);
+    rCtx.lineTo(x, y);
+  }
+  rCtx.lineTo(w, h);
+  rCtx.closePath();
+
+  const grad = rCtx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, 'rgba(0, 240, 255, 0.42)');
+  grad.addColorStop(1, 'rgba(38, 119, 232, 0.04)');
+  rCtx.fillStyle = grad;
+  rCtx.fill();
+
+  rCtx.strokeStyle = '#00f0ff';
+  rCtx.lineWidth = 1.6;
+  rCtx.stroke();
+
+  rCtx.font = 'bold 9.5px monospace';
+  rCtx.fillStyle = '#7aa2f7';
+  rCtx.fillText('CH 01 (2.412GHz)', w * 0.2 - 36, 14);
+  rCtx.fillText('CH 06 (2.437GHz)', w * 0.5 - 36, 14);
+  rCtx.fillText('CH 36 (5.180GHz)', w * 0.8 - 36, 14);
+}
+
+// ============================================================================
+// JANELA 6: BTOP BANDWIDTH & ENTROPY MATRIX
+// ============================================================================
+const netCanvas = document.getElementById('netGraphCanvas');
+const nCtx = netCanvas.getContext('2d');
+
+const rxHistory = Array.from({ length: 45 }, () => 30 + Math.random() * 40);
+const txHistory = Array.from({ length: 45 }, () => 20 + Math.random() * 35);
+
+function drawNetMatrix() {
+  const w = netCanvas.width = netCanvas.clientWidth;
+  const h = netCanvas.height = netCanvas.clientHeight;
+  nCtx.clearRect(0, 0, w, h);
+
+  rxHistory.push(35 + Math.sin(simTime * 3) * 20 + Math.random() * 25);
+  rxHistory.shift();
+  txHistory.push(25 + Math.cos(simTime * 2.5) * 15 + Math.random() * 20);
+  txHistory.shift();
+
+  const graphH = h * 0.58;
+
+  // Linha RX (Download - Ciano)
+  nCtx.strokeStyle = '#00f0ff';
+  nCtx.lineWidth = 1.8;
+  nCtx.beginPath();
+  rxHistory.forEach((v, i) => {
+    const x = (i / (rxHistory.length - 1)) * w;
+    const y = graphH - (v / 100) * (graphH - 18);
+    if (i === 0) nCtx.moveTo(x, y);
+    else nCtx.lineTo(x, y);
+  });
+  nCtx.stroke();
+
+  // Linha TX (Upload - Magenta Kali)
+  nCtx.strokeStyle = '#ff2a6d';
+  nCtx.lineWidth = 1.6;
+  nCtx.beginPath();
+  txHistory.forEach((v, i) => {
+    const x = (i / (txHistory.length - 1)) * w;
+    const y = graphH - (v / 100) * (graphH - 18);
+    if (i === 0) nCtx.moveTo(x, y);
+    else nCtx.lineTo(x, y);
+  });
+  nCtx.stroke();
+
+  nCtx.font = 'bold 10px monospace';
+  nCtx.fillStyle = '#00f0ff';
+  nCtx.fillText(`RX: ${(rxHistory[rxHistory.length - 1] * 12.4).toFixed(1)} Mbps`, 10, 14);
+  nCtx.fillStyle = '#ff2a6d';
+  nCtx.fillText(`TX: ${(txHistory[txHistory.length - 1] * 8.2).toFixed(1)} Mbps`, 135, 14);
+
+  // Matriz inferior de blocos de entropia criptográfica
+  const cols = 24, rows = 4;
+  const cellW = (w - 20) / cols;
+  const cellH = (h - graphH - 14) / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const active = Math.random() > 0.35;
+      nCtx.fillStyle = active
+        ? (Math.random() > 0.85 ? '#ff2a6d' : 'rgba(38, 119, 232, 0.65)')
+        : 'rgba(16, 25, 43, 0.8)';
+      nCtx.fillRect(10 + c * cellW, graphH + 6 + r * cellH, cellW - 2, cellH - 2);
+    }
+  }
+}
+
+// ============================================================================
+// CONTROLES E LOOP PRINCIPAL
+// ============================================================================
+document.getElementById('btn-audio').addEventListener('click', (e) => {
+  const on = audio.toggle();
+  e.target.textContent = on ? 'AUDIO TELEMETRY: ON' : 'AUDIO TELEMETRY: OFF';
+  e.target.classList.toggle('active', on);
+});
+
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  paused = !paused;
+  e.target.textContent = paused ? 'RESUME' : 'PAUSE';
+});
+
+let lastFrame = performance.now();
+let tickAcc = 0;
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (!paused) {
+    simTime += dt;
+    tickAcc += dt;
+
+    drawGlobe();
+    drawRfSpectrum();
+
+    if (tickAcc >= 0.18) {
+      tickAcc = 0;
+      updateHtop();
+      pushSnifferLine();
+      drawNetMatrix();
+
+      if (Math.random() > 0.78) {
+        audio.ping(720 + Math.random() * 400, 0.025, 'sine', 0.02);
+      }
+    }
+  }
+
+  requestAnimationFrame(loop);
+}
+
+for (let i = 0; i < 14; i++) pushSnifferLine();
+updateHtop();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

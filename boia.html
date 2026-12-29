@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HydroScan Pro // Triangulação e Telemetria de Boias (PROANTAR / INACH)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #040d14;
+    color: #c8e6f5;
+    font-family: 'Segoe UI', Consolas, Monaco, monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    background: linear-gradient(90deg, #071926 0%, #0d2b40 100%);
+    border-bottom: 1px solid #1c4e6e;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .title-area h1 {
+    font-size: 1.05rem;
+    letter-spacing: 1px;
+    color: #38bdf8;
+    text-transform: uppercase;
+  }
+  .title-area p {
+    font-size: 0.74rem;
+    color: #7dd3fc;
+    opacity: 0.85;
+  }
+  .controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.7rem;
+    color: #94a3b8;
+    margin-right: 6px;
+  }
+  .control-group label {
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .control-group span {
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  input[type="range"] {
+    accent-color: #00f5d4;
+    width: 105px;
+    cursor: pointer;
+  }
+  button {
+    background: #0f3a54;
+    color: #c8e6f5;
+    border: 1px solid #1c4e6e;
+    padding: 6px 11px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: bold;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  button:hover {
+    filter: brightness(1.2);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .btn-boia-a.active { background: rgba(245, 158, 11, 0.22); border-color: #f59e0b; color: #fbbf24; }
+  .btn-boia-b.active { background: rgba(16, 185, 129, 0.22); border-color: #10b981; color: #34d399; }
+  .btn-boia-c.active { background: rgba(244, 63, 94, 0.22); border-color: #f43f5e; color: #fb7185; }
+  .btn-boia-a:not(.active), .btn-boia-b:not(.active), .btn-boia-c:not(.active) {
+    opacity: 0.45;
+    background: #07131c;
+  }
+
+  #btn-audio { border-color: #00f5d4; color: #00f5d4; }
+  #btn-audio.active { background: #00f5d4; color: #040d14; }
+  #btn-pause { border-color: #38bdf8; color: #38bdf8; }
+  .btn-csv { background: #064e3b; color: #34d399; border-color: #34d399; }
+  .btn-csv:hover { background: #34d399; color: #040d14; }
+
+  main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - 58px);
+  }
+  #map-container {
+    flex: 2;
+    position: relative;
+    border-right: 1px solid #1c4e6e;
+    background: #02080d;
+  }
+  #telemetry-panel {
+    flex: 1;
+    min-width: 350px;
+    max-width: 450px;
+    background: #06131d;
+    display: flex;
+    flex-direction: column;
+    padding: 14px;
+    gap: 12px;
+    overflow-y: auto;
+  }
+  .hud-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .hud-card {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 6px;
+    padding: 9px 10px;
+  }
+  .hud-card .label {
+    font-size: 0.68rem;
+    color: #7dd3fc;
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+  }
+  .hud-card .value {
+    font-size: 1.25rem;
+    font-weight: bold;
+    margin-top: 3px;
+  }
+  .hud-card .sub {
+    font-size: 0.66rem;
+    color: #64748b;
+    margin-top: 2px;
+  }
+  .chart-box {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 6px;
+    padding: 10px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 205px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 0.75rem;
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .overlay-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(4, 13, 20, 0.85);
+    border: 1px solid #1c4e6e;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 0.73rem;
+    pointer-events: none;
+    line-height: 1.45;
+  }
+  .legend-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 4px;
+    font-size: 0.7rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>HydroScan Pro // Rede de Triangulação & Telemetria Oceânica</h1>
+    <p>Monitoramento Bilateral PROANTAR / INACH — Bases Guarapari, Contagem, Areado & Punta Arenas</p>
+  </div>
+  <div class="controls">
+    <div class="control-group">
+      <label>Taxa Transmissão <span id="val-rate">2.0 Hz</span></label>
+      <input type="range" id="ctrl-rate" min="0.5" max="6" step="0.5" value="2">
+    </div>
+
+    <button id="toggle-a" class="btn-boia-a active" onclick="toggleBuoy('A')">
+      <span class="dot" style="background:#f59e0b;"></span> Boia A (1.725 km)
+    </button>
+    <button id="toggle-b" class="btn-boia-b active" onclick="toggleBuoy('B')">
+      <span class="dot" style="background:#10b981;"></span> Boia B (1.725 km)
+    </button>
+    <button id="toggle-c" class="btn-boia-c active" onclick="toggleBuoy('C')">
+      <span class="dot" style="background:#f43f5e;"></span> Boia C (3.450 km)
+    </button>
+
+    <button id="btn-audio">Áudio RF: OFF</button>
+    <button id="btn-pause">Pausar</button>
+    <button id="btn-csv" class="btn-csv">Exportar CSV (0)</button>
+  </div>
+</header>
+
+<main>
+  <div id="map-container">
+    <div class="overlay-badge">
+      <div><strong>GEOMETRIA:</strong> Triangulação Isósceles Atlântico Sul</div>
+      <div><strong>EIXO LADO A (Punta Arenas → Boia C):</strong> 1.725 km + 1.725 km = 3.450 km</div>
+      <div><strong>EIXO LADO B (Guarapari → Boia C):</strong> 1.725 km + 1.725 km = 3.450 km</div>
+      <div class="legend-row">
+        <span style="color:#38bdf8;">■ Bases Terrestres (4)</span>
+        <span style="color:#f59e0b;">● Boia A</span>
+        <span style="color:#10b981;">● Boia B</span>
+        <span style="color:#f43f5e;">● Boia C</span>
+      </div>
+    </div>
+    <canvas id="radarCanvas"></canvas>
+  </div>
+
+  <div id="telemetry-panel">
+    <div class="hud-grid">
+      <div class="hud-card" style="border-left: 3px solid #f59e0b;">
+        <div class="label"><span>Boia A (Lado A)</span><span id="status-a" style="color:#fbbf24;">ONLINE</span></div>
+        <div class="value" id="hud-sig-a" style="color:#f59e0b;">-64.2 dBm</div>
+        <div class="sub">Dist: 1.725 km | Freq: 433.5 MHz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #10b981;">
+        <div class="label"><span>Boia B (Lado B)</span><span id="status-b" style="color:#34d399;">ONLINE</span></div>
+        <div class="value" id="hud-sig-b" style="color:#10b981;">-63.8 dBm</div>
+        <div class="sub">Dist: 1.725 km | Freq: 528.0 MHz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #f43f5e;">
+        <div class="label"><span>Boia C (Vértice)</span><span id="status-c" style="color:#fb7185;">ONLINE</span></div>
+        <div class="value" id="hud-sig-c" style="color:#f43f5e;">-78.5 dBm</div>
+        <div class="sub">Dist: 3.450 km | Freq: 660.0 MHz</div>
+      </div>
+      <div class="hud-card" style="border-left: 3px solid #38bdf8;">
+        <div class="label"><span>Precisão Triangulação</span><span style="color:#00f5d4;">SSD ATIVO</span></div>
+        <div class="value" id="hud-tri" style="color:#00f5d4;">100% (3/3)</div>
+        <div class="sub" id="hud-tri-sub">Fechamento Geodésico: Ótimo</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-header">
+        <span>INTENSIDADE DO SINAL DAS BOIAS (RSSI / dBm)</span>
+        <span style="color:#7dd3fc;">TEMPO REAL</span>
+      </div>
+      <svg id="signal-chart"></svg>
+    </div>
+
+    <div class="chart-box" style="min-height: 175px; flex: 0.8;">
+      <div class="chart-header">
+        <span>ESPECTRO DE TELEMETRIA MULTICANAL (FFT)</span>
+        <span style="color:#00f5d4;">A / B / C</span>
+      </div>
+      <svg id="spectrum-chart"></svg>
+    </div>
+  </div>
+</main>
+
+<script>
+// ============================================================================
+// SINTETIZADOR DE ÁUDIO WEB (TOM HARMÔNICO ÚNICO POR BOIA)
+// ============================================================================
+class TelemetryAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = false;
+  }
+  toggle() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    this.enabled = !this.enabled;
+    if (this.enabled && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+    return this.enabled;
+  }
+  playBuoyBeep(buoyKey) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    const freqs = {
+      A: 523.25, // Dó 5 (Boia A - Laranja)
+      B: 659.25, // Mi 5 (Boia B - Verde)
+      C: 783.99  // Sol 5 (Boia C - Vermelho/Coral)
+    };
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = buoyKey === 'C' ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(freqs[buoyKey], now);
+    osc.frequency.exponentialRampToValueAtTime(freqs[buoyKey] * 1.03, now + 0.09);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.11, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+}
+
+// ============================================================================
+// ESTADO GLOBAL E CONFIGURAÇÕES DAS BOIAS E ESTAÇÕES
+// ============================================================================
+const canvas = document.getElementById('radarCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('map-container');
+const audio = new TelemetryAudio();
+
+let width = 900, height = 650;
+function resize() {
+  width = container.clientWidth;
+  height = container.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const state = {
+  time: 0,
+  txRate: 2.0,
+  paused: false,
+  lastTxTime: 0,
+  txStep: 0,
+  packets: [],
+  history: [],
+  maxHistory: 90,
+  csvLogs: [],
+  buoys: {
+    A: {
+      id: 'A',
+      name: 'Boia A',
+      side: 'Lado A',
+      distKm: 1725,
+      active: true,
+      color: '#f59e0b',
+      rgb: '245, 158, 11',
+      signalDbm: -64.0,
+      phase: 0.0
+    },
+    B: {
+      id: 'B',
+      name: 'Boia B',
+      side: 'Lado B',
+      distKm: 1725,
+      active: true,
+      color: '#10b981',
+      rgb: '16, 185, 129',
+      signalDbm: -63.5,
+      phase: 2.1
+    },
+    C: {
+      id: 'C',
+      name: 'Boia C',
+      side: 'Vértice Oceânico',
+      distKm: 3450,
+      active: true,
+      color: '#f43f5e',
+      rgb: '244, 63, 94',
+      signalDbm: -78.0,
+      phase: 4.2
+    }
+  }
+};
+
+function getNodes() {
+  const guarapari = { x: width * 0.28, y: height * 0.20, label: 'Guarapari ES', sub: 'Base Litoral / Lado B', isReceiver: true };
+  const contagem  = { x: width * 0.24, y: height * 0.42, label: 'Contagem MG', sub: 'Centro SSD / Recepção', isReceiver: true };
+  const areado    = { x: width * 0.21, y: height * 0.57, label: 'Areado MG', sub: 'Base Analítica', isReceiver: false };
+  const punta     = { x: width * 0.14, y: height * 0.84, label: 'Punta Arenas Chile', sub: 'Base Austral / Lado A', isReceiver: true };
+
+  const boiaC = { x: width * 0.86, y: height * 0.52 };
+
+  const boiaB = {
+    x: (guarapari.x + boiaC.x) * 0.5,
+    y: (guarapari.y + boiaC.y) * 0.5
+  };
+
+  const boiaA = {
+    x: (punta.x + boiaC.x) * 0.5,
+    y: (punta.y + boiaC.y) * 0.5
+  };
+
+  return {
+    bases: [guarapari, contagem, areado, punta],
+    guarapari, contagem, areado, punta,
+    A: boiaA,
+    B: boiaB,
+    C: boiaC
+  };
+}
+
+// ============================================================================
+// CONTROLES INTERATIVOS (LIGAR/DESLIGAR BOIAS, ÁUDIO, PAUSA, CSV)
+// ============================================================================
+function toggleBuoy(key) {
+  const b = state.buoys[key];
+  b.active = !b.active;
+
+  const btn = document.getElementById('toggle-' + key.toLowerCase());
+  btn.classList.toggle('active', b.active);
+
+  const statusEl = document.getElementById('status-' + key.toLowerCase());
+  statusEl.textContent = b.active ? 'ONLINE' : 'OFFLINE';
+  statusEl.style.color = b.active ? b.color : '#64748b';
+
+  if (b.active) {
+    audio.playBuoyBeep(key);
+  }
+}
+
+document.getElementById('ctrl-rate').addEventListener('input', (e) => {
+  state.txRate = parseFloat(e.target.value);
+  document.getElementById('val-rate').textContent = state.txRate.toFixed(1) + ' Hz';
+});
+
+document.getElementById('btn-audio').addEventListener('click', (e) => {
+  const on = audio.toggle();
+  e.target.textContent = on ? 'Áudio RF: ON' : 'Áudio RF: OFF';
+  e.target.classList.toggle('active', on);
+});
+
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  state.paused = !state.paused;
+  e.target.textContent = state.paused ? 'Continuar' : 'Pausar';
+});
+
+document.getElementById('btn-csv').addEventListener('click', () => {
+  if (state.csvLogs.length === 0) return;
+  const headers = ['ID', 'Timestamp_ISO', 'Tempo_s', 'Boia_A_Status', 'Boia_A_dBm', 'Boia_B_Status', 'Boia_B_dBm', 'Boia_C_Status', 'Boia_C_dBm', 'Boias_Ativas'];
+  const rows = [headers.join(',')];
+  state.csvLogs.forEach(r => {
+    rows.push([r.id, r.ts, r.t, r.stA, r.dbA, r.stB, r.dbB, r.stC, r.dbC, r.activeCount].join(','));
+  });
+  const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `telemetria_triangulacao_boias_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+// ============================================================================
+// RENDERIZAÇÃO DO MAPA ESQUEMÁTICO E TRIANGULAÇÃO NO CANVAS
+// ============================================================================
+function drawBackgroundGrid() {
+  const grad = ctx.createRadialGradient(width * 0.65, height * 0.5, 40, width * 0.5, height * 0.5, width * 0.8);
+  grad.addColorStop(0, '#072236');
+  grad.addColorStop(0.6, '#04131f');
+  grad.addColorStop(1, '#02080d');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+  ctx.lineWidth = 1;
+  const step = 50;
+  for (let x = 0; x < width; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < height; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = 'rgba(15, 41, 61, 0.45)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(width * 0.34, 0);
+  ctx.quadraticCurveTo(width * 0.31, height * 0.25, width * 0.26, height * 0.48);
+  ctx.quadraticCurveTo(width * 0.21, height * 0.72, width * 0.13, height * 0.92);
+  ctx.lineTo(width * 0.16, height);
+  ctx.lineTo(0, height);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawTriangulationGeometry(nodes) {
+  const { guarapari, contagem, areado, punta, A, B, C } = nodes;
+  const activeCount = [state.buoys.A.active, state.buoys.B.active, state.buoys.C.active].filter(Boolean).length;
+
+  if (activeCount === 3) {
+    const triGrad = ctx.createLinearGradient(guarapari.x, guarapari.y, C.x, C.y);
+    triGrad.addColorStop(0, 'rgba(0, 245, 212, 0.04)');
+    triGrad.addColorStop(1, 'rgba(244, 63, 94, 0.09)');
+    ctx.fillStyle = triGrad;
+    ctx.beginPath();
+    ctx.moveTo(guarapari.x, guarapari.y);
+    ctx.lineTo(C.x, C.y);
+    ctx.lineTo(punta.x, punta.y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Eixo Superior: Guarapari ES -> Boia B -> Boia C (Lado B: 1.725 km + 1.725 km)
+  ctx.save();
+  ctx.lineWidth = state.buoys.B.active ? 2.5 : 1;
+  ctx.setLineDash(state.buoys.B.active ? [] : [5, 5]);
+  ctx.strokeStyle = state.buoys.B.active ? 'rgba(16, 185, 129, 0.65)' : 'rgba(100, 116, 139, 0.25)';
+  ctx.beginPath();
+  ctx.moveTo(guarapari.x, guarapari.y);
+  ctx.lineTo(C.x, C.y);
+  ctx.stroke();
+  ctx.restore();
+
+  // Eixo Inferior: Punta Arenas Chile -> Boia A -> Boia C (Lado A: 1.725 km + 1.725 km)
+  ctx.save();
+  ctx.lineWidth = state.buoys.A.active ? 2.5 : 1;
+  ctx.setLineDash(state.buoys.A.active ? [] : [5, 5]);
+  ctx.strokeStyle = state.buoys.A.active ? 'rgba(245, 158, 11, 0.65)' : 'rgba(100, 116, 139, 0.25)';
+  ctx.beginPath();
+  ctx.moveTo(punta.x, punta.y);
+  ctx.lineTo(C.x, C.y);
+  ctx.stroke();
+  ctx.restore();
+
+  // Linhas de enlace direcional com Contagem MG e Areado MG
+  const linkTargets = [
+    { from: contagem, to: B, buoy: state.buoys.B },
+    { from: contagem, to: C, buoy: state.buoys.C },
+    { from: areado,   to: A, buoy: state.buoys.A },
+    { from: areado,   to: C, buoy: state.buoys.C }
+  ];
+
+  linkTargets.forEach(link => {
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = link.buoy.active ? `rgba(${link.buoy.rgb}, 0.35)` : 'rgba(100, 116, 139, 0.12)';
+    ctx.beginPath();
+    ctx.moveTo(link.from.x, link.from.y);
+    ctx.lineTo(link.to.x, link.to.y);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Linha interna de triangulação entre Boia A e Boia B
+  if (state.buoys.A.active && state.buoys.B.active) {
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = 'rgba(0, 245, 212, 0.35)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(B.x, B.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.font = 'bold 11px monospace';
+  ctx.fillStyle = '#34d399';
+  ctx.fillText('Lado B • 1.725 km', (guarapari.x + B.x) * 0.5 - 20, (guarapari.y + B.y) * 0.5 - 12);
+
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillText('Lado A • 1.725 km', (punta.x + A.x) * 0.5 - 20, (punta.y + A.y) * 0.5 + 20);
+}
+
+function drawLandBases(nodes) {
+  nodes.bases.forEach(base => {
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.beginPath();
+    ctx.arc(base.x, base.y, 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(base.x, base.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    if (base.isReceiver) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(base.x, base.y, 17, -Math.PI * 0.35, Math.PI * 0.35);
+      ctx.stroke();
+    }
+
+    ctx.font = 'bold 12px Segoe UI, sans-serif';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(base.label, base.x + 15, base.y - 2);
+
+    ctx.font = '10px monospace';
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillText(base.sub, base.x + 15, base.y + 11);
+  });
+}
+
+function drawBuoys(nodes) {
+  ['A', 'B', 'C'].forEach(key => {
+    const b = state.buoys[key];
+    const pos = nodes[key];
+
+    if (b.active) {
+      const waveRadius = 12 + ((state.time * 28 + b.phase * 10) % 34);
+      const waveAlpha = Math.max(0, 1 - (waveRadius - 12) / 34);
+      ctx.strokeStyle = `rgba(${b.rgb}, ${waveAlpha * 0.7})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, waveRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(${b.rgb}, 0.25)`;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = b.active ? b.color : '#334155';
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = b.active ? '#ffffff' : '#64748b';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.font = 'bold 12px monospace';
+    ctx.fillStyle = b.active ? b.color : '#64748b';
+    const labelOffsetX = key === 'C' ? -55 : 14;
+    const labelOffsetY = key === 'C' ? -18 : -6;
+    ctx.fillText(`${b.name} (${b.distKm.toLocaleString('pt-BR')} km)`, pos.x + labelOffsetX, pos.y + labelOffsetY);
+
+    ctx.font = '10px monospace';
+    ctx.fillStyle = b.active ? '#c8e6f5' : '#475569';
+    const sigText = b.active ? `Sinal: ${b.signalDbm.toFixed(1)} dBm` : 'DESLIGADA';
+    ctx.fillText(sigText, pos.x + labelOffsetX, pos.y + labelOffsetY + 13);
+  });
+}
+
+function updateAndDrawPackets(nodes) {
+  const interval = 1 / state.txRate;
+  if (state.time - state.lastTxTime >= interval) {
+    state.lastTxTime = state.time;
+    const keys = ['A', 'B', 'C'];
+    const currentKey = keys[state.txStep % 3];
+    state.txStep++;
+
+    const buoy = state.buoys[currentKey];
+    if (buoy.active) {
+      audio.playBuoyBeep(currentKey);
+      const start = nodes[currentKey];
+
+      const targets = [nodes.contagem];
+      if (currentKey === 'A') targets.push(nodes.punta);
+      if (currentKey === 'B') targets.push(nodes.guarapari);
+      if (currentKey === 'C') {
+        targets.push(nodes.guarapari);
+        targets.push(nodes.punta);
+      }
+
+      targets.forEach(dest => {
+        state.packets.push({
+          x: start.x,
+          y: start.y,
+          tx: dest.x,
+          ty: dest.y,
+          progress: 0,
+          speed: 0.95,
+          color: buoy.color,
+          rgb: buoy.rgb
+        });
+      });
+    }
+
+    recordTelemetrySnapshot();
+  }
+
+  for (let i = state.packets.length - 1; i >= 0; i--) {
+    const p = state.packets[i];
+    p.progress += p.speed * 0.022;
+
+    const curX = p.x + (p.tx - p.x) * p.progress;
+    const curY = p.y + (p.ty - p.y) * p.progress;
+
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(curX, curY, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = `rgba(${p.rgb}, 0.5)`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const tailP = Math.max(0, p.progress - 0.12);
+    ctx.moveTo(p.x + (p.tx - p.x) * tailP, p.y + (p.ty - p.y) * tailP);
+    ctx.lineTo(curX, curY);
+    ctx.stroke();
+
+    if (p.progress >= 1) {
+      state.packets.splice(i, 1);
+    }
+  }
+}
+
+// ============================================================================
+// TELEMETRIA E GRÁFICOS SVG (HISTÓRICO DE SINAL & ESPECTRO FFT)
+// ============================================================================
+function recordTelemetrySnapshot() {
+  const calcSignal = (baseDbm, active, phase) => {
+    if (!active) return -120;
+    const wave = Math.sin(state.time * 1.8 + phase) * 2.4 + (Math.random() - 0.5) * 1.6;
+    return baseDbm + wave;
+  };
+
+  state.buoys.A.signalDbm = calcSignal(-64.0, state.buoys.A.active, 0);
+  state.buoys.B.signalDbm = calcSignal(-63.5, state.buoys.B.active, 2.1);
+  state.buoys.C.signalDbm = calcSignal(-78.5, state.buoys.C.active, 4.2);
+
+  state.history.push({
+    a: state.buoys.A.signalDbm,
+    b: state.buoys.B.signalDbm,
+    c: state.buoys.C.signalDbm
+  });
+  if (state.history.length > state.maxHistory) {
+    state.history.shift();
+  }
+
+  const activeCount = [state.buoys.A.active, state.buoys.B.active, state.buoys.C.active].filter(Boolean).length;
+  state.csvLogs.push({
+    id: state.csvLogs.length + 1,
+    ts: new Date().toISOString(),
+    t: state.time.toFixed(2),
+    stA: state.buoys.A.active ? 'ON' : 'OFF',
+    dbA: state.buoys.A.active ? state.buoys.A.signalDbm.toFixed(2) : 'N/A',
+    stB: state.buoys.B.active ? 'ON' : 'OFF',
+    dbB: state.buoys.B.active ? state.buoys.B.signalDbm.toFixed(2) : 'N/A',
+    stC: state.buoys.C.active ? 'ON' : 'OFF',
+    dbC: state.buoys.C.active ? state.buoys.C.signalDbm.toFixed(2) : 'N/A',
+    activeCount
+  });
+  document.getElementById('btn-csv').textContent = `Exportar CSV (${state.csvLogs.length})`;
+
+  updateHUD(activeCount);
+  renderSignalChart();
+  renderSpectrumChart();
+}
+
+function updateHUD(activeCount) {
+  ['A', 'B', 'C'].forEach(key => {
+    const b = state.buoys[key];
+    const el = document.getElementById('hud-sig-' + key.toLowerCase());
+    el.textContent = b.active ? `${b.signalDbm.toFixed(1)} dBm` : 'SEM SINAL';
+    el.style.color = b.active ? b.color : '#475569';
+  });
+
+  const triEl = document.getElementById('hud-tri');
+  const triSub = document.getElementById('hud-tri-sub');
+  if (activeCount === 3) {
+    triEl.textContent = '100% (3/3)';
+    triEl.style.color = '#00f5d4';
+    triSub.textContent = 'Fechamento Geodésico: Ótimo';
+  } else if (activeCount === 2) {
+    triEl.textContent = '66% (2/3)';
+    triEl.style.color = '#fbbf24';
+    triSub.textContent = 'Alerta: Triangulação Parcial (2 eixos)';
+  } else if (activeCount === 1) {
+    triEl.textContent = '33% (1/3)';
+    triEl.style.color = '#fb7185';
+    triSub.textContent = 'Aviso: Apenas Distância Radial';
+  } else {
+    triEl.textContent = '0% (0/3)';
+    triEl.style.color = '#64748b';
+    triSub.textContent = 'Todas as boias desligadas';
+  }
+}
+
+function renderSignalChart() {
+  const svg = document.getElementById('signal-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 330;
+  const h = rect.height || 170;
+
+  if (state.history.length < 2) return;
+
+  const dbmToY = (dbm) => {
+    const clamped = Math.max(-120, Math.min(-45, dbm));
+    return ((clamped - (-45)) / (-120 - (-45))) * h;
+  };
+
+  let gridHtml = '';
+  [-50, -70, -90, -110].forEach(db => {
+    const gy = dbmToY(db);
+    gridHtml += `<line x1="0" y1="${gy}" x2="${w}" y2="${gy}" stroke="#163d57" stroke-dasharray="3,3" />`;
+    gridHtml += `<text x="4" y="${gy - 3}" fill="#64748b" font-size="9">${db} dBm</text>`;
+  });
+
+  const buildLine = (prop, color) => {
+    let d = '';
+    state.history.forEach((pt, idx) => {
+      const x = (idx / (state.maxHistory - 1)) * w;
+      const y = dbmToY(pt[prop]);
+      d += (idx === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)} ` : `L ${x.toFixed(1)} ${y.toFixed(1)} `);
+    });
+    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.2" />`;
+  };
+
+  svg.innerHTML = `${gridHtml}${buildLine('a', '#f59e0b')}${buildLine('b', '#10b981')}${buildLine('c', '#f43f5e')}`;
+}
+
+function renderSpectrumChart() {
+  const svg = document.getElementById('spectrum-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 330;
+  const h = rect.height || 130;
+
+  const bins = 75;
+  let pathD = `M 0 ${h} `;
+
+  for (let i = 0; i <= bins; i++) {
+    const normX = i / bins;
+    const x = normX * w;
+    let power = 6 + Math.random() * 5;
+
+    if (state.buoys.A.active) {
+      const dA = Math.abs(normX - 0.25);
+      if (dA < 0.08) power += 78 * Math.exp(-(dA * dA) / 0.0009);
+    }
+    if (state.buoys.B.active) {
+      const dB = Math.abs(normX - 0.52);
+      if (dB < 0.08) power += 80 * Math.exp(-(dB * dB) / 0.0009);
+    }
+    if (state.buoys.C.active) {
+      const dC = Math.abs(normX - 0.80);
+      if (dC < 0.08) power += 56 * Math.exp(-(dC * dC) / 0.0009);
+    }
+
+    const y = h - Math.min(h - 6, (power / 100) * h);
+    pathD += `L ${x.toFixed(1)} ${y.toFixed(1)} `;
+  }
+  pathD += `L ${w} ${h} Z`;
+
+  svg.innerHTML = `
+    <line x1="0" y1="${h * 0.5}" x2="${w}" y2="${h * 0.5}" stroke="#163d57" stroke-dasharray="2,2" />
+    <path d="${pathD}" fill="rgba(0, 245, 212, 0.16)" stroke="#00f5d4" stroke-width="1.6" />
+    <text x="${w * 0.25}" y="12" fill="#f59e0b" font-size="9" text-anchor="middle" font-weight="bold">BOIA A</text>
+    <text x="${w * 0.52}" y="12" fill="#10b981" font-size="9" text-anchor="middle" font-weight="bold">BOIA B</text>
+    <text x="${w * 0.80}" y="12" fill="#f43f5e" font-size="9" text-anchor="middle" font-weight="bold">BOIA C</text>
+  `;
+}
+
+// ============================================================================
+// LOOP PRINCIPAL (60 FPS)
+// ============================================================================
+let lastFrame = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (!state.paused) {
+    state.time += dt;
+    ctx.clearRect(0, 0, width, height);
+
+    const nodes = getNodes();
+    drawBackgroundGrid();
+    drawTriangulationGeometry(nodes);
+    drawLandBases(nodes);
+    drawBuoys(nodes);
+    updateAndDrawPackets(nodes);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+for (let i = 0; i < 15; i++) recordTelemetrySnapshot();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

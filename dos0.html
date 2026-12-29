@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MS-DOS 6.22 DEBUG // MONITOR DE TELEMETRIA E RASTREAMENTO</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #020802;
+    color: #33ff33;
+    font-family: 'Consolas', 'Lucida Console', 'Courier New', monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    text-shadow: 0 0 4px rgba(51, 255, 51, 0.45);
+    user-select: none;
+    transition: background-color 0.2s;
+  }
+
+  /* Efeito sutil de linhas CRT de monitor antigo */
+  body::after {
+    content: "";
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.22),
+      rgba(0, 0, 0, 0.22) 1px,
+      transparent 1px,
+      transparent 2px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* Modo Alerta IDS */
+  body.ids-alert-mode {
+    background-color: #160202;
+    color: #ff4444;
+    text-shadow: 0 0 6px rgba(255, 50, 50, 0.7);
+  }
+  body.ids-alert-mode header {
+    background: #2b0404;
+    border-bottom-color: #ff3333;
+  }
+  body.ids-alert-mode .panel {
+    background: #140303;
+    border-color: #cc2222;
+  }
+  body.ids-alert-mode .panel-header {
+    background: #7a1111;
+    color: #ffcccc;
+    border-bottom-color: #cc2222;
+  }
+
+  /* Banner Flutuante de Alerta Crítico IDS */
+  #ids-modal {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(25, 2, 2, 0.95);
+    border: 3px double #ff3333;
+    padding: 18px 28px;
+    z-index: 1000;
+    text-align: center;
+    box-shadow: 0 0 35px rgba(255, 0, 0, 0.65);
+    color: #ff4444;
+    min-width: 420px;
+  }
+  #ids-modal h2 {
+    font-size: 1.15rem;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+    color: #ffaaaa;
+    background: #880000;
+    padding: 4px;
+  }
+  #ids-modal p {
+    font-size: 0.8rem;
+    line-height: 1.45;
+    margin-bottom: 12px;
+    color: #ffcccc;
+  }
+  #ids-modal button {
+    border-color: #ff4444;
+    color: #ff4444;
+    background: #220000;
+    padding: 5px 14px;
+  }
+  #ids-modal button:hover {
+    background: #ff4444;
+    color: #000000;
+  }
+
+  header {
+    background: #061806;
+    border-bottom: 2px solid #22aa22;
+    padding: 6px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .dos-banner {
+    font-size: 0.85rem;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+  }
+  .dos-banner span {
+    color: #aaffaa;
+  }
+  .controls {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  button {
+    background: #041204;
+    color: #33ff33;
+    border: 1px solid #33ff33;
+    padding: 3px 9px;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: bold;
+    cursor: pointer;
+    text-transform: uppercase;
+  }
+  button:hover, button.active {
+    background: #33ff33;
+    color: #020802;
+    text-shadow: none;
+  }
+  button.btn-warn {
+    border-color: #ffaa00;
+    color: #ffaa00;
+    text-shadow: 0 0 4px rgba(255, 170, 0, 0.4);
+  }
+  button.btn-warn:hover {
+    background: #ffaa00;
+    color: #020802;
+  }
+  button.btn-danger {
+    border-color: #ff3333;
+    color: #ff3333;
+    text-shadow: 0 0 4px rgba(255, 51, 51, 0.5);
+  }
+  button.btn-danger:hover, button.btn-danger.active {
+    background: #ff3333;
+    color: #020802;
+  }
+
+  /* Grade principal estilo tela de telejornal + DOS Debug */
+  main {
+    display: grid;
+    grid-template-columns: 1.25fr 1.35fr 1fr;
+    grid-template-rows: 1.15fr 1fr;
+    gap: 6px;
+    padding: 6px;
+    flex: 1;
+    height: calc(100vh - 42px);
+  }
+
+  .panel {
+    background: #030e03;
+    border: 1px solid #229922;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .panel-header {
+    background: #145214;
+    color: #ccffcc;
+    padding: 3px 8px;
+    font-size: 0.72rem;
+    font-weight: bold;
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #229922;
+  }
+  .panel-body {
+    padding: 6px 8px;
+    flex: 1;
+    overflow: hidden;
+    font-size: 0.74rem;
+    line-height: 1.28;
+  }
+
+  /* Estilo específico do Debug MS-DOS 6.22 */
+  .reg-box {
+    border-bottom: 1px dashed #1f7a1f;
+    padding-bottom: 5px;
+    margin-bottom: 5px;
+    color: #88ff88;
+    font-size: 0.71rem;
+    white-space: pre;
+  }
+  body.ids-alert-mode .reg-box {
+    color: #ff9999;
+    border-bottom-color: #882222;
+  }
+  .asm-stream {
+    height: calc(100% - 62px);
+    overflow: hidden;
+    white-space: pre;
+    font-size: 0.71rem;
+  }
+  .hex-dump {
+    white-space: pre;
+    font-size: 0.69rem;
+    line-height: 1.26;
+    color: #2ce62c;
+  }
+  body.ids-alert-mode .hex-dump { color: #ff5555; }
+  .hex-addr { color: #88ff88; }
+  .hex-ascii { color: #aaffaa; }
+  body.ids-alert-mode .hex-addr, body.ids-alert-mode .hex-ascii { color: #ffaaaa; }
+
+  /* Console interativo estilo C:\> */
+  .terminal-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  #terminal-output {
+    flex: 1;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    font-size: 0.72rem;
+    padding-bottom: 4px;
+  }
+  #terminal-output::-webkit-scrollbar { width: 4px; }
+  #terminal-output::-webkit-scrollbar-thumb { background: #229922; }
+  .prompt-line {
+    display: flex;
+    align-items: center;
+    border-top: 1px solid #165c16;
+    padding-top: 4px;
+    font-size: 0.76rem;
+  }
+  #dos-input {
+    background: transparent;
+    border: none;
+    color: #55ff55;
+    font-family: inherit;
+    font-size: 0.76rem;
+    flex: 1;
+    outline: none;
+    margin-left: 5px;
+    text-shadow: 0 0 4px rgba(51, 255, 51, 0.5);
+  }
+  body.ids-alert-mode #dos-input {
+    color: #ff6666;
+  }
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .blink {
+    animation: blinker 0.8s steps(2, start) infinite;
+  }
+  @keyframes blinker {
+    to { visibility: hidden; }
+  }
+</style>
+</head>
+<body>
+
+<!-- JANELA MODAL DE ALERTA DE INTRUSÃO (IDS) -->
+<div id="ids-modal">
+  <h2 class="blink">*** ALERTA CRÍTICO IDS // INTRUSÃO DETECTADA ***</h2>
+  <p id="ids-details">
+    ORIGEM: 185.220.101.4 (NÓ EXTERNO NÃO AUTORIZADO)<br>
+    VETOR: BUFFER OVERFLOW NO SEGMENTO 1A4F:0100 (INT 21h)<br>
+    AÇÃO: BLOQUEIO DE PORTA COM1 &amp; QUARENTENA DE PACOTES
+  </p>
+  <button onclick="clearIdsAlert()">[ESC] ISOLÁ-LO E NORMALIZAR SISTEMA</button>
+</div>
+
+<header>
+  <div class="dos-banner">
+    C:\DOS\DEBUG.EXE &gt; <span>MS-DOS 6.22 KERNEL MONITOR v6.22.94</span> [MEM: 640K OK | EXT: 15360K]
+  </div>
+  <div class="controls">
+    <button id="btn-audio">SOM MODEM/BEEP: OFF</button>
+    <button id="btn-ids" class="btn-danger" onclick="toggleIdsAlert()">[!] SIMULAR ALERTA IDS</button>
+    <button id="btn-trace" class="btn-warn" onclick="runTraceBurst()">[F8] EXECUTAR TRACE</button>
+    <button id="btn-dump" onclick="injectHexBurst()">[D] DUMP MEMÓRIA</button>
+    <button id="btn-pause">PAUSAR CLOCK</button>
+    <button id="btn-clear" onclick="clearTerminal()">CLS</button>
+  </div>
+</header>
+
+<main>
+  <!-- PAINEL 1: REGISTRADORES CPU 80386/80486 E DISASSEMBLY DEBUG 6.22 -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>[1] DEBUG.EXE - REGISTRADORES &amp; DISASSEMBLY (CS:IP)</span>
+      <span id="cpu-load">IRQ: 09h ACTIVE</span>
+    </div>
+    <div class="panel-body">
+      <div class="reg-box" id="dos-registers">AX=0000  BX=0000  CX=0000  DX=0000  SP=FFEE  BP=0000  SI=0000  DI=0000
+DS=1A4F  ES=1A4F  SS=1A4F  CS=1A4F  IP=0100   NV UP EI PL NZ NA PO NC
+1A4F:0100 B82206        MOV     AX,0622</div>
+      <div class="asm-stream" id="dos-asm"></div>
+    </div>
+  </div>
+
+  <!-- PAINEL 2: GLOBO / RADAR VETORIAL DE RASTREAMENTO (ESTILO TELEJORNAL) -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>[2] MAPA VETORIAL DE ROTEAMENTO GLOBAL // NODE TRACE</span>
+      <span id="geo-coords">LAT: -19.96  LON: -44.19</span>
+    </div>
+    <div class="panel-body" style="padding:0;">
+      <canvas id="globeCanvas"></canvas>
+    </div>
+  </div>
+
+  <!-- PAINEL 3: OSCILOSCÓPIO DE SINAL & ANALISADOR DE ESPECTRO -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>[3] ANALISADOR DE PORTADORA &amp; PACOTES (BAUD 14.4K)</span>
+      <span id="pkt-rate">PKT/S: 128</span>
+    </div>
+    <div class="panel-body" style="padding:0;">
+      <canvas id="signalCanvas"></canvas>
+    </div>
+  </div>
+
+  <!-- PAINEL 4: HEX DUMP DE MEMÓRIA EM TEMPO REAL (DEBUG -D) -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>[4] DUMP HEXADECIMAL &amp; ASCII (SEGMENTO 1A4F:0000)</span>
+      <span>OFFSET +16B</span>
+    </div>
+    <div class="panel-body">
+      <div class="hex-dump" id="dos-hex"></div>
+    </div>
+  </div>
+
+  <!-- PAINEL 5: TERMINAL INTERATIVO MS-DOS 6.22 -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>[5] PROMPT DE COMANDO MS-DOS 6.22 (INTERATIVO)</span>
+      <span id="rec-badge" class="blink">● REC</span>
+    </div>
+    <div class="panel-body terminal-wrap" onclick="document.getElementById('dos-input').focus()">
+      <div id="terminal-output">Microsoft(R) MS-DOS(R) Versão 6.22
+(C)Copyright Microsoft Corp 1981-1994.
+
+C:\DOS&gt;debug net_trace.com
+-r
+-u 100 118
+-g =100
+[OK] Barramento de telemetria sincronizado.
+Digite HELP para comandos (DIR, MEM, TRACE, IDS, VER, SCAN, CLS)...
+</div>
+      <div class="prompt-line">
+        <span>C:\DOS&gt;</span>
+        <input type="text" id="dos-input" autocomplete="off" spellcheck="false" placeholder="digite IDS ou HELP...">
+      </div>
+    </div>
+  </div>
+
+  <!-- PAINEL 6: GRÁFICOS DE TRÁFEGO DE REDE, CPU E HASHES -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>[6] MONITOR DE RECURSOS &amp; DECODIFICAÇÃO DE BLOCOS</span>
+      <span id="hash-status">CRC32: VALID</span>
+    </div>
+    <div class="panel-body" style="padding:0;">
+      <canvas id="barsCanvas"></canvas>
+    </div>
+  </div>
+</main>
+
+<script>
+// ============================================================================
+// SINTETIZADOR DE ÁUDIO RETRÔ (PC SPEAKER + SIRENE DE ALERTA IDS)
+// ============================================================================
+class RetroAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = false;
+  }
+  toggle() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    this.enabled = !this.enabled;
+    if (this.enabled && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+    if (this.enabled) this.beep(880, 0.08);
+    return this.enabled;
+  }
+  beep(freq = 800, duration = 0.035, vol = 0.05) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.01);
+  }
+  idsSiren() {
+    if (!this.enabled || !this.ctx) return;
+    this.beep(960, 0.12, 0.09);
+    setTimeout(() => this.beep(640, 0.14, 0.09), 130);
+    setTimeout(() => this.beep(960, 0.12, 0.09), 270);
+  }
+}
+
+const audio = new RetroAudio();
+let paused = false;
+let simTime = 0;
+let idsActive = false;
+
+// ============================================================================
+// CONTROLE DO ALERTA IDS (INTRUSION DETECTION SYSTEM)
+// ============================================================================
+const idsScenarios = [
+  {
+    ip: '185.220.101.4 (NÓ TOR EXTERNO)',
+    vec: 'OVERFLOW NO SEGMENTO 1A4F:0100 (INT 21h)',
+    act: 'BLOQUEIO DE PORTA COM1 & QUARENTENA DE PACOTES'
+  },
+  {
+    ip: '45.33.32.156 (SCANNER PORTA 23/TELNET)',
+    vec: 'TENTATIVA DE INJEÇÃO DE SHELLCODE x86',
+    act: 'INTERRUPÇÃO NMI ACIONADA & HASH INVALIDADO'
+  },
+  {
+    ip: '91.198.174.192 (SPOOFING DE PORTADORA)',
+    vec: 'PACOTE MALFORMADO NA FREQUÊNCIA 14.4K BAUD',
+    act: 'DESCARTE DE BUFFER DMA & RASTREAMENTO ATIVO'
+  }
+];
+
+function triggerIdsAlert() {
+  idsActive = true;
+  const sc = idsScenarios[Math.floor(Math.random() * idsScenarios.length)];
+
+  document.body.classList.add('ids-alert-mode');
+  document.getElementById('btn-ids').classList.add('active');
+  document.getElementById('btn-ids').textContent = '[!] ALERTA IDS ATIVO';
+  document.getElementById('ids-modal').style.display = 'block';
+  document.getElementById('ids-details').innerHTML =
+    `ORIGEM: ${sc.ip}<br>VETOR: ${sc.vec}<br>AÇÃO: ${sc.act}`;
+
+  document.getElementById('cpu-load').textContent = 'IRQ: NMI INTRUSION!';
+  document.getElementById('hash-status').textContent = 'CRC32: CORRUPTED!';
+  document.getElementById('rec-badge').textContent = '● INTRUSION';
+
+  printTerm(`\n[!!!] ALERTA IDS: INTRUSÃO DETECTADA DE ${sc.ip}`);
+  printTerm(`[!!!] VETOR: ${sc.vec} -> ${sc.act}`);
+
+  audio.idsSiren();
+}
+
+function clearIdsAlert() {
+  idsActive = false;
+  document.body.classList.remove('ids-alert-mode');
+  document.getElementById('btn-ids').classList.remove('active');
+  document.getElementById('btn-ids').textContent = '[!] SIMULAR ALERTA IDS';
+  document.getElementById('ids-modal').style.display = 'none';
+
+  document.getElementById('cpu-load').textContent = 'IRQ: 09h ACTIVE';
+  document.getElementById('hash-status').textContent = 'CRC32: VALID';
+  document.getElementById('rec-badge').textContent = '● REC';
+
+  printTerm('[OK] Alerta IDS encerrado. Barramento normalizado.');
+  audio.beep(880, 0.06);
+}
+
+function toggleIdsAlert() {
+  if (idsActive) clearIdsAlert();
+  else triggerIdsAlert();
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && idsActive) {
+    clearIdsAlert();
+  }
+});
+
+// ============================================================================
+// GERADOR DE DADOS MS-DOS 6.22 DEBUG (REGISTRADORES, ASSEMBLY E HEX DUMP)
+// ============================================================================
+const hex = (num, pad = 4) => num.toString(16).toUpperCase().padStart(pad, '0');
+
+const asmInstructions = [
+  ['B82206', 'MOV     AX,0622'],
+  ['8ED8',   'MOV     DS,AX'],
+  ['BA4001', 'MOV     DX,0140'],
+  ['CD21',   'INT     21'],
+  ['33C9',   'XOR     CX,CX'],
+  ['B108',   'MOV     CL,08'],
+  ['8A07',   'MOV     AL,[BX]'],
+  ['32C2',   'XOR     AL,DL'],
+  ['8807',   'MOV     [BX],AL'],
+  ['43',     'INC     BX'],
+  ['E2F6',   'LOOP    010C'],
+  ['E84A00', 'CALL    015E'],
+  ['7504',   'JNZ     011C'],
+  ['FA',     'CLI'],
+  ['FB',     'STI'],
+  ['EC',     'IN      AL,DX'],
+  ['EE',     'OUT     DX,AL'],
+  ['50',     'PUSH    AX'],
+  ['58',     'POP     AX'],
+  ['C3',     'RET']
+];
+
+let ipCounter = 0x0100;
+let asmLines = [];
+let hexOffset = 0x0000;
+let hexLines = [];
+
+function updateDebugRegisters() {
+  const ax = Math.floor(Math.random() * 0xFFFF);
+  const bx = Math.floor(Math.random() * 0xFFFF);
+  const cx = Math.floor(Math.random() * 0x0400);
+  const dx = Math.floor(Math.random() * 0xFFFF);
+  const sp = 0xFFEE - (Math.floor(Math.random() * 8) * 2);
+  const si = Math.floor(Math.random() * 0x0800);
+  const di = Math.floor(Math.random() * 0x0800);
+
+  const flags = idsActive
+    ? 'OV UP DI NG ZR AC PE CY'
+    : [
+        Math.random() > 0.5 ? 'OV' : 'NV',
+        'UP',
+        'EI',
+        Math.random() > 0.5 ? 'NG' : 'PL',
+        Math.random() > 0.5 ? 'ZR' : 'NZ',
+        Math.random() > 0.5 ? 'AC' : 'NA',
+        Math.random() > 0.5 ? 'PE' : 'PO',
+        Math.random() > 0.5 ? 'CY' : 'NC'
+      ].join(' ');
+
+  const [op, mnem] = idsActive
+    ? ['CC', 'INT     03  ; BREAKPOINT IDS']
+    : asmInstructions[Math.floor(Math.random() * asmInstructions.length)];
+
+  const currentLine = `1A4F:${hex(ipCounter)} ${op.padEnd(13, ' ')} ${mnem}`;
+
+  document.getElementById('dos-registers').textContent =
+    `AX=${hex(ax)}  BX=${hex(bx)}  CX=${hex(cx)}  DX=${hex(dx)}  SP=${hex(sp)}  BP=0000  SI=${hex(si)}  DI=${hex(di)}\n` +
+    `DS=1A4F  ES=1A4F  SS=1A4F  CS=1A4F  IP=${hex(ipCounter)}   ${flags}\n` +
+    currentLine;
+
+  asmLines.push(currentLine);
+  if (asmLines.length > 18) asmLines.shift();
+  document.getElementById('dos-asm').textContent = asmLines.join('\n');
+
+  ipCounter = (ipCounter + Math.max(1, Math.floor(op.length / 2))) & 0xFFFF;
+  if (ipCounter < 0x0100) ipCounter = 0x0100;
+}
+
+function updateHexDump() {
+  let bytes = [];
+  let ascii = '';
+  for (let i = 0; i < 16; i++) {
+    const b = idsActive ? 0x90 : Math.floor(Math.random() * 256); // 0x90 = NOP sled em alerta
+    bytes.push(hex(b, 2));
+    ascii += (b >= 33 && b <= 126) ? String.fromCharCode(b) : '.';
+  }
+  const part1 = bytes.slice(0, 8).join(' ');
+  const part2 = bytes.slice(8, 16).join(' ');
+  const line = `<span class="hex-addr">1A4F:${hex(hexOffset)}</span>  ${part1}-${part2}   <span class="hex-ascii">${ascii}</span>`;
+
+  hexLines.push(line);
+  if (hexLines.length > 18) hexLines.shift();
+  document.getElementById('dos-hex').innerHTML = hexLines.join('\n');
+
+  hexOffset = (hexOffset + 16) & 0xFFFF;
+}
+
+// ============================================================================
+// TERMINAL INTERATIVO MS-DOS 6.22
+// ============================================================================
+const termOut = document.getElementById('terminal-output');
+const dosInput = document.getElementById('dos-input');
+
+function printTerm(text) {
+  termOut.textContent += '\n' + text;
+  termOut.scrollTop = termOut.scrollHeight;
+}
+
+function clearTerminal() {
+  termOut.textContent = 'C:\\DOS>';
+  audio.beep(600, 0.04);
+}
+
+function runTraceBurst() {
+  audio.beep(1200, 0.05);
+  printTerm('C:\\DOS>debug -t 10');
+  for (let i = 0; i < 6; i++) updateDebugRegisters();
+  printTerm(`[TRACE] IP avançou para 1A4F:${hex(ipCounter)} | Interrupção INT 21h verificada.`);
+}
+
+function injectHexBurst() {
+  audio.beep(980, 0.05);
+  printTerm(`C:\\DOS>debug -d 1A4F:${hex(hexOffset)}`);
+  for (let i = 0; i < 8; i++) updateHexDump();
+  printTerm(`[DUMP] Bloco de 128 bytes lido com sucesso.`);
+}
+
+dosInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const raw = dosInput.value.trim();
+    const cmd = raw.toUpperCase();
+    dosInput.value = '';
+    audio.beep(1050, 0.03);
+
+    printTerm(`C:\\DOS>${raw}`);
+
+    if (cmd === 'HELP') {
+      printTerm('Comandos disponíveis: VER, DIR, MEM, TRACE, IDS, CLEARIDS, SCAN, CLS');
+    } else if (cmd === 'IDS' || cmd === 'ALERT') {
+      triggerIdsAlert();
+    } else if (cmd === 'CLEARIDS' || cmd === 'RESET') {
+      clearIdsAlert();
+    } else if (cmd === 'VER') {
+      printTerm('MS-DOS Versão 6.22 (Revisão de Telemetria Vetorial & IDS)');
+    } else if (cmd === 'MEM') {
+      printTerm('Tipo de Memória      Total       Usada       Livre\n----------------  --------   --------   --------\nConvencional          640K        48K       592K\nEstendida (XMS)    15.360K     2.048K    13.312K');
+    } else if (cmd === 'DIR') {
+      printTerm(' Volume na unidade C é SYSTEM_DOS\n Diretório de C:\\DOS\n\nDEBUG    EXE        20.634 31-05-94   6:22a\nCOMMAND  COM        54.645 31-05-94   6:22a\nNETTRACE COM         8.192 28-12-26   4:18p\nIDSGUARD SYS        14.336 28-12-26   4:44p\n        4 arquivo(s)         97.807 bytes');
+    } else if (cmd === 'TRACE') {
+      runTraceBurst();
+    } else if (cmd === 'SCAN') {
+      printTerm('Varrendo nós ativos: [OK] 200.142.18.9 -> [OK] 172.16.88.4 -> [OK] SAT-LINK-04');
+    } else if (cmd === 'CLS') {
+      termOut.textContent = '';
+    } else if (raw !== '') {
+      printTerm(`Comando ou nome de arquivo inválido - "${raw}"`);
+    }
+  } else {
+    audio.beep(700 + Math.random() * 200, 0.015, 0.02);
+  }
+});
+
+// ============================================================================
+// GRÁFICO 1: GLOBO ARAMADO (WIREFRAME) COM RASTREAMENTO DE NÓS
+// ============================================================================
+const globeCanvas = document.getElementById('globeCanvas');
+const gCtx = globeCanvas.getContext('2d');
+
+const nodes3D = [
+  { lat: -19.9, lon: -44.2, label: 'BR-MG' },
+  { lat: -53.1, lon: -70.9, label: 'CL-PA' },
+  { lat: -62.4, lon: -60.7, label: 'ANT-01' },
+  { lat:  40.7, lon: -74.0, label: 'US-NY' },
+  { lat:  51.5, lon:  -0.1, label: 'UK-LN' },
+  { lat:  35.6, lon: 139.7, label: 'JP-TK' },
+  { lat: -33.8, lon: 151.2, label: 'AU-SY' }
+];
+
+function project3D(latDeg, lonDeg, rotY, r, cx, cy) {
+  const lat = (latDeg * Math.PI) / 180;
+  const lon = (lonDeg * Math.PI) / 180 + rotY;
+  const x = r * Math.cos(lat) * Math.sin(lon);
+  const y = -r * Math.sin(lat);
+  const z = r * Math.cos(lat) * Math.cos(lon);
+  return { x: cx + x, y: cy + y, z };
+}
+
+function drawGlobe() {
+  const w = globeCanvas.width = globeCanvas.clientWidth;
+  const h = globeCanvas.height = globeCanvas.clientHeight;
+  gCtx.clearRect(0, 0, w, h);
+
+  const primaryColor = idsActive ? '255, 51, 51' : '51, 255, 51';
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+  const r = Math.min(w, h) * 0.39;
+  const rotY = simTime * (idsActive ? 1.35 : 0.55);
+
+  gCtx.strokeStyle = `rgba(${primaryColor}, 0.25)`;
+  gCtx.lineWidth = 1;
+  gCtx.beginPath();
+  gCtx.arc(cx, cy, r + 12, 0, Math.PI * 2);
+  gCtx.stroke();
+
+  gCtx.beginPath();
+  gCtx.moveTo(cx - r - 22, cy); gCtx.lineTo(cx + r + 22, cy);
+  gCtx.moveTo(cx, cy - r - 22); gCtx.lineTo(cx, cy + r + 22);
+  gCtx.stroke();
+
+  for (let lat = -60; lat <= 60; lat += 30) {
+    gCtx.beginPath();
+    for (let lon = -180; lon <= 180; lon += 10) {
+      const p = project3D(lat, lon, rotY, r, cx, cy);
+      if (lon === -180) gCtx.moveTo(p.x, p.y);
+      else gCtx.lineTo(p.x, p.y);
+    }
+    gCtx.strokeStyle = lat === 0 ? `rgba(${primaryColor}, 0.55)` : `rgba(${primaryColor}, 0.22)`;
+    gCtx.stroke();
+  }
+
+  for (let lon = 0; lon < 180; lon += 30) {
+    gCtx.beginPath();
+    for (let lat = -90; lat <= 90; lat += 10) {
+      const p = project3D(lat, lon, rotY, r, cx, cy);
+      if (lat === -90) gCtx.moveTo(p.x, p.y);
+      else gCtx.lineTo(p.x, p.y);
+    }
+    gCtx.strokeStyle = `rgba(${primaryColor}, 0.22)`;
+    gCtx.stroke();
+  }
+
+  const projected = nodes3D.map(n => ({ ...n, ...project3D(n.lat, n.lon, rotY, r, cx, cy) }));
+
+  gCtx.strokeStyle = idsActive ? '#ffff00' : '#ffaa00';
+  gCtx.lineWidth = 1.3;
+  for (let i = 0; i < projected.length - 1; i++) {
+    const p1 = projected[i];
+    const p2 = projected[i + 1];
+    if (p1.z > -r * 0.3 && p2.z > -r * 0.3) {
+      gCtx.beginPath();
+      gCtx.moveTo(p1.x, p1.y);
+      gCtx.lineTo(p2.x, p2.y);
+      gCtx.stroke();
+    }
+  }
+
+  projected.forEach(p => {
+    if (p.z > 0) {
+      gCtx.fillStyle = idsActive ? '#ff3333' : '#33ff33';
+      gCtx.fillRect(p.x - 3, p.y - 3, 6, 6);
+      gCtx.font = 'bold 10px monospace';
+      gCtx.fillStyle = idsActive ? '#ffcccc' : '#ccffcc';
+      gCtx.fillText(p.label, p.x + 6, p.y + 3);
+    }
+  });
+}
+
+// ============================================================================
+// GRÁFICO 2: OSCILOSCÓPIO DE SINAL + ESPECTRO DE FREQUÊNCIA
+// ============================================================================
+const sigCanvas = document.getElementById('signalCanvas');
+const sCtx = sigCanvas.getContext('2d');
+
+function drawOscilloscope() {
+  const w = sigCanvas.width = sigCanvas.clientWidth;
+  const h = sigCanvas.height = sigCanvas.clientHeight;
+  sCtx.clearRect(0, 0, w, h);
+
+  const midY = h * 0.36;
+  const primaryColor = idsActive ? '255, 51, 51' : '51, 255, 51';
+
+  sCtx.strokeStyle = `rgba(${primaryColor}, 0.14)`;
+  sCtx.lineWidth = 1;
+  for (let x = 0; x < w; x += 25) {
+    sCtx.beginPath(); sCtx.moveTo(x, 0); sCtx.lineTo(x, h * 0.72); sCtx.stroke();
+  }
+  for (let y = 0; y < h * 0.72; y += 20) {
+    sCtx.beginPath(); sCtx.moveTo(0, y); sCtx.lineTo(w, y); sCtx.stroke();
+  }
+
+  sCtx.strokeStyle = idsActive ? '#ff3333' : '#33ff33';
+  sCtx.lineWidth = 1.8;
+  sCtx.beginPath();
+  for (let x = 0; x < w; x += 3) {
+    const t = simTime * (idsActive ? 16 : 8) + x * 0.06;
+    const carrier = Math.sin(t) * (idsActive ? 24 : 18) * Math.cos(t * 0.23);
+    const noise = (Math.random() - 0.5) * (idsActive ? 18 : 9);
+    const y = midY + carrier + noise;
+    if (x === 0) sCtx.moveTo(x, y);
+    else sCtx.lineTo(x, y);
+  }
+  sCtx.stroke();
+
+  const barCount = 28;
+  const barW = (w - 16) / barCount;
+  for (let i = 0; i < barCount; i++) {
+    const val = Math.abs(Math.sin(simTime * 5 + i * 0.45)) * 0.75 + Math.random() * 0.25;
+    const bh = val * (h * 0.24);
+    sCtx.fillStyle = idsActive ? '#ff3333' : (val > 0.82 ? '#ffaa00' : '#22cc22');
+    sCtx.fillRect(8 + i * barW, h - 6 - bh, barW - 2, bh);
+  }
+}
+
+// ============================================================================
+// GRÁFICO 3: BARRAS DE TRÁFEGO, CPU, IRQ E DECODIFICAÇÃO DE HASHES
+// ============================================================================
+const barsCanvas = document.getElementById('barsCanvas');
+const bCtx = barsCanvas.getContext('2d');
+
+const metrics = [
+  { name: 'CPU 80486DX', val: 0.78 },
+  { name: 'MEM XMS',     val: 0.64 },
+  { name: 'PORTA COM1',  val: 0.91 },
+  { name: 'BUFFER DMA',  val: 0.53 },
+  { name: 'CRIPTO XOR',  val: 0.85 }
+];
+
+function drawResourceBars() {
+  const w = barsCanvas.width = barsCanvas.clientWidth;
+  const h = barsCanvas.height = barsCanvas.clientHeight;
+  bCtx.clearRect(0, 0, w, h);
+
+  bCtx.font = 'bold 11px monospace';
+  const rowH = (h - 45) / metrics.length;
+
+  metrics.forEach((m, idx) => {
+    if (idsActive) {
+      m.val = 0.92 + Math.random() * 0.08;
+    } else {
+      m.val += (Math.random() - 0.5) * 0.08;
+      m.val = Math.max(0.15, Math.min(0.96, m.val));
+    }
+
+    const y = 10 + idx * rowH;
+    bCtx.fillStyle = idsActive ? '#ffaaaa' : '#88ff88';
+    bCtx.fillText(m.name, 10, y + 11);
+
+    const barX = 105;
+    const maxW = w - 160;
+    bCtx.strokeStyle = idsActive ? '#aa2222' : '#228822';
+    bCtx.strokeRect(barX, y + 1, maxW, 12);
+
+    const blocks = Math.floor(m.val * 24);
+    for (let b = 0; b < blocks; b++) {
+      bCtx.fillStyle = idsActive ? '#ff3333' : (b > 19 ? '#ffaa00' : '#33ff33');
+      bCtx.fillRect(barX + 2 + b * (maxW / 24), y + 3, (maxW / 24) - 2, 8);
+    }
+
+    bCtx.fillStyle = idsActive ? '#ffcccc' : '#ccffcc';
+    bCtx.fillText(Math.round(m.val * 100) + '%', barX + maxW + 8, y + 11);
+  });
+
+  const randHash = Array.from({ length: 4 }, () => hex(Math.floor(Math.random() * 0xFFFF))).join('-');
+  bCtx.fillStyle = idsActive ? '#ff4444' : '#ffaa00';
+  bCtx.fillText(idsActive ? `ALERTA: [${randHash}]` : `CHAVE ATIVA: [${randHash}]`, 10, h - 12);
+}
+
+// ============================================================================
+// CONTROLES DE BOTÕES E LOOP PRINCIPAL
+// ============================================================================
+document.getElementById('btn-audio').addEventListener('click', (e) => {
+  const on = audio.toggle();
+  e.target.textContent = on ? 'AUDIO MODEM/BEEP: ON' : 'AUDIO MODEM/BEEP: OFF';
+  e.target.classList.toggle('active', on);
+});
+
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  paused = !paused;
+  e.target.textContent = paused ? 'RETOMAR CLOCK' : 'PAUSAR CLOCK';
+});
+
+let lastFrame = performance.now();
+let tickAccumulator = 0;
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (!paused) {
+    simTime += dt;
+    tickAccumulator += dt;
+
+    drawGlobe();
+    drawOscilloscope();
+
+    if (tickAccumulator >= (idsActive ? 0.08 : 0.14)) {
+      tickAccumulator = 0;
+      updateDebugRegisters();
+      updateHexDump();
+      drawResourceBars();
+
+      document.getElementById('pkt-rate').textContent = 'PKT/S: ' + (idsActive ? 984 : (110 + Math.floor(Math.random() * 45)));
+      const lat = (-19.96 + Math.sin(simTime) * 0.4).toFixed(2);
+      const lon = (-44.19 + Math.cos(simTime) * 0.4).toFixed(2);
+      document.getElementById('geo-coords').textContent = `LAT: ${lat}  LON: ${lon}`;
+
+      if (Math.random() > 0.72) {
+        audio.beep(idsActive ? 1100 : (650 + Math.random() * 500), 0.02, 0.025);
+      }
+    }
+  }
+
+  requestAnimationFrame(loop);
+}
+
+for (let i = 0; i < 16; i++) {
+  updateDebugRegisters();
+  updateHexDump();
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Experiência com DNA - BioJS (MSAViewer + Análise GC e Complementar)</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f4f7f9;
+      color: #1e293b;
+      margin: 0;
+      padding: 24px;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 28px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.6rem;
+      color: #0f172a;
+    }
+    h2 {
+      font-size: 1.2rem;
+      color: #0f172a;
+      margin-top: 28px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 8px;
+    }
+    p.subtitle {
+      color: #475569;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      background: #f8fafc;
+      padding: 16px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 20px;
+    }
+    label {
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    select, input[type="text"], button {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      font-size: 0.9rem;
+    }
+    input[type="text"] {
+      font-family: monospace;
+      width: 260px;
+      text-transform: uppercase;
+    }
+    button {
+      background-color: #2563eb;
+      color: white;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #1d4ed8;
+    }
+    button.secondary {
+      background-color: #64748b;
+    }
+    button.secondary:hover {
+      background-color: #475569;
+    }
+    #msa-container {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 240px;
+      overflow-x: auto;
+      background: #ffffff;
+    }
+    .legend {
+      margin-top: 16px;
+      font-size: 0.85rem;
+      color: #475569;
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: bold;
+      color: #fff;
+      font-family: monospace;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: #b91c1c;
+    }
+    .analysis-panel {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 12px;
+    }
+    .analysis-header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .metric-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .metric-label {
+      font-size: 0.8rem;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .metric-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 4px;
+    }
+    .strand-box {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 14px;
+      font-family: monospace;
+      font-size: 0.95rem;
+      overflow-x: auto;
+      line-height: 1.6;
+    }
+    .strand-row {
+      white-space: nowrap;
+    }
+    .strand-tag {
+      display: inline-block;
+      width: 155px;
+      font-weight: bold;
+      color: #475569;
+    }
+    .pair-line {
+      color: #94a3b8;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@bighatbio/msa@1.0.6/dist/msa.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>Visualizador Interativo de DNA (BioJS + Análise Molecular)</h1>
+    <p class="subtitle">
+      Compare sequências de nucleotídeos com o componente <strong>MSAViewer</strong> do BioJS e analise automaticamente o conteúdo GC e o pareamento da fita complementar.
+    </p>
+
+    <div class="controls">
+      <div>
+        <label for="color-scheme">Esquema de Cores:</label>
+        <select id="color-scheme">
+          <option value="nucleotide" selected>Nucleotídeos (A, T, C, G)</option>
+          <option value="purine">Purinas / Pirimidinas</option>
+          <option value="pid">Identidade (% Conservação)</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="new-seq">Nova Sequência:</label>
+        <input type="text" id="new-seq" placeholder="Ex: ATGCGTACGTAGCTAGCTAG" maxlength="36">
+        <button id="add-seq-btn">Adicionar Fita</button>
+      </div>
+
+      <button id="reset-btn" class="secondary">Restaurar Exemplo</button>
+    </div>
+
+    <div id="msa-container"></div>
+    <div id="status-msg" class="status"></div>
+
+    <div class="legend">
+      <span><strong>Bases Nitrogenadas:</strong></span>
+      <span><span class="badge" style="background:#64F73F; color:#000;">A</span> Adenina</span>
+      <span><span class="badge" style="background:#3C88EE;">T</span> Timina</span>
+      <span><span class="badge" style="background:#FFB340; color:#000;">C</span> Citosina</span>
+      <span><span class="badge" style="background:#EB413C;">G</span> Guanina</span>
+    </div>
+
+    <h2>Análise Automática: Conteúdo GC e Fita Complementar</h2>
+    <div class="analysis-panel">
+      <div class="analysis-header">
+        <label for="seq-selector">Selecione a sequência para inspecionar:</label>
+        <select id="seq-selector"></select>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Percentual GC</div>
+          <div class="metric-value" id="gc-percent">0%</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Percentual AT</div>
+          <div class="metric-value" id="at-percent">0%</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Bases Válidas</div>
+          <div class="metric-value" id="valid-length">0 pb</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Temp. Melting (Tm est.)</div>
+          <div class="metric-value" id="tm-value">0 °C</div>
+        </div>
+      </div>
+
+      <div class="strand-box">
+        <div class="strand-row"><span class="strand-tag">Fita Molde (5'→3'):</span><span id="template-strand"></span></div>
+        <div class="strand-row pair-line"><span class="strand-tag">Pontes Hidrogênio:</span><span id="bond-line"></span></div>
+        <div class="strand-row"><span class="strand-tag">Complementar (3'→5'):</span><span id="comp-strand"></span></div>
+        <div class="strand-row" style="margin-top: 8px; border-top: 1px dashed #e2e8f0; padding-top: 8px;">
+          <span class="strand-tag">Reversa Comp. (5'→3'):</span><span id="rev-comp-strand"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const initialSequences = [
+      { id: 1, name: "Homo_sapiens_Ref", seq: "ATGCGTACGTAGCTAGCTAGCATCGATCGTAGCTAG" },
+      { id: 2, name: "Pan_troglodytes",  seq: "ATGCGTACGTAGCTAGCTAGCATCGATCGTAGCTAG" },
+      { id: 3, name: "Mutacao_Pontual",  seq: "ATGCGTACATAGCTAGCTAGCATCGTTCGTAGCTAG" },
+      { id: 4, name: "Variante_Delecao", seq: "ATGCGTACGTAGCT---TAGCATCGATCGTAGCTAG" },
+      { id: 5, name: "Mus_musculus",     seq: "ATGCGGACGTAGCTAGCTAGCATCGATCGTAGCTAA" }
+    ];
+
+    let currentSequences = JSON.parse(JSON.stringify(initialSequences));
+    let msaInstance = null;
+
+    const complementMap = {
+      "A": "T",
+      "T": "A",
+      "C": "G",
+      "G": "C",
+      "-": "-"
+    };
+
+    const bondMap = {
+      "A": ":",
+      "T": ":",
+      "C": "⋮",
+      "G": "⋮",
+      "-": " "
+    };
+
+    function updateSequenceSelector() {
+      const selector = document.getElementById("seq-selector");
+      const previousId = selector.value;
+      selector.innerHTML = "";
+
+      currentSequences.forEach(item => {
+        const option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = item.name;
+        selector.appendChild(option);
+      });
+
+      if (currentSequences.some(s => String(s.id) === previousId)) {
+        selector.value = previousId;
+      }
+
+      analyzeSelectedSequence();
+    }
+
+    function analyzeSelectedSequence() {
+      const selector = document.getElementById("seq-selector");
+      const selectedId = Number(selector.value);
+      const target = currentSequences.find(s => s.id === selectedId) || currentSequences[0];
+
+      if (!target) return;
+
+      const seq = target.seq.toUpperCase();
+      let gCount = 0;
+      let cCount = 0;
+      let aCount = 0;
+      let tCount = 0;
+      let compSeq = "";
+      let bonds = "";
+
+      for (let i = 0; i < seq.length; i++) {
+        const base = seq[i];
+        if (base === "G") gCount++;
+        else if (base === "C") cCount++;
+        else if (base === "A") aCount++;
+        else if (base === "T") tCount++;
+
+        compSeq += complementMap[base] || "?";
+        bonds += bondMap[base] || " ";
+      }
+
+      const validTotal = aCount + tCount + cCount + gCount;
+      const gcPercent = validTotal > 0 ? (((gCount + cCount) / validTotal) * 100).toFixed(1) : "0.0";
+      const atPercent = validTotal > 0 ? (((aCount + tCount) / validTotal) * 100).toFixed(1) : "0.0";
+
+      // Fórmula aproximada de Wallace / padrão para oligonucleotídeos
+      let tm = 0;
+      if (validTotal > 0) {
+        if (validTotal < 14) {
+          tm = (aCount + tCount) * 2 + (gCount + cCount) * 4;
+        } else {
+          tm = 64.9 + (41 * (gCount + cCount - 16.4)) / validTotal;
+        }
+      }
+
+      const revCompSeq = compSeq.split("").reverse().join("");
+
+      document.getElementById("gc-percent").textContent = gcPercent + "%";
+      document.getElementById("at-percent").textContent = atPercent + "%";
+      document.getElementById("valid-length").textContent = validTotal + " pb";
+      document.getElementById("tm-value").textContent = tm.toFixed(1) + " °C";
+
+      document.getElementById("template-strand").textContent = seq;
+      document.getElementById("bond-line").textContent = bonds;
+      document.getElementById("comp-strand").textContent = compSeq;
+      document.getElementById("rev-comp-strand").textContent = revCompSeq;
+    }
+
+    function renderMSA() {
+      const container = document.getElementById("msa-container");
+      const scheme = document.getElementById("color-scheme").value;
+      const statusMsg = document.getElementById("status-msg");
+      container.innerHTML = "";
+
+      updateSequenceSelector();
+
+      if (typeof msa === "undefined") {
+        statusMsg.textContent = "Não foi possível carregar o script do BioJS MSAViewer. Verifique sua conexão com a internet para carregar a biblioteca via CDN.";
+        return;
+      }
+
+      statusMsg.textContent = "";
+
+      const opts = {
+        el: container,
+        seqs: currentSequences,
+        vis: {
+          conserv: true,
+          overviewbox: false,
+          seqlogo: true,
+          metacell: false,
+          leftHeader: true,
+          labelName: true,
+          labelId: false
+        },
+        colorscheme: {
+          scheme: scheme
+        },
+        zoomer: {
+          alignmentWidth: 640,
+          alignmentHeight: 160,
+          labelWidth: 150,
+          columnWidth: 18,
+          rowHeight: 24
+        }
+      };
+
+      msaInstance = new msa.msa(opts);
+      msaInstance.render();
+    }
+
+    document.getElementById("color-scheme").addEventListener("change", renderMSA);
+    document.getElementById("seq-selector").addEventListener("change", analyzeSelectedSequence);
+
+    document.getElementById("add-seq-btn").addEventListener("click", () => {
+      const input = document.getElementById("new-seq");
+      const statusMsg = document.getElementById("status-msg");
+      const raw = input.value.trim().toUpperCase().replace(/[^ATCG-]/g, "");
+
+      if (raw.length < 5) {
+        statusMsg.textContent = "Digite uma sequência válida com pelo menos 5 bases (A, T, C, G ou -).";
+        return;
+      }
+
+      const padded = raw.padEnd(36, "-").slice(0, 36);
+      const newId = currentSequences.length + 1;
+      currentSequences.push({
+        id: newId,
+        name: "Amostra_Usuario_" + (currentSequences.length - 4),
+        seq: padded
+      });
+
+      input.value = "";
+      renderMSA();
+      document.getElementById("seq-selector").value = newId;
+      analyzeSelectedSequence();
+    });
+
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      currentSequences = JSON.parse(JSON.stringify(initialSequences));
+      document.getElementById("color-scheme").value = "nucleotide";
+      renderMSA();
+    });
+
+    window.addEventListener("DOMContentLoaded", renderMSA);
+  </script>
+</body>
+</html>
