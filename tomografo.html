@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GE Revolution CT // Simulador de Tomografia com Reconstrução Axial (p5.js)</title>
+<script src="js/p5.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #050b14;
+    color: #e2e8f0;
+    font-family: 'Segoe UI', Consolas, Monaco, monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    background: linear-gradient(90deg, #091526 0%, #102a45 100%);
+    border-bottom: 1px solid #1e4976;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+    gap: 12px;
+  }
+  .brand-area {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .ge-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 2px solid #38bdf8;
+    background: radial-gradient(circle, #0284c7 0%, #091526 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 0.95rem;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+    flex-shrink: 0;
+  }
+  .title-area h1 {
+    font-size: 1.05rem;
+    letter-spacing: 0.8px;
+    color: #38bdf8;
+    text-transform: uppercase;
+  }
+  .title-area p {
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+  .controls {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+  .control-group label {
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .control-group span {
+    color: #00f5d4;
+    font-weight: bold;
+  }
+  input[type="number"].spinner-input {
+    background: #091929;
+    border: 1px solid #1e4976;
+    color: #00f5d4;
+    padding: 4px 8px;
+    border-radius: 4px;
+    width: 88px;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: bold;
+  }
+  input[type="number"].spinner-input:focus {
+    outline: none;
+    border-color: #00f5d4;
+  }
+  input[type="range"] {
+    accent-color: #00f5d4;
+    width: 110px;
+    cursor: pointer;
+  }
+  button {
+    background: #0f3454;
+    color: #38bdf8;
+    border: 1px solid #38bdf8;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: bold;
+    transition: all 0.2s;
+  }
+  button:hover {
+    background: #38bdf8;
+    color: #050b14;
+  }
+  button.btn-power-on {
+    background: #064e3b;
+    color: #34d399;
+    border-color: #34d399;
+  }
+  button.btn-power-on:hover, button.btn-power-on.active {
+    background: #10b981;
+    color: #041019;
+  }
+  button.btn-power-off {
+    background: #450a0a;
+    color: #f87171;
+    border-color: #f87171;
+  }
+  button.btn-power-off:hover {
+    background: #ef4444;
+    color: #ffffff;
+  }
+  button.btn-xray.active {
+    background: #f59e0b;
+    color: #050b14;
+    border-color: #f59e0b;
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+  }
+  main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - 60px);
+  }
+  #sim-container {
+    flex: 2;
+    position: relative;
+    border-right: 1px solid #1e4976;
+    background: #03070e;
+    overflow: hidden;
+  }
+  #telemetry-panel {
+    flex: 1;
+    min-width: 370px;
+    max-width: 470px;
+    background: #07111e;
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .hud-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .hud-card {
+    background: #0b1b2e;
+    border: 1px solid #173a5e;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .hud-card .label {
+    font-size: 0.65rem;
+    color: #7dd3fc;
+    text-transform: uppercase;
+  }
+  .hud-card .value {
+    font-size: 1.15rem;
+    font-weight: bold;
+    color: #00f5d4;
+    margin-top: 2px;
+  }
+  .hud-card .sub {
+    font-size: 0.63rem;
+    color: #64748b;
+    margin-top: 1px;
+  }
+  .ct-viewer-box {
+    background: #0b1b2e;
+    border: 1px solid #173a5e;
+    border-radius: 6px;
+    padding: 9px;
+    display: flex;
+    flex-direction: column;
+  }
+  .ct-viewer-body {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  #ct-slice-canvas {
+    background: #000000;
+    border: 1px solid #38bdf8;
+    border-radius: 4px;
+    width: 170px;
+    height: 170px;
+    flex-shrink: 0;
+  }
+  .dicom-meta {
+    font-size: 0.68rem;
+    color: #94a3b8;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 170px;
+  }
+  .dicom-meta strong {
+    color: #e2e8f0;
+  }
+  .dicom-tag {
+    color: #00f5d4;
+    font-weight: bold;
+  }
+  .chart-box {
+    background: #0b1b2e;
+    border: 1px solid #173a5e;
+    border-radius: 6px;
+    padding: 8px 10px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 115px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: 0.72rem;
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .overlay-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(5, 11, 20, 0.85);
+    border: 1px solid #1e4976;
+    padding: 7px 11px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    pointer-events: none;
+    line-height: 1.45;
+    z-index: 5;
+  }
+  .disclaimer-bar {
+    font-size: 0.62rem;
+    color: #64748b;
+    text-align: center;
+    padding-top: 4px;
+    border-top: 1px solid #173a5e;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand-area">
+    <div class="ge-badge">GE</div>
+    <div class="title-area">
+      <h1>GE Revolution CT // Console de Tomografia</h1>
+      <p>Simulador de Gantry Helicoidal, Tubo de Raios-X e Reconstrução Axial (p5.js)</p>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="btn-power" class="btn-power-off">Sistema: DESLIGADO</button>
+    <button id="btn-spin">Giro Gantry: OFF</button>
+    <button id="btn-xray" class="btn-xray">Feixe Raios-X: OFF</button>
+
+    <div class="control-group">
+      <label>Rotação (RPM) <span id="val-rpm">120</span></label>
+      <input type="number" id="spinner-rpm" class="spinner-input" min="10" max="240" step="10" value="120">
+    </div>
+
+    <div class="control-group">
+      <label>Veloc. Maca <span id="val-table">25 mm/s</span></label>
+      <input type="range" id="ctrl-table" min="-60" max="60" step="5" value="25">
+    </div>
+
+    <button id="btn-csv">Exportar CSV (0)</button>
+  </div>
+</header>
+
+<main>
+  <div id="sim-container">
+    <div class="overlay-badge">
+      <div><strong>EQUIPAMENTO:</strong> GE HealthCare Revolution CT (256 Cortes)</div>
+      <div><strong>TENSÃO DO TUBO:</strong> <span id="badge-kv">0 kV</span> | <strong>CORRENTE:</strong> <span id="badge-ma">0 mA</span></div>
+      <div id="badge-status" style="color:#f87171; margin-top:2px;">Aguardando energização do Gantry...</div>
+    </div>
+  </div>
+
+  <div id="telemetry-panel">
+    <div class="hud-grid">
+      <div class="hud-card">
+        <div class="label">Velocidade do Rotor</div>
+        <div class="value" id="hud-rpm">0 RPM</div>
+        <div class="sub" id="hud-period">Tempo/Rotação: -- s</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Posição da Mesa (Z)</div>
+        <div class="value" id="hud-zpos">0.0 mm</div>
+        <div class="sub" id="hud-region">Região: Crânio / Tórax</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Índice de Dose (CTDIvol)</div>
+        <div class="value" id="hud-dose">0.0 mGy</div>
+        <div class="sub">Modulação Automática SmartmA</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Atenuação Média</div>
+        <div class="value" id="hud-hu">0 HU</div>
+        <div class="sub">Escala Hounsfield em Tempo Real</div>
+      </div>
+    </div>
+
+    <!-- Visor DICOM de Reconstrução Tomográfica em Escala de Cinza -->
+    <div class="ct-viewer-box">
+      <div class="chart-header">
+        <span>RECONSTRUÇÃO TOMOGRÁFICA AXIAL (DICOM)</span>
+        <span style="color:#00f5d4;" id="dicom-slice-num">SLICE #001</span>
+      </div>
+      <div class="ct-viewer-body">
+        <canvas id="ct-slice-canvas" width="170" height="170"></canvas>
+        <div class="dicom-meta">
+          <div>
+            <div><strong>MOD:</strong> <span class="dicom-tag">CT // AXIAL</span></div>
+            <div><strong>ALGORITMO:</strong> ASiR-V 50%</div>
+            <div><strong>ESPESSURA:</strong> 0.625 mm</div>
+            <div><strong>JANELA:</strong> <span id="dicom-window">W:400 L:40</span></div>
+          </div>
+          <div>
+            <div><strong>CORTE Z:</strong> <span id="dicom-z" class="dicom-tag">-60.0 mm</span></div>
+            <div><strong>REGIÃO:</strong> <span id="dicom-organ">Pescoço</span></div>
+            <div id="dicom-live-flag" style="color:#64748b; margin-top:2px;">● AGUARDANDO FEIXE</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-header">
+        <span>PERFIL DE ATENUAÇÃO HOUNSFIELD (HU)</span>
+        <span style="color:#00f5d4;">-1000 a +1000 HU</span>
+      </div>
+      <svg id="hu-chart"></svg>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-header">
+        <span>SINOGRAMA / SINAL DOS DETECTORES</span>
+        <span style="color:#f59e0b;">DETECTOR ARRAY</span>
+      </div>
+      <svg id="detector-chart"></svg>
+    </div>
+
+    <div class="disclaimer-bar">
+      This is for informational purposes only. For medical advice or diagnosis, consult a professional. AI responses may include mistakes.
+    </div>
+  </div>
+</main>
+
+<script>
+const sim = {
+  powerOn: false,
+  spinning: false,
+  xrayActive: false,
+  targetRPM: 120,
+  currentRPM: 0,
+  rotorAngle: 0,
+  tableSpeed: 25,
+  tableOffsetZ: -60,
+  currentHU: -950,
+  ctdiDose: 0,
+  huHistory: [],
+  maxHistory: 110,
+  csvLogs: [],
+  sliceIndex: 1,
+  scanLineY: 0
+};
+
+const btnPower = document.getElementById('btn-power');
+const btnSpin = document.getElementById('btn-spin');
+const btnXray = document.getElementById('btn-xray');
+const spinnerRpm = document.getElementById('spinner-rpm');
+const ctrlTable = document.getElementById('ctrl-table');
+const btnCsv = document.getElementById('btn-csv');
+
+const sliceCanvas = document.getElementById('ct-slice-canvas');
+const sliceCtx = sliceCanvas.getContext('2d');
+
+// Função auxiliar para desenhar círculo no Canvas 2D nativo (evita TypeError: sliceCtx.circle is not a function)
+function drawSliceCircle(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+btnPower.addEventListener('click', () => {
+  sim.powerOn = !sim.powerOn;
+  if (!sim.powerOn) {
+    sim.spinning = false;
+    sim.xrayActive = false;
+    btnPower.textContent = 'Sistema: DESLIGADO';
+    btnPower.className = 'btn-power-off';
+    btnSpin.textContent = 'Giro Gantry: OFF';
+    btnSpin.classList.remove('active');
+    btnXray.textContent = 'Feixe Raios-X: OFF';
+    btnXray.classList.remove('active');
+  } else {
+    btnPower.textContent = 'Sistema: LIGADO';
+    btnPower.className = 'btn-power-on active';
+  }
+});
+
+btnSpin.addEventListener('click', () => {
+  if (!sim.powerOn) return;
+  sim.spinning = !sim.spinning;
+  btnSpin.textContent = sim.spinning ? 'Giro Gantry: ON' : 'Giro Gantry: OFF';
+  btnSpin.classList.toggle('active', sim.spinning);
+  if (!sim.spinning) {
+    sim.xrayActive = false;
+    btnXray.textContent = 'Feixe Raios-X: OFF';
+    btnXray.classList.remove('active');
+  }
+});
+
+btnXray.addEventListener('click', () => {
+  if (!sim.powerOn || !sim.spinning) return;
+  sim.xrayActive = !sim.xrayActive;
+  btnXray.textContent = sim.xrayActive ? 'Feixe Raios-X: ATIVO' : 'Feixe Raios-X: OFF';
+  btnXray.classList.toggle('active', sim.xrayActive);
+});
+
+spinnerRpm.addEventListener('input', (e) => {
+  let val = parseInt(e.target.value, 10);
+  if (isNaN(val)) val = 10;
+  val = Math.max(10, Math.min(240, val));
+  sim.targetRPM = val;
+  document.getElementById('val-rpm').textContent = val;
+});
+
+ctrlTable.addEventListener('input', (e) => {
+  sim.tableSpeed = parseFloat(e.target.value);
+  document.getElementById('val-table').textContent = sim.tableSpeed + ' mm/s';
+});
+
+btnCsv.addEventListener('click', () => {
+  if (sim.csvLogs.length === 0) return;
+  const headers = ['ID', 'Timestamp', 'RPM', 'Posicao_Maca_mm', 'Regiao_Anatomica', 'Atenuacao_HU', 'CTDIvol_mGy', 'RaiosX'];
+  const rows = [headers.join(',')];
+  sim.csvLogs.forEach(r => {
+    rows.push([r.id, r.time, r.rpm, r.z, '"' + r.region + '"', r.hu, r.dose, r.xray].join(','));
+  });
+  const csvContent = '\uFEFF' + rows.join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'ge_tomografo_telemetria_' + Date.now() + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+// Sincroniza exatamente a posição da maca no túnel lateral com a região anatômica reconstruída!
+function getAnatomicalData(zMm) {
+  // No desenho lateral:
+  // Cabeça fica em -0.82 * scaleR (zMm entre -160 e -85)
+  // Pescoço/Cervical fica entre -85 e -40
+  // Tórax fica entre -40 e +35
+  // Abdômen fica entre +35 e +95
+  // Pelve/Pernas fica entre +95 e +160
+  if (zMm < -85) {
+    return {
+      code: 'CRANIO',
+      region: 'Crânio / Encéfalo',
+      window: 'W:80 L:40',
+      baseHU: 42 + Math.sin(zMm * 0.15) * 18,
+      boneFactor: 0.85
+    };
+  } else if (zMm < -40) {
+    return {
+      code: 'CERVICAL',
+      region: 'Coluna Cervical',
+      window: 'W:350 L:50',
+      baseHU: 110 + Math.cos(zMm * 0.2) * 45,
+      boneFactor: 0.7
+    };
+  } else if (zMm < 35) {
+    return {
+      code: 'TORAX',
+      region: 'Tórax / Pulmões',
+      window: 'W:1500 L:-600',
+      baseHU: -620 + Math.sin(zMm * 0.12) * 160,
+      boneFactor: 0.35
+    };
+  } else if (zMm < 95) {
+    return {
+      code: 'ABDOMEN',
+      region: 'Abdômen / Fígado',
+      window: 'W:400 L:40',
+      baseHU: 58 + Math.cos(zMm * 0.1) * 24,
+      boneFactor: 0.3
+    };
+  } else {
+    return {
+      code: 'PELVE',
+      region: 'Pelve / Membros Inf.',
+      window: 'W:450 L:50',
+      baseHU: 280 + Math.sin(zMm * 0.14) * 120,
+      boneFactor: 0.9
+    };
+  }
+}
+
+// ============================================================================
+// RENDERIZAÇÃO DA IMAGEM TOMOGRÁFICA AXIAL EM ESCALA DE CINZA (CANVAS DICOM)
+// ============================================================================
+function renderTomographicSlice(anatomy) {
+  const w = sliceCanvas.width;
+  const h = sliceCanvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+
+  sliceCtx.fillStyle = '#000000';
+  sliceCtx.fillRect(0, 0, w, h);
+
+  // Círculo de FOV (Field of View) do tomógrafo
+  sliceCtx.strokeStyle = '#1e293b';
+  sliceCtx.lineWidth = 1;
+  sliceCtx.beginPath();
+  sliceCtx.arc(cx, cy, w * 0.46, 0, Math.PI * 2);
+  sliceCtx.stroke();
+
+  if (!sim.powerOn) {
+    sliceCtx.fillStyle = '#475569';
+    sliceCtx.font = 'bold 10px Consolas, monospace';
+    sliceCtx.textAlign = 'center';
+    sliceCtx.fillText('GANTRY OFFLINE', cx, cy);
+    return;
+  }
+
+  if (!sim.xrayActive || sim.currentRPM < 5) {
+    sliceCtx.fillStyle = '#64748b';
+    sliceCtx.font = 'bold 10px Consolas, monospace';
+    sliceCtx.textAlign = 'center';
+    sliceCtx.fillText('SEM EMISSÃO RX', cx, cy - 4);
+    sliceCtx.font = '9px Consolas, monospace';
+    sliceCtx.fillText('Ative o Feixe Raios-X', cx, cy + 10);
+    return;
+  }
+
+  const zFactor = Math.sin(sim.tableOffsetZ * 0.08);
+
+  sliceCtx.save();
+  sliceCtx.translate(cx, cy);
+
+  // Apoio da mesa (tampo radiotransparente na base)
+  sliceCtx.strokeStyle = '#383838';
+  sliceCtx.lineWidth = 3;
+  sliceCtx.beginPath();
+  sliceCtx.arc(0, 26, 56, 0.25 * Math.PI, 0.75 * Math.PI);
+  sliceCtx.stroke();
+
+  if (anatomy.code === 'CRANIO') {
+    // Calota craniana (Osso cortical brilhante ~ +1000 HU)
+    sliceCtx.fillStyle = '#f8fafc';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(0, 0, 44 + zFactor * 4, 52 + zFactor * 4, 0, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+    // Parênquima cerebral (Massa cinzenta/branca ~ +35 HU)
+    sliceCtx.fillStyle = '#6b7280';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(0, 0, 38 + zFactor * 4, 46 + zFactor * 4, 0, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+    // Fissura inter-hemisférica
+    sliceCtx.strokeStyle = '#374151';
+    sliceCtx.lineWidth = 1.5;
+    sliceCtx.beginPath();
+    sliceCtx.moveTo(0, -44);
+    sliceCtx.lineTo(0, 44);
+    sliceCtx.stroke();
+
+    // Ventrículos laterais (LCR hipodenso ~ +5 HU)
+    sliceCtx.fillStyle = '#1f2937';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(-9, -2, 5, 15 + zFactor * 3, -0.2, 0, Math.PI * 2);
+    sliceCtx.ellipse(9, -2, 5, 15 + zFactor * 3, 0.2, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+  } else if (anatomy.code === 'CERVICAL') {
+    // Contorno do pescoço (Tecido mole)
+    sliceCtx.fillStyle = '#52525b';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(0, 4, 42, 36, 0, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+    // Traqueia (Ar ~ -1000 HU, preto)
+    sliceCtx.fillStyle = '#09090b';
+    drawSliceCircle(sliceCtx, 0, -14, 9);
+
+    // Carótidas / Jugulares
+    sliceCtx.fillStyle = '#d4d4d8';
+    drawSliceCircle(sliceCtx, -18, -6, 4);
+    drawSliceCircle(sliceCtx, 18, -6, 4);
+
+    // Vértebra cervical + Processo espinhoso (Osso)
+    sliceCtx.fillStyle = '#fafafa';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(0, 12, 12, 9, 0, 0, Math.PI * 2);
+    sliceCtx.fill();
+    sliceCtx.fillRect(-3, 18, 6, 12);
+
+  } else if (anatomy.code === 'TORAX') {
+    // Caixa torácica
+    sliceCtx.fillStyle = '#52525b';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(0, 2, 66, 48, 0, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+    // Arcos costais (Costelas hiperdensas)
+    sliceCtx.strokeStyle = '#e4e4e7';
+    sliceCtx.lineWidth = 2.5;
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(0, 2, 59, 41, 0, 0, Math.PI * 2);
+    sliceCtx.stroke();
+
+    // Pulmão Direito e Esquerdo (Parênquima aerado ~ -750 HU)
+    sliceCtx.fillStyle = '#121417';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(-26, 2, 23, 31 + zFactor * 3, -0.1, 0, Math.PI * 2);
+    sliceCtx.ellipse(26, 2, 23, 31 + zFactor * 3, 0.1, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+    // Trama vascular pulmonar sutil
+    sliceCtx.strokeStyle = '#3f3f46';
+    sliceCtx.lineWidth = 1;
+    sliceCtx.beginPath();
+    sliceCtx.moveTo(-16, 0);
+    sliceCtx.lineTo(-36, -12);
+    sliceCtx.moveTo(-16, 4);
+    sliceCtx.lineTo(-38, 15);
+    sliceCtx.moveTo(16, 0);
+    sliceCtx.lineTo(36, -12);
+    sliceCtx.moveTo(16, 4);
+    sliceCtx.lineTo(38, 15);
+    sliceCtx.stroke();
+
+    // Mediastino / Silhueta Cardíaca
+    sliceCtx.fillStyle = '#9ca3af';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(4, -6, 16, 18, 0.25, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+    // Aorta descendente
+    sliceCtx.fillStyle = '#e5e7eb';
+    drawSliceCircle(sliceCtx, -6, 14, 6);
+
+    // Corpo vertebral torácico + Canal medular
+    sliceCtx.fillStyle = '#ffffff';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(0, 26, 11, 9, 0, 0, Math.PI * 2);
+    sliceCtx.fill();
+    sliceCtx.fillStyle = '#374151';
+    drawSliceCircle(sliceCtx, 0, 28, 3.5);
+
+  } else if (anatomy.code === 'ABDOMEN') {
+    // Parede abdominal
+    sliceCtx.fillStyle = '#52525b';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(0, 2, 64, 46, 0, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+    // Fígado
+    sliceCtx.fillStyle = '#8e96a0';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(-22, -2, 26, 28 + zFactor * 3, -0.15, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+    // Baço
+    sliceCtx.fillStyle = '#858d97';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(36, 10, 13, 18, 0.3, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+    // Estômago
+    sliceCtx.fillStyle = '#18181b';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(16, -14, 15, 11, -0.2, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+    // Rins bilaterais
+    sliceCtx.fillStyle = '#a1a1aa';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(-24, 20, 10, 8, 0.3, 0, Math.PI * 2);
+    sliceCtx.ellipse(24, 20, 10, 8, -0.3, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+    // Aorta abdominal
+    sliceCtx.fillStyle = '#e4e4e7';
+    drawSliceCircle(sliceCtx, -4, 12, 5.5);
+
+    // Vértebra lombar
+    sliceCtx.fillStyle = '#ffffff';
+    sliceCtx.beginPath();
+    sliceCtx.ellipse(0, 25, 13, 10, 0, 0, Math.PI * 2);
+    sliceCtx.fill();
+
+  } else {
+    // PELVE / MEMBROS INFERIORES
+    if (sim.tableOffsetZ < 130) {
+      // Corte Pélvico
+      sliceCtx.fillStyle = '#52525b';
+      sliceCtx.beginPath();
+      sliceCtx.ellipse(0, 2, 64, 44, 0, 0, Math.PI * 2);
+      sliceCtx.fill();
+
+      // Bexiga urinária
+      sliceCtx.fillStyle = '#3f3f46';
+      sliceCtx.beginPath();
+      sliceCtx.ellipse(0, -14, 18, 13, 0, 0, Math.PI * 2);
+      sliceCtx.fill();
+
+      // Ossos ilíacos / Cabeças femorais
+      sliceCtx.fillStyle = '#ffffff';
+      sliceCtx.beginPath();
+      sliceCtx.ellipse(-34, 6, 14, 22, -0.35, 0, Math.PI * 2);
+      sliceCtx.ellipse(34, 6, 14, 22, 0.35, 0, Math.PI * 2);
+      sliceCtx.fill();
+
+      // Sacro
+      sliceCtx.beginPath();
+      sliceCtx.ellipse(0, 24, 16, 9, 0, 0, Math.PI * 2);
+      sliceCtx.fill();
+    } else {
+      // Corte Bilateral das Coxas / Fêmures
+      sliceCtx.fillStyle = '#52525b';
+      drawSliceCircle(sliceCtx, -30, 4, 25);
+      drawSliceCircle(sliceCtx, 30, 4, 25);
+
+      // Diáfises Femorais (Osso cortical + medular)
+      sliceCtx.fillStyle = '#ffffff';
+      drawSliceCircle(sliceCtx, -30, 4, 8);
+      drawSliceCircle(sliceCtx, 30, 4, 8);
+
+      sliceCtx.fillStyle = '#71717a';
+      drawSliceCircle(sliceCtx, -30, 4, 3.5);
+      drawSliceCircle(sliceCtx, 30, 4, 3.5);
+    }
+  }
+
+  // Ruído quântico sutil de fótons
+  for (let i = 0; i < 85; i++) {
+    const rx = (Math.random() - 0.5) * 120;
+    const ry = (Math.random() - 0.5) * 95;
+    if (rx * rx + ry * ry < 4200) {
+      sliceCtx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.12)';
+      sliceCtx.fillRect(rx, ry, 1.5, 1.5);
+    }
+  }
+
+  sliceCtx.restore();
+
+  // Linha de varredura de reconstrução helicoidal em tempo real
+  sim.scanLineY = (sim.scanLineY + (sim.currentRPM / 45)) % h;
+  sliceCtx.strokeStyle = 'rgba(0, 245, 212, 0.45)';
+  sliceCtx.lineWidth = 1;
+  sliceCtx.beginPath();
+  sliceCtx.moveTo(0, sim.scanLineY);
+  sliceCtx.lineTo(w, sim.scanLineY);
+  sliceCtx.stroke();
+
+  // Marcadores anatômicos DICOM (A, P, R, L)
+  sliceCtx.fillStyle = '#94a3b8';
+  sliceCtx.font = 'bold 9px Consolas, monospace';
+  sliceCtx.textAlign = 'center';
+  sliceCtx.fillText('A', cx, 11);
+  sliceCtx.fillText('P', cx, h - 4);
+  sliceCtx.fillText('R', 8, cy + 3);
+  sliceCtx.fillText('L', w - 8, cy + 3);
+}
+
+// ============================================================================
+// CICLO OFICIAL P5.JS (SETUP, WINDOWRESIZED E DRAW)
+// ============================================================================
+function setup() {
+  const container = document.getElementById('sim-container');
+  const canvas = createCanvas(container.clientWidth, container.clientHeight);
+  canvas.parent('sim-container');
+  textFont('Consolas');
+}
+
+function windowResized() {
+  const container = document.getElementById('sim-container');
+  resizeCanvas(container.clientWidth, container.clientHeight);
+}
+
+function draw() {
+  const dt = Math.min(0.05, deltaTime / 1000);
+
+  const desiredRPM = (sim.powerOn && sim.spinning) ? sim.targetRPM : 0;
+  sim.currentRPM = lerp(sim.currentRPM, desiredRPM, dt * 2.2);
+  if (sim.currentRPM < 0.2) sim.currentRPM = 0;
+
+  const radPerSec = (sim.currentRPM * TWO_PI) / 60;
+  sim.rotorAngle = (sim.rotorAngle + radPerSec * dt) % TWO_PI;
+
+  if (sim.powerOn && sim.spinning) {
+    sim.tableOffsetZ += sim.tableSpeed * dt * 0.45;
+    if (sim.tableOffsetZ > 155) sim.tableOffsetZ = -155;
+    if (sim.tableOffsetZ < -155) sim.tableOffsetZ = 155;
+  }
+
+  const anatomy = getAnatomicalData(sim.tableOffsetZ);
+  if (sim.xrayActive && sim.currentRPM > 5) {
+    const angularMod = sin(sim.rotorAngle * 2) * 45 * anatomy.boneFactor;
+    sim.currentHU = anatomy.baseHU + angularMod + random(-8, 8);
+    sim.ctdiDose = (sim.targetRPM / 120) * 14.2 + abs(sin(sim.rotorAngle)) * 1.4;
+    if (frameCount % 6 === 0) {
+      sim.sliceIndex = (sim.sliceIndex % 256) + 1;
+    }
+  } else if (sim.powerOn) {
+    sim.currentHU = -980 + random(-4, 4);
+    sim.ctdiDose = 0;
+  } else {
+    sim.currentHU = 0;
+    sim.ctdiDose = 0;
+  }
+
+  background(4, 10, 19);
+  drawExamRoomGrid();
+
+  const gantryX = width * 0.30;
+  const gantryY = height * 0.54;
+  const gantryRadius = min(width * 0.21, height * 0.34);
+
+  const sideX = width * 0.72;
+  const sideY = height * 0.56;
+
+  drawSideScannerWithPatient(sideX, sideY, gantryRadius * 0.95);
+  drawFrontalGantry(gantryX, gantryY, gantryRadius);
+
+  if (frameCount % 2 === 0) {
+    renderTomographicSlice(anatomy);
+  }
+
+  if (frameCount % 3 === 0) {
+    if (sim.powerOn) {
+      sim.huHistory.push(sim.currentHU);
+      if (sim.huHistory.length > sim.maxHistory) sim.huHistory.shift();
+    }
+    updateHUD(anatomy);
+  }
+
+  if (sim.powerOn && sim.xrayActive && frameCount % 15 === 0) {
+    sim.csvLogs.push({
+      id: sim.csvLogs.length + 1,
+      time: new Date().toISOString(),
+      rpm: sim.currentRPM.toFixed(1),
+      z: sim.tableOffsetZ.toFixed(1),
+      region: anatomy.region,
+      hu: sim.currentHU.toFixed(1),
+      dose: sim.ctdiDose.toFixed(2),
+      xray: 'ATIVO'
+    });
+    btnCsv.textContent = 'Exportar CSV (' + sim.csvLogs.length + ')';
+  }
+}
+
+function drawExamRoomGrid() {
+  stroke(20, 48, 78, 70);
+  strokeWeight(1);
+  for (let x = 0; x < width; x += 40) {
+    line(x, 0, x, height);
+  }
+  for (let y = 0; y < height; y += 40) {
+    line(0, y, width, y);
+  }
+  stroke(30, 80, 125, 140);
+  strokeWeight(2);
+  line(0, height * 0.88, width, height * 0.88);
+}
+
+function drawFrontalGantry(cx, cy, r) {
+  push();
+  translate(cx, cy);
+
+  fill(18, 32, 52);
+  stroke(45, 95, 145);
+  strokeWeight(1.5);
+  rectMode(CENTER);
+  rect(0, r * 0.82, r * 1.35, r * 0.65, 10);
+
+  fill(226, 232, 240);
+  stroke(56, 189, 248);
+  strokeWeight(2);
+  circle(0, 0, r * 2.15);
+
+  noFill();
+  stroke(2, 132, 199);
+  strokeWeight(5);
+  circle(0, 0, r * 1.98);
+
+  fill(8, 16, 28);
+  stroke(30, 58, 95);
+  strokeWeight(2);
+  circle(0, 0, r * 1.72);
+
+  push();
+  rotate(sim.rotorAngle);
+
+  const trackR = r * 0.72;
+
+  noFill();
+  stroke(71, 85, 105);
+  strokeWeight(6);
+  circle(0, 0, trackR * 2);
+
+  fill(sim.xrayActive ? '#f59e0b' : '#94a3b8');
+  stroke(15, 23, 42);
+  strokeWeight(1.5);
+  rect(0, -trackR, 34, 22, 4);
+
+  noFill();
+  stroke(sim.powerOn ? '#00f5d4' : '#475569');
+  strokeWeight(7);
+  arc(0, 0, trackR * 2, trackR * 2, HALF_PI - 0.58, HALF_PI + 0.58);
+
+  if (sim.xrayActive && sim.currentRPM > 5) {
+    noStroke();
+    fill(245, 158, 11, 55 + sin(frameCount * 0.5) * 15);
+    const detX1 = cos(HALF_PI - 0.55) * trackR;
+    const detY1 = sin(HALF_PI - 0.55) * trackR;
+    const detX2 = cos(HALF_PI + 0.55) * trackR;
+    const detY2 = sin(HALF_PI + 0.55) * trackR;
+    triangle(0, -trackR + 10, detX1, detY1, detX2, detY2);
+
+    stroke(251, 191, 36, 180);
+    strokeWeight(1.5);
+    line(0, -trackR + 10, 0, trackR);
+  }
+  pop();
+
+  fill(30, 41, 59);
+  stroke(71, 85, 105);
+  strokeWeight(1.5);
+  arc(0, r * 0.24, r * 0.68, r * 0.22, 0, PI);
+
+  fill(148, 163, 184);
+  stroke(203, 213, 225);
+  strokeWeight(1.5);
+  ellipse(0, r * 0.08, r * 0.52, r * 0.34);
+
+  if (sim.xrayActive) {
+    fill(15, 23, 42, 200);
+    noStroke();
+    ellipse(-r * 0.11, r * 0.06, r * 0.16, r * 0.18);
+    ellipse(r * 0.11, r * 0.06, r * 0.16, r * 0.18);
+    fill(255, 255, 255, 230);
+    circle(0, r * 0.17, r * 0.08);
+  }
+
+  if (sim.powerOn) {
+    stroke(0, 245, 212, 130);
+    strokeWeight(1);
+    line(-r * 0.85, 0, r * 0.85, 0);
+    line(0, -r * 0.85, 0, r * 0.85);
+  }
+
+  fill(9, 21, 38);
+  stroke(56, 189, 248);
+  strokeWeight(1.5);
+  rect(0, -r * 0.93, 96, 22, 4);
+  fill(sim.powerOn ? '#00f5d4' : '#64748b');
+  noStroke();
+  textAlign(CENTER, CENTER);
+  textSize(10);
+  text(sim.powerOn ? Math.round(sim.currentRPM) + ' RPM' : 'OFFLINE', 0, -r * 0.93);
+
+  fill(148, 163, 184);
+  textSize(11);
+  text('VISTA AXIAL // ROTOR & DETECTORES', 0, r * 1.24);
+  pop();
+}
+
+function drawSideScannerWithPatient(cx, cy, scaleR) {
+  push();
+  translate(cx, cy);
+
+  const floorY = height * 0.32;
+  const tableY = floorY - scaleR * 0.65;
+
+  fill(203, 213, 225);
+  stroke(71, 85, 105);
+  strokeWeight(1.5);
+  rectMode(CORNER);
+  rect(scaleR * 0.35, tableY + 12, scaleR * 1.15, floorY - (tableY + 12), 6);
+
+  fill(2, 132, 199);
+  noStroke();
+  rect(scaleR * 0.35, tableY + 26, scaleR * 1.15, 10);
+
+  // Quando tableOffsetZ = -160, a cabeça (-0.82*scaleR) passa pelo feixe (x=0).
+  // Quando tableOffsetZ = +160, as pernas (+0.82*scaleR) passam pelo feixe (x=0).
+  const slideX = map(sim.tableOffsetZ, -160, 160, scaleR * 0.82, -scaleR * 0.82);
+
+  push();
+  translate(slideX, tableY);
+
+  fill(30, 41, 59);
+  stroke(100, 116, 139);
+  strokeWeight(1.5);
+  rect(-scaleR * 1.1, 0, scaleR * 2.2, 11, 4);
+
+  noStroke();
+  // Cabeça (lado esquerdo: -0.82 * scaleR)
+  fill(226, 190, 165);
+  circle(-scaleR * 0.82, -13, 22);
+  // Travesseiro
+  fill(56, 189, 248, 160);
+  rect(-scaleR * 0.95, -4, 34, 5, 2);
+  // Tronco (Tórax e Abdômen)
+  fill(56, 189, 248);
+  rect(-scaleR * 0.68, -19, scaleR * 0.82, 19, 8);
+  // Pelve e Pernas (lado direito: +0.12 a +0.90 * scaleR)
+  fill(125, 211, 252);
+  rect(scaleR * 0.12, -16, scaleR * 0.78, 16, 6);
+  // Braços
+  fill(226, 190, 165);
+  rect(-scaleR * 0.55, -11, scaleR * 0.52, 6, 3);
+  pop();
+
+  const gantryW = scaleR * 0.68;
+  const gantryH = scaleR * 1.85;
+  const gantryTop = floorY - gantryH;
+
+  fill(241, 245, 249, 235);
+  stroke(56, 189, 248);
+  strokeWeight(2);
+  rect(-gantryW / 2, gantryTop, gantryW, gantryH, 14);
+
+  fill(2, 132, 199);
+  noStroke();
+  rect(-gantryW / 2, gantryTop + 26, gantryW, 14);
+
+  fill(15, 23, 42, 185);
+  stroke(56, 189, 248, 140);
+  strokeWeight(1.5);
+  rect(-gantryW * 0.44, tableY - 46, gantryW * 0.88, 62, 6);
+
+  if (sim.xrayActive && sim.currentRPM > 5) {
+    stroke(245, 158, 11, 220);
+    strokeWeight(3);
+    line(0, tableY - 44, 0, tableY + 14);
+
+    stroke(245, 158, 11, 70);
+    strokeWeight(12);
+    line(0, tableY - 44, 0, tableY + 14);
+  } else if (sim.powerOn) {
+    stroke(0, 245, 212, 160);
+    strokeWeight(1.5);
+    line(0, tableY - 44, 0, tableY + 14);
+  }
+
+  fill(2, 132, 199);
+  noStroke();
+  circle(0, gantryTop + 62, 26);
+  fill(255);
+  textAlign(CENTER, CENTER);
+  textSize(11);
+  text('GE', 0, gantryTop + 62);
+
+  fill(148, 163, 184);
+  textSize(11);
+  text('VISTA LATERAL // MACA & TÚNEL DE VARREDURA', 0, floorY + 24);
+  pop();
+}
+
+function updateHUD(anatomy) {
+  document.getElementById('hud-rpm').textContent = Math.round(sim.currentRPM) + ' RPM';
+  const period = sim.currentRPM > 1 ? (60 / sim.currentRPM).toFixed(2) + ' s' : '-- s';
+  document.getElementById('hud-period').textContent = 'Tempo/Rotação: ' + period;
+
+  document.getElementById('hud-zpos').textContent = sim.tableOffsetZ.toFixed(1) + ' mm';
+  document.getElementById('hud-region').textContent = 'Região: ' + anatomy.region;
+
+  document.getElementById('hud-dose').textContent = sim.ctdiDose.toFixed(1) + ' mGy';
+  document.getElementById('hud-hu').textContent = Math.round(sim.currentHU) + ' HU';
+
+  document.getElementById('dicom-slice-num').textContent = 'SLICE #' + String(sim.sliceIndex).padStart(3, '0');
+  document.getElementById('dicom-window').textContent = anatomy.window;
+  document.getElementById('dicom-z').textContent = sim.tableOffsetZ.toFixed(1) + ' mm';
+  document.getElementById('dicom-organ').textContent = anatomy.region;
+
+  const liveFlag = document.getElementById('dicom-live-flag');
+  if (sim.xrayActive && sim.currentRPM > 5) {
+    liveFlag.textContent = '● RECONSTRUINDO AO VIVO';
+    liveFlag.style.color = '#f59e0b';
+  } else if (sim.powerOn) {
+    liveFlag.textContent = '● STANDBY // PRONTO';
+    liveFlag.style.color = '#00f5d4';
+  } else {
+    liveFlag.textContent = '● SISTEMA DESLIGADO';
+    liveFlag.style.color = '#64748b';
+  }
+
+  document.getElementById('badge-kv').textContent = sim.xrayActive ? '120 kV' : '0 kV';
+  document.getElementById('badge-ma').textContent = sim.xrayActive ? Math.round(280 + (sim.targetRPM * 0.8)) + ' mA' : '0 mA';
+
+  const statusEl = document.getElementById('badge-status');
+  if (!sim.powerOn) {
+    statusEl.textContent = 'Aguardando energização do Gantry...';
+    statusEl.style.color = '#f87171';
+  } else if (!sim.spinning) {
+    statusEl.textContent = 'Sistema energizado. Inicie o Giro do Gantry.';
+    statusEl.style.color = '#38bdf8';
+  } else if (!sim.xrayActive) {
+    statusEl.textContent = 'Gantry em rotação. Pronto para emissão de Raios-X.';
+    statusEl.style.color = '#00f5d4';
+  } else {
+    statusEl.textContent = 'AQUISIÇÃO HELICOIDAL EM ANDAMENTO...';
+    statusEl.style.color = '#f59e0b';
+  }
+
+  renderHUChart();
+  renderDetectorChart();
+}
+
+function renderHUChart() {
+  const svg = document.getElementById('hu-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 320;
+  const h = rect.height || 110;
+
+  if (sim.huHistory.length < 2) {
+    svg.innerHTML = '<line x1="0" y1="' + (h / 2) + '" x2="' + w + '" y2="' + (h / 2) + '" stroke="#173a5e" stroke-dasharray="3,3" />';
+    return;
+  }
+
+  let pathD = '';
+  sim.huHistory.forEach((hu, i) => {
+    const x = (i / (sim.maxHistory - 1)) * w;
+    const norm = constrain((hu + 1000) / 2000, 0, 1);
+    const y = h - norm * (h - 10) - 5;
+    pathD += (i === 0 ? 'M ' : 'L ') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+  });
+
+  const zeroY = h / 2;
+  svg.innerHTML =
+    '<line x1="0" y1="' + zeroY + '" x2="' + w + '" y2="' + zeroY + '" stroke="#1e4976" stroke-dasharray="3,3" />' +
+    '<text x="4" y="' + (zeroY - 4) + '" fill="#64748b" font-size="9">0 HU (Água)</text>' +
+    '<path d="' + pathD + '" fill="none" stroke="#00f5d4" stroke-width="2" />';
+}
+
+function renderDetectorChart() {
+  const svg = document.getElementById('detector-chart');
+  const rect = svg.getBoundingClientRect();
+  const w = rect.width || 320;
+  const h = rect.height || 100;
+
+  const channels = 48;
+  let pathD = 'M 0 ' + h + ' ';
+
+  for (let i = 0; i <= channels; i++) {
+    const x = (i / channels) * w;
+    const centerDist = Math.abs(i - channels / 2) / (channels / 2);
+    let signal = 6;
+
+    if (sim.xrayActive && sim.currentRPM > 5) {
+      const projection = cos(centerDist * PI * 0.5) * 65;
+      const rotationWave = sin(sim.rotorAngle * 3 + i * 0.25) * 18;
+      signal = Math.max(8, projection + rotationWave + random(-4, 4));
+    } else if (sim.powerOn) {
+      signal = 8 + random(0, 4);
+    }
+
+    const y = h - (signal / 100) * (h - 8);
+    pathD += 'L ' + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+  }
+  pathD += 'L ' + w + ' ' + h + ' Z';
+
+  svg.innerHTML =
+    '<line x1="0" y1="' + (h * 0.5) + '" x2="' + w + '" y2="' + (h * 0.5) + '" stroke="#173a5e" stroke-dasharray="2,2" />' +
+    '<path d="' + pathD + '" fill="rgba(245, 158, 11, 0.25)" stroke="#f59e0b" stroke-width="1.6" />';
+}
+</script>
+</body>
+</html>

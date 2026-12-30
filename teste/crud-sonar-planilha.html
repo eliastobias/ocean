@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Relatório Geral de Planilhas — Tabela Sonar (OceanDB)</title>
+  <style>
+    :root {
+      --bg-color: #f4f6f9;
+      --card-bg: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --warning: #eab308;
+      --warning-hover: #ca8a04;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --secondary: #64748b;
+      --secondary-hover: #475569;
+      --border: #e2e8f0;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      padding: 24px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 10px;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    /* Cabeçalho principal igual ao layout de referência */
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .page-header h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .page-header p {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Barra de busca */
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .search-input-wrapper {
+      position: relative;
+      flex: 1;
+      max-width: 480px;
+      min-width: 240px;
+    }
+
+    .search-input-wrapper svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    input[type="text"],
+    select {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--text-main);
+      width: 100%;
+    }
+
+    .search-input-wrapper input {
+      padding-left: 36px;
+    }
+
+    input[type="text"]:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    /* Botões */
+    button {
+      padding: 9px 16px;
+      background-color: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, opacity 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button:hover {
+      background-color: var(--primary-hover);
+    }
+
+    button.btn-outline {
+      background-color: #fff;
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+
+    button.btn-outline:hover {
+      background-color: #eff6ff;
+    }
+
+    button.btn-secondary {
+      background-color: var(--secondary);
+      color: #fff;
+    }
+
+    button.btn-secondary:hover {
+      background-color: var(--secondary-hover);
+    }
+
+    button.btn-edit {
+      background-color: var(--warning);
+      color: #1e293b;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+
+    button.btn-edit:hover {
+      background-color: var(--warning-hover);
+    }
+
+    button.btn-danger {
+      background-color: var(--danger);
+      color: #fff;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+
+    button.btn-danger:hover {
+      background-color: var(--danger-hover);
+    }
+
+    /* Formulário / Modal Inline de Nova Planilha ou Alteração */
+    .form-panel {
+      display: none;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .form-panel.active {
+      display: block;
+    }
+
+    .form-panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .form-panel-header h2 {
+      font-size: 1.05rem;
+      color: var(--text-main);
+    }
+
+    .csv-info-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .csv-info-banner.active {
+      display: flex;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-main);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    label span {
+      font-weight: 400;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+    }
+
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Pré-visualização de múltiplas linhas do CSV antes de salvar */
+    .batch-preview-box {
+      display: none;
+      margin-bottom: 16px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+    }
+
+    .batch-preview-box.active {
+      display: block;
+    }
+
+    .batch-preview-box p {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text-main);
+    }
+
+    /* Tabela */
+    .table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      background-color: #f8fafc;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    th:hover {
+      background-color: #f1f5f9;
+    }
+
+    th.no-sort {
+      cursor: default;
+    }
+
+    tr:hover td {
+      background-color: #f8fafc;
+    }
+
+    .actions-cell {
+      display: flex;
+      gap: 6px;
+    }
+
+    .status-bar {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      min-height: 20px;
+    }
+
+    .status-error {
+      color: var(--danger);
+      font-weight: 500;
+    }
+
+    .status-success {
+      color: #059669;
+      font-weight: 500;
+    }
+
+    /* Paginação */
+    .pagination-bar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      margin-top: 16px;
+      gap: 12px;
+    }
+
+    .pagination-summary {
+      grid-column: 1;
+      justify-self: start;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .pagination-pages {
+      grid-column: 2;
+      justify-self: center;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .page-btn {
+      padding: 6px 12px;
+      background: #fff;
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .page-btn:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+
+    .page-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .page-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      background: #f8fafc;
+    }
+
+    @media (max-width: 768px) {
+      .pagination-bar {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .form-actions {
+        justify-content: stretch;
+      }
+      .form-actions button {
+        flex: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <!-- Cabeçalho com botão "+ Nova Planilha" que abre o seletor CSV -->
+      <div class="page-header">
+        <div>
+          <h1>Relatório Geral de Planilhas — Sonar</h1>
+          <p>Banco de Dados: oceandb | Tabela: sonar (COL 1 a COL 12)</p>
+        </div>
+        <div>
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" style="display: none;">
+          <button type="button" id="newSheetBtn">+ Nova Planilha</button>
+        </div>
+      </div>
+
+      <!-- Formulário carregado ao selecionar CSV ou ao clicar em Alterar -->
+      <div id="formPanel" class="form-panel">
+        <div class="form-panel-header">
+          <h2 id="formTitle">Carregar Nova Planilha (CSV)</h2>
+          <span id="recordBadge" style="font-size: 0.8rem; color: var(--text-muted);"></span>
+        </div>
+
+        <div id="csvBanner" class="csv-info-banner">
+          <span id="csvBannerText">Arquivo carregado: planilha.csv</span>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <label for="csvRowSelector" style="font-size: 0.8rem; color: #1e40af;">Linha do CSV no formulário:</label>
+            <select id="csvRowSelector" style="width: auto; padding: 4px 8px; font-size: 0.82rem;"></select>
+          </div>
+        </div>
+
+        <form id="sonarForm">
+          <input type="hidden" id="editRowIndex" value="">
+          <div class="form-grid" id="dynamicFields"></div>
+
+          <div class="form-actions">
+            <button type="button" id="cancelBtn" class="btn-secondary">Cancelar</button>
+            <button type="submit" id="saveBtn">Salvar</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Barra de Busca igual à imagem -->
+      <div class="search-bar">
+        <div class="search-input-wrapper">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="searchInput" placeholder="Buscar em qualquer campo da tabela...">
+        </div>
+        <button type="button" id="searchBtn" class="btn-outline">Buscar</button>
+      </div>
+
+      <!-- Tabela com todos os campos e botões Alterar / Excluir -->
+      <div class="table-wrapper">
+        <table id="dataTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="statusMessage" class="status-bar">Pronto. Clique em "+ Nova Planilha" para importar um arquivo .csv.</div>
+
+      <div class="pagination-bar">
+        <div class="pagination-summary" id="paginationSummary">Mostrando 0 resultados</div>
+        <div class="pagination-pages" id="paginationPages"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Estrutura exata da tabela `sonar` (oceandb)
+    const SONAR_COLUMNS = [
+      { name: 'COL 1', max: 7 },
+      { name: 'COL 2', max: 24 },
+      { name: 'COL 3', max: 17 },
+      { name: 'COL 4', max: 11 },
+      { name: 'COL 5', max: 14 },
+      { name: 'COL 6', max: 20 },
+      { name: 'COL 7', max: 16 },
+      { name: 'COL 8', max: 13 },
+      { name: 'COL 9', max: 19 },
+      { name: 'COL 10', max: 22 },
+      { name: 'COL 11', max: 13 },
+      { name: 'COL 12', max: 17 }
+    ];
+
+    const STORAGE_KEY = 'oceandb_sonar_records_v1';
+    const API_URL = 'api.php'; // Opcional: se estiver rodando no Apache/XAMPP com PHP, sincroniza automaticamente
+
+    // Estado da aplicação
+    let records = [];
+    let filteredRecords = [];
+    let pendingCsvRows = [];
+    let currentPage = 1;
+    const rowsPerPage = 10;
+    let sortCol = null;
+    let sortAsc = true;
+
+    // Elementos do DOM
+    const newSheetBtn = document.getElementById('newSheetBtn');
+    const csvFileInput = document.getElementById('csvFileInput');
+    const formPanel = document.getElementById('formPanel');
+    const formTitle = document.getElementById('formTitle');
+    const recordBadge = document.getElementById('recordBadge');
+    const csvBanner = document.getElementById('csvBanner');
+    const csvBannerText = document.getElementById('csvBannerText');
+    const csvRowSelector = document.getElementById('csvRowSelector');
+    const dynamicFields = document.getElementById('dynamicFields');
+    const sonarForm = document.getElementById('sonarForm');
+    const editRowIndexInput = document.getElementById('editRowIndex');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const searchInput = document.getElementById('searchInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const statusMessage = document.getElementById('statusMessage');
+
+    // Inicialização
+    document.addEventListener('DOMContentLoaded', () => {
+      buildFormFields();
+      loadInitialData();
+    });
+
+    function buildFormFields() {
+      dynamicFields.innerHTML = '';
+      SONAR_COLUMNS.forEach((col, index) => {
+        const group = document.createElement('div');
+        group.className = 'control-group';
+
+        const inputId = `field_${index + 1}`;
+        const label = document.createElement('label');
+        label.setAttribute('for', inputId);
+        label.innerHTML = `${col.name} <span>(máx. ${col.max})</span>`;
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.id = inputId;
+        input.name = col.name;
+        input.maxLength = col.max;
+        input.placeholder = col.name;
+
+        group.appendChild(label);
+        group.appendChild(input);
+        dynamicFields.appendChild(group);
+      });
+    }
+
+    function setStatus(msg, type = 'normal') {
+      statusMessage.textContent = msg;
+      statusMessage.className = 'status-bar';
+      if (type === 'error') statusMessage.classList.add('status-error');
+      if (type === 'success') statusMessage.classList.add('status-success');
+    }
+
+    // Carrega do banco (se api.php existir) ou do localStorage do navegador
+    async function loadInitialData() {
+      try {
+        const res = await fetch(`${API_URL}?action=list`);
+        if (res.ok) {
+          const json = await res.json();
+          if (json.success && Array.isArray(json.data)) {
+            records = json.data;
+            saveToLocal();
+            applyFilter();
+            setStatus(`${records.length} registro(s) carregado(s) do banco de dados.`);
+            return;
+          }
+        }
+      } catch (_) {
+        // Segue para armazenamento local caso abra direto o arquivo HTML sem servidor PHP
+      }
+
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          records = JSON.parse(saved);
+        } catch (_) {
+          records = [];
+        }
+      }
+      applyFilter();
+      if (records.length > 0) {
+        setStatus(`${records.length} registro(s) carregado(s).`);
+      }
+    }
+
+    function saveToLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    // ==========================================
+    // FLUXO "+ NOVA PLANILHA" -> SELECIONAR CSV -> FORMULÁRIO
+    // ==========================================
+    newSheetBtn.addEventListener('click', () => {
+      csvFileInput.value = '';
+      csvFileInput.click();
+    });
+
+    csvFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const text = event.target.result;
+        const parsedRows = parseCSV(text);
+
+        if (parsedRows.length === 0) {
+          setStatus('O arquivo CSV está vazio ou não possui linhas válidas.', 'error');
+          return;
+        }
+
+        pendingCsvRows = parsedRows;
+        editRowIndexInput.value = '';
+        formTitle.textContent = 'Nova Planilha — Conferir Dados do CSV';
+        recordBadge.textContent = `${parsedRows.length} linha(s) lida(s)`;
+
+        // Configura banner e seletor de linhas do CSV
+        csvBanner.classList.add('active');
+        csvBannerText.textContent = `Arquivo: ${file.name} (${parsedRows.length} linha(s) encontrada(s))`;
+
+        csvRowSelector.innerHTML = '';
+        parsedRows.forEach((row, idx) => {
+          const opt = document.createElement('option');
+          opt.value = idx;
+          opt.textContent = `Linha ${idx + 1} (${row['COL 1'] || 'Sem COL 1'} - ${row['COL 2'] || ''})`;
+          csvRowSelector.appendChild(opt);
+        });
+
+        fillFormWithRow(parsedRows[0]);
+        formPanel.classList.add('active');
+        saveBtn.textContent = parsedRows.length > 1 ? `Salvar (${parsedRows.length} registros)` : 'Salvar';
+        setStatus(`Arquivo "${file.name}" carregado no formulário. Revise e clique em Salvar.`);
+      };
+
+      reader.onerror = () => {
+        setStatus('Erro ao ler o arquivo CSV selecionado.', 'error');
+      };
+
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    // Atualiza o formulário se o usuário alternar entre as linhas importadas do CSV
+    csvRowSelector.addEventListener('change', () => {
+      const idx = parseInt(csvRowSelector.value, 10);
+      if (!isNaN(idx) && pendingCsvRows[idx]) {
+        fillFormWithRow(pendingCsvRows[idx]);
+      }
+    });
+
+    // Sincroniza edições feitas nos inputs com a linha selecionada do CSV pendente
+    dynamicFields.addEventListener('input', (e) => {
+      if (pendingCsvRows.length > 0 && editRowIndexInput.value === '') {
+        const idx = parseInt(csvRowSelector.value, 10) || 0;
+        const colName = e.target.name;
+        if (pendingCsvRows[idx] && colName) {
+          pendingCsvRows[idx][colName] = e.target.value;
+        }
+      }
+    });
+
+    function parseCSV(csvText) {
+      const lines = csvText
+        .replace(/^﻿/, '')
+        .split(/?
+/)
+        .map(l => l.trim())
+        .filter(l => l.length > 0);
+
+      if (lines.length === 0) return [];
+
+      // Detecta separador automaticamente (; ou , ou tab)
+      const firstLine = lines[0];
+      const sep = firstLine.includes(';') ? ';' : (firstLine.includes('	') ? '	' : ',');
+
+      const splitLine = (line) => {
+        const result = [];
+        let current = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+              current += '"';
+              i++;
+            } else {
+              inQuotes = !inQuotes;
+            }
+          } else if (ch === sep && !inQuotes) {
+            result.push(current.trim());
+            current = '';
+          } else {
+            current += ch;
+          }
+        }
+        result.push(current.trim());
+        return result;
+      };
+
+      const rawRows = lines.map(splitLine);
+
+      // Verifica se a primeira linha é cabeçalho (ex: COL 1, COL 2...)
+      const firstRowUpper = rawRows[0].map(c => c.toUpperCase());
+      const hasHeader = firstRowUpper.includes('COL 1') || firstRowUpper.includes('COL1');
+      const dataRows = hasHeader ? rawRows.slice(1) : rawRows;
+
+      return dataRows.map(cells => {
+        const obj = {};
+        SONAR_COLUMNS.forEach((col, i) => {
+          const val = (cells[i] ?? '').slice(0, col.max);
+          obj[col.name] = val;
+        });
+        return obj;
+      });
+    }
+
+    function fillFormWithRow(rowObj) {
+      SONAR_COLUMNS.forEach((col, index) => {
+        const input = document.getElementById(`field_${index + 1}`);
+        input.value = rowObj[col.name] ?? '';
+      });
+    }
+
+    function getFormValues() {
+      const obj = {};
+      SONAR_COLUMNS.forEach((col, index) => {
+        const val = document.getElementById(`field_${index + 1}`).value.trim();
+        obj[col.name] = val.slice(0, col.max);
+      });
+      return obj;
+    }
+
+    // Botão Cancelar
+    cancelBtn.addEventListener('click', () => {
+      closeFormPanel();
+      setStatus('Operação cancelada.');
+    });
+
+    function closeFormPanel() {
+      sonarForm.reset();
+      editRowIndexInput.value = '';
+      pendingCsvRows = [];
+      csvBanner.classList.remove('active');
+      formPanel.classList.remove('active');
+      saveBtn.textContent = 'Salvar';
+      recordBadge.textContent = '';
+    }
+
+    // Botão Salvar (Cria novos registros do CSV ou salva alteração)
+    sonarForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = editRowIndexInput.value;
+
+      if (editId !== '') {
+        // Modo Alteração
+        const updatedData = getFormValues();
+        const idx = records.findIndex(r => String(r.id) === String(editId));
+        if (idx !== -1) {
+          records[idx] = { ...records[idx], ...updatedData };
+          saveToLocal();
+          syncWithBackend('update', records[idx]);
+          closeFormPanel();
+          applyFilter();
+          setStatus(`Registro #${editId} alterado com sucesso!`, 'success');
+        }
+        return;
+      }
+
+      // Modo Nova Planilha (1 ou N registros do CSV)
+      const rowsToInsert = pendingCsvRows.length > 0 ? pendingCsvRows : [getFormValues()];
+      let nextId = records.reduce((max, r) => Math.max(max, Number(r.id) || 0), 0) + 1;
+
+      rowsToInsert.forEach(row => {
+        const newRecord = { id: nextId++, ...row };
+        records.unshift(newRecord);
+        syncWithBackend('create', newRecord);
+      });
+
+      saveToLocal();
+      closeFormPanel();
+      currentPage = 1;
+      applyFilter();
+      setStatus(`${rowsToInsert.length} registro(s) salvo(s) com sucesso na tabela!`, 'success');
+    });
+
+    // ==========================================
+    // ALTERAR E EXCLUIR NA TABELA
+    // ==========================================
+    function startEdit(record) {
+      pendingCsvRows = [];
+      csvBanner.classList.remove('active');
+      editRowIndexInput.value = record.id;
+      formTitle.textContent = `Alterar Registro #${record.id}`;
+      recordBadge.textContent = `ID: ${record.id}`;
+      saveBtn.textContent = 'Salvar Alterações';
+
+      fillFormWithRow(record);
+      formPanel.classList.add('active');
+      formPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      setStatus(`Editando registro #${record.id}.`);
+    }
+
+    function deleteRecord(id) {
+      if (!confirm(`Deseja realmente excluir o registro #${id}?`)) return;
+
+      records = records.filter(r => String(r.id) !== String(id));
+      saveToLocal();
+      syncWithBackend('delete', { id });
+
+      if (editRowIndexInput.value === String(id)) {
+        closeFormPanel();
+      }
+
+      applyFilter();
+      setStatus(`Registro #${id} excluído com sucesso!`, 'success');
+    }
+
+    // Sincronização opcional caso exista api.php no mesmo diretório
+    async function syncWithBackend(action, payload) {
+      try {
+        await fetch(`${API_URL}?action=${action}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (_) {
+        // Silencioso quando executado offline sem PHP
+      }
+    }
+
+    // ==========================================
+    // BUSCA, ORDENAÇÃO E RENDERIZAÇÃO DA TABELA
+    // ==========================================
+    searchBtn.addEventListener('click', () => {
+      currentPage = 1;
+      applyFilter();
+    });
+
+    searchInput.addEventListener('input', () => {
+      currentPage = 1;
+      applyFilter();
+    });
+
+    function applyFilter() {
+      const term = searchInput.value.toLowerCase().trim();
+      if (!term) {
+        filteredRecords = [...records];
+      } else {
+        filteredRecords = records.filter(row =>
+          Object.values(row).some(val => String(val ?? '').toLowerCase().includes(term))
+        );
+      }
+      renderTable();
+    }
+
+    function sortByColumn(colName) {
+      if (sortCol === colName) {
+        sortAsc = !sortAsc;
+      } else {
+        sortCol = colName;
+        sortAsc = true;
+      }
+
+      filteredRecords.sort((a, b) => {
+        const valA = a[colName] ?? '';
+        const valB = b[colName] ?? '';
+        if (colName === 'id') {
+          return sortAsc ? Number(valA) - Number(valB) : Number(valB) - Number(valA);
+        }
+        return sortAsc
+          ? String(valA).localeCompare(String(valB), 'pt-BR', { numeric: true })
+          : String(valB).localeCompare(String(valA), 'pt-BR', { numeric: true });
+      });
+
+      renderTable();
+    }
+
+    function renderTable() {
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+      thead.innerHTML = '';
+      tbody.innerHTML = '';
+
+      const displayCols = ['id', ...SONAR_COLUMNS.map(c => c.name)];
+
+      // Cabeçalho
+      const trHead = document.createElement('tr');
+      displayCols.forEach(colName => {
+        const th = document.createElement('th');
+        const arrow = sortCol === colName ? (sortAsc ? ' ▲' : ' ▼') : '';
+        th.textContent = (colName === 'id' ? 'ID' : colName) + arrow;
+        th.addEventListener('click', () => sortByColumn(colName));
+        trHead.appendChild(th);
+      });
+
+      const thActions = document.createElement('th');
+      thActions.textContent = 'Ações';
+      thActions.className = 'no-sort';
+      trHead.appendChild(thActions);
+      thead.appendChild(trHead);
+
+      // Paginação
+      const totalItems = filteredRecords.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const startIdx = (currentPage - 1) * rowsPerPage;
+      const endIdx = Math.min(startIdx + rowsPerPage, totalItems);
+      const pageRows = filteredRecords.slice(startIdx, endIdx);
+
+      if (pageRows.length === 0) {
+        const trEmpty = document.createElement('tr');
+        const tdEmpty = document.createElement('td');
+        tdEmpty.colSpan = displayCols.length + 1;
+        tdEmpty.style.textAlign = 'center';
+        tdEmpty.style.color = '#64748b';
+        tdEmpty.style.padding = '24px';
+        tdEmpty.textContent = 'Nenhum registro encontrado. Clique em "+ Nova Planilha" para carregar um arquivo CSV.';
+        trEmpty.appendChild(tdEmpty);
+        tbody.appendChild(trEmpty);
+      } else {
+        pageRows.forEach(row => {
+          const tr = document.createElement('tr');
+
+          displayCols.forEach(colName => {
+            const td = document.createElement('td');
+            td.textContent = row[colName] || '---';
+            tr.appendChild(td);
+          });
+
+          const tdActions = document.createElement('td');
+          tdActions.className = 'actions-cell';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn-edit';
+          editBtn.textContent = 'Alterar';
+          editBtn.addEventListener('click', () => startEdit(row));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-danger';
+          delBtn.textContent = 'Excluir';
+          delBtn.addEventListener('click', () => deleteRecord(row.id));
+
+          tdActions.appendChild(editBtn);
+          tdActions.appendChild(delBtn);
+          tr.appendChild(tdActions);
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      const summaryEl = document.getElementById('paginationSummary');
+      summaryEl.textContent = totalItems === 0
+        ? 'Mostrando 0 resultados'
+        : `Mostrando ${startIdx + 1} a ${endIdx} de ${totalItems} resultados`;
+
+      renderPaginationButtons(totalPages);
+    }
+
+    function renderPaginationButtons(totalPages) {
+      const container = document.getElementById('paginationPages');
+      container.innerHTML = '';
+
+      const createBtn = (label, page, disabled = false, active = false) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'page-btn' + (active ? ' active' : '');
+        btn.textContent = label;
+        btn.disabled = disabled;
+        btn.addEventListener('click', () => {
+          currentPage = page;
+          renderTable();
+        });
+        return btn;
+      };
+
+      container.appendChild(createBtn('Anterior', currentPage - 1, currentPage === 1));
+
+      const maxButtons = 5;
+      let startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
+      let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+      if (endPage - startPage + 1 < maxButtons) {
+        startPage = Math.max(1, endPage - maxButtons + 1);
+      }
+
+      for (let p = startPage; p <= endPage; p++) {
+        container.appendChild(createBtn(String(p), p, false, p === currentPage));
+      }
+
+      container.appendChild(createBtn('Próximo', currentPage + 1, currentPage === totalPages));
+    }
+  </script>
+</body>
+</html>
