@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Visão Computacional com HTML5</title>
+    <style>
+        .container { position: relative; width: 640px; height: 480px; }
+        video, canvas { position: absolute; top: 0; left: 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <video id="webcam" width="640" height="480" autoplay playsinline></video>
+        <canvas id="canvas" width="640" height="480"></canvas>
+    </div>
+
+    <script type="module">
+        // Importação única e com caminho relativo válido
+        import { FilesetResolver, HandLandmarker, DrawingUtils } from "./js/vision_bundle.js";
+
+        const video = document.getElementById("webcam");
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+        const drawingUtils = new DrawingUtils(ctx);
+
+        async function iniciar() {
+            // Aponta para a pasta "./js" onde você salvou os arquivos .wasm
+            const vision = await FilesetResolver.forVisionTasks("./js");
+
+            const handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                baseOptions: {
+                    // Certifique-se de que o hand_landmarker.task está na mesma pasta deste HTML
+                    modelAssetPath: "./hand_landmarker.task",
+                    delegate: "GPU"
+                },
+                runningMode: "VIDEO",
+                numHands: 2
+            });
+
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            video.srcObject = stream;
+            video.addEventListener("loadeddata", () => preverWebcam(handLandmarker));
+        }
+
+        let ultimoTempo = -1;
+        function preverWebcam(detector) {
+            if (video.currentTime !== ultimoTempo) {
+                ultimoTempo = video.currentTime;
+                const resultados = detector.detectForVideo(video, performance.now());
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                if (resultados.landmarks) {
+                    for (const pontos of resultados.landmarks) {
+                        drawingUtils.drawConnectors(pontos, HandLandmarker.HAND_CONNECTIONS, { color: "#00FF00", lineWidth: 3 });
+                        drawingUtils.drawLandmarks(pontos, { color: "#FF0000", lineWidth: 1 });
+                    }
+                }
+            }
+            requestAnimationFrame(() => preverWebcam(detector));
+        }
+
+        iniciar();
+    </script>
+</body>
+</html>

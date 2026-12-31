@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador Científico: Difusão 2D e Otimização de Fluxo em Malha</title>
+  <style>
+    :root {
+      --bg: #0b111e;
+      --panel: #131c2e;
+      --border: #24334d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.3px;
+    }
+    header p {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .badge-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+      padding: 18px 24px;
+      flex: 1;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .sidebar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      height: fit-content;
+    }
+    .section-title {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .control-group label {
+      font-size: 0.82rem;
+      display: flex;
+      justify-content: space-between;
+      color: var(--text);
+    }
+    .control-group span.val {
+      color: var(--accent);
+      font-family: monospace;
+      font-weight: 700;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    select, button {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    select:hover, button:hover {
+      border-color: var(--accent);
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #09111e;
+      font-weight: 700;
+      border: none;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      color: #fff;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .tool-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .canvas-container {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+    .canvas-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    canvas#simCanvas {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: crosshair;
+      max-width: 100%;
+      height: auto;
+      background: #060a12;
+    }
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    .metric-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .metric-card .m-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .metric-card .m-val {
+      font-size: 1.25rem;
+      font-weight: 700;
+      font-family: monospace;
+      color: var(--text);
+      margin-top: 4px;
+    }
+    .chart-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .chart-box h3 {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    svg#telemetryChart {
+      width: 100%;
+      height: 140px;
+      background: #090e18;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .math-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.45;
+      background: rgba(15, 23, 42, 0.7);
+      padding: 10px;
+      border-radius: 6px;
+      border-left: 3px solid var(--accent);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Maquete Científica 2D: Advecção-Difusão & Otimização em Grafos</h1>
+    <p>EDP Parabólica (Diferenças Finitas) + Caminho Mínimo Dinâmico (Dijkstra / Dijkstra-A* em Malha)</p>
+  </div>
+  <div class="badge-group">
+    <span class="badge">Steinbruch: Tensores/Matrizes</span>
+    <span class="badge">Burden: Estabilidade CFL</span>
+    <span class="badge">Frederico: Float64Array</span>
+    <span class="badge">Goldbarg: Caminho Ótimo</span>
+  </div>
+</header>
+
+<main>
+  <!-- PAINEL DE CONTROLE -->
+  <aside class="sidebar">
+    <div>
+      <div class="section-title">1. Domínio de Aplicação</div>
+      <div class="control-group">
+        <select id="presetDomain">
+          <option value="ocean">Oceanografia: Dispersão de Poluentes e Correntes</option>
+          <option value="thermal">Engenharia: Difusão Térmica em Placa Metálica</option>
+          <option value="finance">Finanças: Contágio de Risco Sistêmico em Rede</option>
+          <option value="bio">Biomedicina: Perfusão Sanguínea / Fármaco em Tecido</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">2. Parâmetros da EDP (Burden & Frederico)</div>
+      <div class="control-group">
+        <label>Difusividade (&alpha;) <span class="val" id="valDiff">0.18</span></label>
+        <input type="range" id="paramDiff" min="0.01" max="0.24" step="0.01" value="0.18" />
+      </div>
+      <div class="control-group">
+        <label>Corrente / Advecção X (u) <span class="val" id="valVx">0.08</span></label>
+        <input type="range" id="paramVx" min="-0.30" max="0.30" step="0.02" value="0.08" />
+      </div>
+      <div class="control-group">
+        <label>Corrente / Advecção Y (v) <span class="val" id="valVy">-0.04</span></label>
+        <input type="range" id="paramVy" min="-0.30" max="0.30" step="0.02" value="-0.04" />
+      </div>
+      <div class="control-group">
+        <label>Decaimento / Dissipação (&lambda;) <span class="val" id="valDecay">0.002</span></label>
+        <input type="range" id="paramDecay" min="0.000" max="0.020" step="0.001" value="0.002" />
+      </div>
+      <div class="control-group">
+        <label>Peso do Risco na Rota (Goldbarg) <span class="val" id="valRisk">15.0</span></label>
+        <input type="range" id="paramRisk" min="0.0" max="40.0" step="1.0" value="15.0" />
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">3. Ferramenta Interativa no Mapa</div>
+      <div class="btn-grid">
+        <button class="tool-btn active" data-tool="source">+ Fonte (Pluma)</button>
+        <button class="tool-btn" data-tool="wall">+ Barreira / Ilha</button>
+        <button class="tool-btn" data-tool="start">Mover Origem (A)</button>
+        <button class="tool-btn" data-tool="goal">Mover Destino (B)</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">4. Execução</div>
+      <div class="btn-grid">
+        <button class="btn-primary" id="btnToggle">Pausar</button>
+        <button id="btnReset">Resetar Malha</button>
+      </div>
+    </div>
+
+    <div class="math-note" id="mathExplanation">
+      <strong>Nota Numérica (CFL):</strong> Para manter estabilidade explícita em diferenças finitas 2D, o número de Courant-Friedrichs-Lewy deve satisfazer <code>&alpha;&middot;&Delta;t/&Delta;x² &le; 0.25</code>. O motor usa <code>Float64Array</code> contíguo (pronto para portar para Rust/Mojo).
+    </div>
+  </aside>
+
+  <!-- ÁREA DE VISUALIZAÇÃO -->
+  <section class="workspace">
+    <div class="canvas-container">
+      <div class="canvas-header">
+        <strong style="font-size:0.9rem;">Malha Computacional 80 &times; 50 (4.000 nós)</strong>
+        <div class="legend">
+          <span class="legend-item"><i class="dot" style="background:#10b981;"></i>Origem (A)</span>
+          <span class="legend-item"><i class="dot" style="background:#f59e0b;"></i>Destino (B)</span>
+          <span class="legend-item"><i class="dot" style="background:#38bdf8;"></i>Rota Ótima (Dijkstra)</span>
+          <span class="legend-item"><i class="dot" style="background:#ef4444;"></i>Alta Concentração</span>
+        </div>
+      </div>
+      <canvas id="simCanvas" width="800" height="500"></canvas>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric-card">
+        <div class="m-label">Massa / Energia Total (&Sigma;C)</div>
+        <div class="m-val" id="metricMass">0.00</div>
+      </div>
+      <div class="metric-card">
+        <div class="m-label">Pico na Malha (Max C)</div>
+        <div class="m-val" id="metricMax">0.000</div>
+      </div>
+      <div class="metric-card">
+        <div class="m-label">Custo Rota Ótima (Goldbarg)</div>
+        <div class="m-val" id="metricPathCost">0.0</div>
+      </div>
+      <div class="metric-card">
+        <div class="m-label">Número CFL Estabilidade</div>
+        <div class="m-val" id="metricCFL">0.180</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <h3>Telemetria em Tempo Real (Biblioteca Gráfica Vetorial Embutida — Massa Total vs. Custo da Rota Ótima)</h3>
+      <svg id="telemetryChart" viewBox="0 0 800 140" preserveAspectRatio="none"></svg>
+    </div>
+  </section>
+</main>
+
+<script>
+/**
+ * MICRO-BIBLIOTECA DE VISUALIZAÇÃO CIENTÍFICA (SELF-CONTAINED)
+ * Projetada para prototipagem rápida em HTML5 antes da migração para Rust/WASM ou Mojo.
+ */
+class SciVisEngine {
+  constructor(nx, ny, canvas, svgChart) {
+    this.nx = nx;
+    this.ny = ny;
+    this.size = nx * ny;
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.svgChart = svgChart;
+
+    // Alocação contígua em memória (espelhando Vec<f64> em Rust / Tensor em Mojo)
+    this.field = new Float64Array(this.size);
+    this.nextField = new Float64Array(this.size);
+    this.obstacles = new Uint8Array(this.size); // 1 = barreira, 0 = livre
+    this.sources = new Float64Array(this.size); // fontes contínuas
+
+    // Nós de Otimização Combinatória (Goldbarg)
+    this.startNode = { x: 6, y: Math.floor(ny / 2) };
+    this.goalNode = { x: nx - 7, y: Math.floor(ny / 2) };
+    this.optimalPath = [];
+    this.pathCost = 0;
+
+    // Histórico de telemetria
+    this.historyMass = [];
+    this.historyCost = [];
+    this.maxHistory = 160;
+
+    // Buffer de imagem para renderização rápida por pixel
+    this.offscreen = document.createElement('canvas');
+    this.offscreen.width = nx;
+    this.offscreen.height = ny;
+    this.offCtx = this.offscreen.getContext('2d');
+    this.imgData = this.offCtx.createImageData(nx, ny);
+  }
+
+  idx(x, y) {
+    return y * this.nx + x;
+  }
+
+  reset(preset = 'ocean') {
+    this.field.fill(0);
+    this.nextField.fill(0);
+    this.obstacles.fill(0);
+    this.sources.fill(0);
+    this.historyMass = [];
+    this.historyCost = [];
+
+    if (preset === 'ocean') {
+      // Ilhas / recifes como barreiras e derramamento contínuo
+      this.drawObstacleCircle(32, 22, 5);
+      this.drawObstacleCircle(52, 33, 6);
+      this.sources[this.idx(22, 25)] = 1.0;
+      this.startNode = { x: 6, y: 25 };
+      this.goalNode = { x: 73, y: 25 };
+    } else if (preset === 'thermal') {
+      // Dissipador com aletas internas e fonte de calor central
+      for (let y = 10; y < 40; y++) {
+        if (y % 8 !== 0) this.obstacles[this.idx(40, y)] = 1;
+      }
+      this.sources[this.idx(18, 25)] = 1.0;
+      this.startNode = { x: 5, y: 8 };
+      this.goalNode = { x: 74, y: 42 };
+    } else if (preset === 'finance') {
+      // Câmaras de compensação isoladas e choque de liquidez
+      this.drawObstacleCircle(38, 16, 6);
+      this.drawObstacleCircle(38, 34, 6);
+      this.sources[this.idx(28, 25)] = 1.0;
+      this.startNode = { x: 8, y: 10 };
+      this.goalNode = { x: 72, y: 40 };
+    } else if (preset === 'bio') {
+      // Canal vascular estreito e injeção de fármaco
+      for (let x = 20; x < 60; x++) {
+        this.obstacles[this.idx(x, 14)] = 1;
+        this.obstacles[this.idx(x, 36)] = 1;
+      }
+      this.sources[this.idx(24, 25)] = 1.0;
+      this.startNode = { x: 8, y: 25 };
+      this.goalNode = { x: 72, y: 25 };
+    }
+    this.computeOptimalPath(15.0);
+  }
+
+  drawObstacleCircle(cx, cy, r) {
+    for (let y = Math.max(1, cy - r); y <= Math.min(this.ny - 2, cy + r); y++) {
+      for (let x = Math.max(1, cx - r); x <= Math.min(this.nx - 2, cx + r); x++) {
+        if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) {
+          const i = this.idx(x, y);
+          this.obstacles[i] = 1;
+          this.field[i] = 0;
+          this.sources[i] = 0;
+        }
+      }
+    }
+  }
+
+  // Passo de Integração Numérica: EDP de Advecção-Difusão 2D (Diferenças Finitas Explícitas + Upwind)
+  stepPDE(alpha, vx, vy, decay) {
+    const nx = this.nx;
+    const ny = this.ny;
+    const u = this.field;
+    const un = this.nextField;
+    const obs = this.obstacles;
+    const src = this.sources;
+
+    for (let y = 1; y < ny - 1; y++) {
+      const row = y * nx;
+      for (let x = 1; x < nx - 1; x++) {
+        const i = row + x;
+        if (obs[i] === 1) {
+          un[i] = 0;
+          continue;
+        }
+
+        const c = u[i];
+        // Condição de contorno de Neumann (fluxo zero nas barreiras)
+        const left  = obs[i - 1]  ? c : u[i - 1];
+        const right = obs[i + 1]  ? c : u[i + 1];
+        const up    = obs[i - nx] ? c : u[i - nx];
+        const down  = obs[i + nx] ? c : u[i + nx];
+
+        // Operador Laplaciano 2D (5 pontos)
+        const laplacian = (left + right + up + down - 4.0 * c);
+
+        // Termo advectivo (esquema Upwind de 1ª ordem para estabilidade numérica)
+        const advX = vx > 0 ? vx * (c - left) : vx * (right - c);
+        const advY = vy > 0 ? vy * (c - up)   : vy * (down - c);
+
+        let val = c + alpha * laplacian - (advX + advY) - decay * c;
+        if (src[i] > 0) val = Math.max(val, src[i]);
+        un[i] = val < 0 ? 0 : (val > 1.5 ? 1.5 : val);
+      }
+    }
+
+    // Swap de ponteiros (zero-copy)
+    this.field = un;
+    this.nextField = u;
+  }
+
+  // Otimização Combinatória em Grafo (Dijkstra sobre a malha ponderada pelo campo escalar)
+  computeOptimalPath(riskWeight) {
+    const N = this.size;
+    const dist = new Float64Array(N).fill(Infinity);
+    const prev = new Int32Array(N).fill(-1);
+    const visited = new Uint8Array(N);
+
+    const startIdx = this.idx(this.startNode.x, this.startNode.y);
+    const goalIdx = this.idx(this.goalNode.x, this.goalNode.y);
+    dist[startIdx] = 0;
+
+    // Fila de prioridade simples em array (suficiente para 4.000 nós na maquete JS; em Rust usa BinaryHeap)
+    const open = [startIdx];
+
+    const dirs = [
+      [1, 0, 1.0], [-1, 0, 1.0], [0, 1, 1.0], [0, -1, 1.0],
+      [1, 1, 1.4142], [-1, 1, 1.4142], [1, -1, 1.4142], [-1, -1, 1.4142]
+    ];
+
+    while (open.length > 0) {
+      // Extrai menor distância
+      let bestPos = 0;
+      for (let i = 1; i < open.length; i++) {
+        if (dist[open[i]] < dist[open[bestPos]]) bestPos = i;
+      }
+      const u = open[bestPos];
+      open[bestPos] = open[open.length - 1];
+      open.pop();
+
+      if (visited[u]) continue;
+      visited[u] = 1;
+      if (u === goalIdx) break;
+
+      const ux = u % this.nx;
+      const uy = (u / this.nx) | 0;
+
+      for (let d = 0; d < 8; d++) {
+        const nx = ux + dirs[d][0];
+        const ny = uy + dirs[d][1];
+        if (nx <= 0 || nx >= this.nx - 1 || ny <= 0 || ny >= this.ny - 1) continue;
+        const v = ny * this.nx + nx;
+        if (visited[v] || this.obstacles[v] === 1) continue;
+
+        // Função de custo multiobjetivo: distância geométrica + penalidade pelo campo difundido
+        const stepCost = dirs[d][2] * (1.0 + riskWeight * this.field[v]);
+        const alt = dist[u] + stepCost;
+        if (alt < dist[v]) {
+          dist[v] = alt;
+          prev[v] = u;
+          open.push(v);
+        }
+      }
+    }
+
+    const path = [];
+    let curr = goalIdx;
+    if (prev[curr] !== -1 || curr === startIdx) {
+      while (curr !== -1) {
+        path.push({ x: curr % this.nx, y: (curr / this.nx) | 0 });
+        curr = prev[curr];
+      }
+      path.reverse();
+    }
+    this.optimalPath = path;
+    this.pathCost = dist[goalIdx] === Infinity ? -1 : dist[goalIdx];
+  }
+
+  // Mapa de cores científico tipo Inferno / Viridis adaptado
+  colorMap(v) {
+    const t = Math.min(1, Math.max(0, v));
+    if (t < 0.25) {
+      const k = t / 0.25;
+      return [10 + k * 20, 20 + k * 60, 45 + k * 110];
+    } else if (t < 0.55) {
+      const k = (t - 0.25) / 0.30;
+      return [30 + k * 190, 80 + k * 90, 155 - k * 80];
+    } else if (t < 0.85) {
+      const k = (t - 0.55) / 0.30;
+      return [220 + k * 35, 170 - k * 110, 75 - k * 55];
+    } else {
+      const k = (t - 0.85) / 0.15;
+      return [255, 60 + k * 195, 20 + k * 210];
+    }
+  }
+
+  render() {
+    const data = this.imgData.data;
+    let totalMass = 0;
+    let maxVal = 0;
+
+    for (let i = 0; i < this.size; i++) {
+      const p = i * 4;
+      if (this.obstacles[i] === 1) {
+        data[p] = 51;
+        data[p + 1] = 65;
+        data[p + 2] = 85;
+        data[p + 3] = 255;
+      } else {
+        const val = this.field[i];
+        totalMass += val;
+        if (val > maxVal) maxVal = val;
+        const [r, g, b] = this.colorMap(val);
+        data[p] = r;
+        data[p + 1] = g;
+        data[p + 2] = b;
+        data[p + 3] = 255;
+      }
+    }
+
+    this.offCtx.putImageData(this.imgData, 0, 0);
+
+    const ctx = this.ctx;
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
+    const scaleX = cw / this.nx;
+    const scaleY = ch / this.ny;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.offscreen, 0, 0, cw, ch);
+
+    // Grade sutil
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= this.nx; x += 5) {
+      ctx.beginPath(); ctx.moveTo(x * scaleX, 0); ctx.lineTo(x * scaleX, ch); ctx.stroke();
+    }
+    for (let y = 0; y <= this.ny; y += 5) {
+      ctx.beginPath(); ctx.moveTo(0, y * scaleY); ctx.lineTo(cw, y * scaleY); ctx.stroke();
+    }
+
+    // Desenha Rota Ótima (Goldbarg)
+    if (this.optimalPath.length > 1) {
+      ctx.beginPath();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3.2;
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < this.optimalPath.length; i++) {
+        const px = (this.optimalPath[i].x + 0.5) * scaleX;
+        const py = (this.optimalPath[i].y + 0.5) * scaleY;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    // Desenha Origem (A) e Destino (B)
+    this.drawMarker(this.startNode.x, this.startNode.y, '#10b981', 'A', scaleX, scaleY);
+    this.drawMarker(this.goalNode.x, this.goalNode.y, '#f59e0b', 'B', scaleX, scaleY);
+
+    return { totalMass, maxVal };
+  }
+
+  drawMarker(gx, gy, color, label, sx, sy) {
+    const ctx = this.ctx;
+    const x = (gx + 0.5) * sx;
+    const y = (gy + 0.5) * sy;
+    ctx.beginPath();
+    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#09111e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#09111e';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y);
+  }
+
+  updateTelemetry(mass, cost) {
+    this.historyMass.push(mass);
+    this.historyCost.push(cost > 0 ? cost : 0);
+    if (this.historyMass.length > this.maxHistory) {
+      this.historyMass.shift();
+      this.historyCost.shift();
+    }
+
+    const w = 800, h = 140;
+    const maxM = Math.max(10, ...this.historyMass);
+    const maxC = Math.max(50, ...this.historyCost);
+
+    const buildPoly = (arr, maxV) => arr.map((v, i) => {
+      const x = (i / (this.maxHistory - 1)) * w;
+      const y = h - 12 - (v / maxV) * (h - 24);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+
+    const polyMass = buildPoly(this.historyMass, maxM);
+    const polyCost = buildPoly(this.historyCost, maxC);
+
+    this.svgChart.innerHTML = `
+      <line x1="0" y1="35" x2="800" y2="35" stroke="#1e293b" stroke-dasharray="4" />
+      <line x1="0" y1="70" x2="800" y2="70" stroke="#1e293b" stroke-dasharray="4" />
+      <line x1="0" y1="105" x2="800" y2="105" stroke="#1e293b" stroke-dasharray="4" />
+      <polyline fill="none" stroke="#ef4444" stroke-width="2.2" points="${polyMass}" />
+      <polyline fill="none" stroke="#38bdf8" stroke-width="2.2" points="${polyCost}" />
+      <text x="12" y="20" fill="#ef4444" font-size="11" font-family="monospace">Massa/Energia Difundida</text>
+      <text x="210" y="20" fill="#38bdf8" font-size="11" font-family="monospace">Custo Rota Ótima (Dijkstra)</text>
+    `;
+  }
+}
+
+// INICIALIZAÇÃO DA MAQUETE
+const canvas = document.getElementById('simCanvas');
+const svgChart = document.getElementById('telemetryChart');
+const sim = new SciVisEngine(80, 50, canvas, svgChart);
+sim.reset('ocean');
+
+let running = true;
+let activeTool = 'source';
+let isDragging = false;
+let frameCount = 0;
+
+// Controles UI
+const elDiff = document.getElementById('paramDiff');
+const elVx = document.getElementById('paramVx');
+const elVy = document.getElementById('paramVy');
+const elDecay = document.getElementById('paramDecay');
+const elRisk = document.getElementById('paramRisk');
+
+function syncLabels() {
+  document.getElementById('valDiff').textContent = parseFloat(elDiff.value).toFixed(2);
+  document.getElementById('valVx').textContent = parseFloat(elVx.value).toFixed(2);
+  document.getElementById('valVy').textContent = parseFloat(elVy.value).toFixed(2);
+  document.getElementById('valDecay').textContent = parseFloat(elDecay.value).toFixed(3);
+  document.getElementById('valRisk').textContent = parseFloat(elRisk.value).toFixed(1);
+  document.getElementById('metricCFL').textContent = parseFloat(elDiff.value).toFixed(3);
+}
+[elDiff, elVx, elVy, elDecay, elRisk].forEach(el => el.addEventListener('input', syncLabels));
+syncLabels();
+
+document.getElementById('presetDomain').addEventListener('change', (e) => {
+  sim.reset(e.target.value);
+});
+
+document.querySelectorAll('.tool-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeTool = btn.dataset.tool;
+  });
+});
+
+document.getElementById('btnToggle').addEventListener('click', (e) => {
+  running = !running;
+  e.target.textContent = running ? 'Pausar' : 'Continuar';
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  sim.reset(document.getElementById('presetDomain').value);
+});
+
+// Interação com o Mouse na Malha
+function applyToolAt(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const gx = Math.floor(((clientX - rect.left) / rect.width) * sim.nx);
+  const gy = Math.floor(((clientY - rect.top) / rect.height) * sim.ny);
+  if (gx <= 0 || gx >= sim.nx - 1 || gy <= 0 || gy >= sim.ny - 1) return;
+
+  const i = sim.idx(gx, gy);
+  if (activeTool === 'source') {
+    sim.obstacles[i] = 0;
+    sim.sources[i] = 1.0;
+    sim.field[i] = 1.0;
+  } else if (activeTool === 'wall') {
+    sim.obstacles[i] = 1;
+    sim.sources[i] = 0;
+    sim.field[i] = 0;
+  } else if (activeTool === 'start') {
+    if (sim.obstacles[i] === 0) sim.startNode = { x: gx, y: gy };
+  } else if (activeTool === 'goal') {
+    if (sim.obstacles[i] === 0) sim.goalNode = { x: gx, y: gy };
+  }
+  sim.computeOptimalPath(parseFloat(elRisk.value));
+}
+
+canvas.addEventListener('mousedown', (e) => { isDragging = true; applyToolAt(e.clientX, e.clientY); });
+canvas.addEventListener('mousemove', (e) => { if (isDragging) applyToolAt(e.clientX, e.clientY); });
+window.addEventListener('mouseup', () => { isDragging = false; });
+
+// Loop Principal de Simulação (60 FPS)
+function loop() {
+  if (running) {
+    const alpha = parseFloat(elDiff.value);
+    const vx = parseFloat(elVx.value);
+    const vy = parseFloat(elVy.value);
+    const decay = parseFloat(elDecay.value);
+    const risk = parseFloat(elRisk.value);
+
+    sim.stepPDE(alpha, vx, vy, decay);
+
+    // Recalcula rota ótima a cada 6 frames para manter fluidez
+    if (frameCount % 6 === 0) {
+      sim.computeOptimalPath(risk);
+    }
+
+    const { totalMass, maxVal } = sim.render();
+
+    if (frameCount % 4 === 0) {
+      document.getElementById('metricMass').textContent = totalMass.toFixed(1);
+      document.getElementById('metricMax').textContent = maxVal.toFixed(3);
+      document.getElementById('metricPathCost').textContent =
+        sim.pathCost < 0 ? 'BLOQUEADO' : sim.pathCost.toFixed(1);
+      sim.updateTelemetry(totalMass, sim.pathCost);
+    }
+    frameCount++;
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

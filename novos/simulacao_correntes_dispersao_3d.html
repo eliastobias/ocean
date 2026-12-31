@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maquete 3D: Simulação de Correntes Oceânicas e Dispersão (Three.js)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #070d17;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #hud {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      width: 340px;
+      background: rgba(11, 20, 34, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 10px;
+      padding: 16px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      z-index: 10;
+    }
+    h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #38bdf8;
+      margin-bottom: 4px;
+      letter-spacing: 0.3px;
+    }
+    .subtitle {
+      font-size: 11.5px;
+      color: #94a3b8;
+      margin-bottom: 14px;
+      line-height: 1.4;
+    }
+    .control-group {
+      margin-bottom: 12px;
+    }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 4px;
+      color: #cbd5e1;
+    }
+    .control-val {
+      font-family: monospace;
+      color: #38bdf8;
+      font-weight: 600;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(14, 165, 233, 0.16);
+      color: #e0f2fe;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover {
+      background: rgba(14, 165, 233, 0.32);
+    }
+    button.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    button.primary:hover {
+      background: #0369a1;
+    }
+    .legend {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .colorbar {
+      height: 8px;
+      border-radius: 4px;
+      margin: 6px 0 4px;
+      background: linear-gradient(90deg, #0ea5e9 0%, #22c55e 40%, #eab308 70%, #ef4444 100%);
+    }
+    .colorbar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-family: monospace;
+    }
+    #stats {
+      position: absolute;
+      bottom: 14px;
+      left: 16px;
+      background: rgba(11, 20, 34, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-family: monospace;
+      color: #94a3b8;
+    }
+    #instructions {
+      position: absolute;
+      bottom: 14px;
+      right: 16px;
+      background: rgba(11, 20, 34, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="hud">
+    <h1>Simulação Oceânica &amp; Dispersão 3D</h1>
+    <div class="subtitle">Advecção-Difusão (Euler-Maruyama) sobre campo de correntes e batimetria sintética.</div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Intensidade do Vórtice (Giro)</span>
+        <span class="control-val" id="val-vortex">1.20</span>
+      </div>
+      <input type="range" id="ctrl-vortex" min="0" max="2.5" step="0.05" value="1.20" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Corrente Costeira (Cisalhamento)</span>
+        <span class="control-val" id="val-shear">0.65</span>
+      </div>
+      <input type="range" id="ctrl-shear" min="-1.5" max="1.5" step="0.05" value="0.65" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Difusão Turbulenta (D)</span>
+        <span class="control-val" id="val-diff">0.25</span>
+      </div>
+      <input type="range" id="ctrl-diff" min="0.0" max="1.0" step="0.02" value="0.25" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Injeção Contínua (Partículas/s)</span>
+        <span class="control-val" id="val-emit">45</span>
+      </div>
+      <input type="range" id="ctrl-emit" min="0" max="150" step="5" value="45" />
+    </div>
+
+    <div class="btn-row">
+      <button class="primary" id="btn-pulse">Pulso de Derramamento</button>
+      <button id="btn-reset">Limpar Pluma</button>
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-vectors">Alternar Vetores</button>
+      <button id="btn-pause">Pausar</button>
+    </div>
+
+    <div class="legend">
+      <div>Concentração / Idade da Pluma &amp; Magnitude da Corrente</div>
+      <div class="colorbar"></div>
+      <div class="colorbar-labels">
+        <span>Baixa / Recente</span>
+        <span>Média</span>
+        <span>Alta / Dispersa</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="stats">Partículas ativas: 0 | dt: 0.016s</div>
+  <div id="instructions">Clique na água para mover fonte &bull; Arraste para orbitar &bull; Scroll para zoom</div>
+
+  <!-- Three.js (standalone sem dependências externas) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // =========================================================================
+    // 1. CONFIGURAÇÃO DA CENA, CÂMERA E RENDERIZADOR
+    // =========================================================================
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070d17);
+    scene.fog = new THREE.FogExp2(0x070d17, 0.0085);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 500);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    // Iluminação
+    const ambientLight = new THREE.AmbientLight(0x334155, 1.4);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0x7dd3fc, 1.3);
+    dirLight.position.set(35, 60, 25);
+    scene.add(dirLight);
+
+    const backLight = new THREE.DirectionalLight(0x1d4ed8, 0.7);
+    backLight.position.set(-40, 20, -30);
+    scene.add(backLight);
+
+    // =========================================================================
+    // 2. CONTROLES DE CÂMERA ORBITAL NATIVOS (SEM DEPENDÊNCIA EXTERNA)
+    // =========================================================================
+    const orbit = {
+      theta: Math.PI / 4,
+      phi: Math.PI / 3.2,
+      radius: 78,
+      target: new THREE.Vector3(0, -1, 0),
+      isDragging: false,
+      prevX: 0,
+      prevY: 0,
+      moved: false
+    };
+
+    function updateCamera() {
+      orbit.phi = Math.max(0.15, Math.min(Math.PI / 2 - 0.04, orbit.phi));
+      orbit.radius = Math.max(20, Math.min(160, orbit.radius));
+      camera.position.x = orbit.target.x + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+      camera.position.y = orbit.target.y + orbit.radius * Math.cos(orbit.phi);
+      camera.position.z = orbit.target.z + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+      camera.lookAt(orbit.target);
+    }
+    updateCamera();
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      orbit.isDragging = true;
+      orbit.moved = false;
+      orbit.prevX = e.clientX;
+      orbit.prevY = e.clientY;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!orbit.isDragging) return;
+      const dx = e.clientX - orbit.prevX;
+      const dy = e.clientY - orbit.prevY;
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) orbit.moved = true;
+      orbit.theta -= dx * 0.0065;
+      orbit.phi -= dy * 0.0065;
+      orbit.prevX = e.clientX;
+      orbit.prevY = e.clientY;
+      updateCamera();
+    });
+
+    window.addEventListener("pointerup", (e) => {
+      if (orbit.isDragging && !orbit.moved && e.target === renderer.domElement) {
+        moveSourceByClick(e);
+      }
+      orbit.isDragging = false;
+    });
+
+    renderer.domElement.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      orbit.radius += e.deltaY * 0.04;
+      updateCamera();
+    }, { passive: false });
+
+    // =========================================================================
+    // 3. DOMÍNIO ESPACIAL: BATIMETRIA 3D E SUPERFÍCIE DO MAR
+    // =========================================================================
+    const DOMAIN_SIZE = 70;
+    const HALF = DOMAIN_SIZE / 2;
+    const SEGMENTS = 96;
+
+    // Função analítica de batimetria h(x, z) <= 0
+    function getBathymetry(x, z) {
+      const r1 = Math.hypot(x + 12, z + 8);
+      const r2 = Math.hypot(x - 15, z - 10);
+      const seamount = 4.2 * Math.exp(-(r1 * r1) / 140); // Monte submarino
+      const trench = -3.8 * Math.exp(-(r2 * r2) / 180);  // Fossa oceânica
+      const shelf = -0.08 * (x + HALF);                  // Talude continental
+      const ripple = 0.45 * Math.sin(x * 0.25) * Math.cos(z * 0.25);
+      return Math.min(-0.8, -4.5 + seamount + trench + shelf + ripple);
+    }
+
+    // Malha do fundo oceânico (Batimetria)
+    const seabedGeo = new THREE.PlaneGeometry(DOMAIN_SIZE, DOMAIN_SIZE, SEGMENTS, SEGMENTS);
+    seabedGeo.rotateX(-Math.PI / 2);
+    const posAttr = seabedGeo.attributes.position;
+    const colors = [];
+    const cDeep = new THREE.Color(0x081b33);
+    const cMid = new THREE.Color(0x0f4c75);
+    const cShallow = new THREE.Color(0x1b7a8c);
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const z = posAttr.getZ(i);
+      const y = getBathymetry(x, z);
+      posAttr.setY(i, y);
+
+      const t = THREE.MathUtils.clamp((y + 11) / 9.5, 0, 1);
+      const col = new THREE.Color().lerpColors(cDeep, cMid, Math.min(t * 1.5, 1));
+      if (t > 0.5) col.lerp(cShallow, (t - 0.5) * 2);
+      colors.push(col.r, col.g, col.b);
+    }
+    seabedGeo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    seabedGeo.computeVertexNormals();
+
+    const seabedMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.85,
+      metalness: 0.1,
+      flatShading: false
+    });
+    const seabedMesh = new THREE.Mesh(seabedGeo, seabedMat);
+    scene.add(seabedMesh);
+
+    // Wireframe sutil sobre a batimetria para leitura topográfica
+    const wireMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.06
+    });
+    const seabedWire = new THREE.Mesh(seabedGeo, wireMat);
+    seabedWire.position.y = 0.03;
+    scene.add(seabedWire);
+
+    // Superfície dinâmica do oceano (ondas / elevação livre)
+    const surfaceGeo = new THREE.PlaneGeometry(DOMAIN_SIZE, DOMAIN_SIZE, 64, 64);
+    surfaceGeo.rotateX(-Math.PI / 2);
+    const surfaceMat = new THREE.MeshPhongMaterial({
+      color: 0x0ea5e9,
+      transparent: true,
+      opacity: 0.22,
+      shininess: 90,
+      side: THREE.DoubleSide
+    });
+    const surfaceMesh = new THREE.Mesh(surfaceGeo, surfaceMat);
+    scene.add(surfaceMesh);
+
+    // Caixa delimitadora do volume de controle
+    const boxHelper = new THREE.Box3Helper(
+      new THREE.Box3(new THREE.Vector3(-HALF, -12, -HALF), new THREE.Vector3(HALF, 1.5, HALF)),
+      0x1e3a5f
+    );
+    scene.add(boxHelper);
+
+    // =========================================================================
+    // 4. CAMPO VETORIAL DE CORRENTES OCEÂNICAS u(x, y, z, t)
+    // =========================================================================
+    const params = {
+      vortex: 1.20,
+      shear: 0.65,
+      diffusion: 0.25,
+      emitRate: 45,
+      paused: false,
+      showVectors: true
+    };
+
+    // Campo hidrodinâmico sintético (função corrente + ressurgência topográfica)
+    function getVelocityField(x, y, z, t) {
+      // Atenuação com a profundidade (espiral/cisalhamento vertical simplificado)
+      const depthFactor = Math.exp(y * 0.14);
+
+      // Giro oceânico duplo (vórtices contra-rotativos)
+      const r1Sq = (x + 8) * (x + 8) + (z + 4) * (z + 4) + 25;
+      const r2Sq = (x - 14) * (x - 14) + (z - 12) * (z - 12) + 35;
+
+      const vxVortex = params.vortex * (-18 * (z + 4) / r1Sq + 14 * (z - 12) / r2Sq);
+      const vzVortex = params.vortex * (18 * (x + 8) / r1Sq - 14 * (x - 14) / r2Sq);
+
+      // Corrente de cisalhamento / meandro zonal
+      const vxShear = params.shear * (1.6 + 0.6 * Math.sin(z * 0.14 + t * 0.4));
+      const vzShear = params.shear * 0.45 * Math.cos(x * 0.12 - t * 0.3);
+
+      // Componente vertical (ressurgência/subsidência induzida pelo relevo)
+      const bedY = getBathymetry(x, z);
+      const distToBed = Math.max(0.2, y - bedY);
+      const vy = 0.18 * Math.sin(x * 0.2 + t * 0.5) * Math.cos(z * 0.2) * Math.min(1, distToBed / 3);
+
+      return {
+        vx: (vxVortex + vxShear) * depthFactor,
+        vy: vy,
+        vz: (vzVortex + vzShear) * depthFactor
+      };
+    }
+
+    // Visualização do campo vetorial (setas 3D na coluna d'água)
+    const vectorGroup = new THREE.Group();
+    scene.add(vectorGroup);
+    const vectorArrows = [];
+    const GRID_STEP = 7;
+
+    for (let x = -HALF + 4; x <= HALF - 4; x += GRID_STEP) {
+      for (let z = -HALF + 4; z <= HALF - 4; z += GRID_STEP) {
+        const arrow = new THREE.ArrowHelper(
+          new THREE.Vector3(1, 0, 0),
+          new THREE.Vector3(x, -0.8, z),
+          2.2,
+          0x38bdf8,
+          0.65,
+          0.42
+        );
+        vectorGroup.add(arrow);
+        vectorArrows.push({ arrow, x, y: -0.8, z });
+      }
+    }
+
+    function updateVectorFieldVisuals(t) {
+      if (!params.showVectors) return;
+      const cLow = new THREE.Color(0x0ea5e9);
+      const cHigh = new THREE.Color(0xfacc15);
+
+      for (let i = 0; i < vectorArrows.length; i++) {
+        const item = vectorArrows[i];
+        const v = getVelocityField(item.x, item.y, item.z, t);
+        const speed = Math.hypot(v.vx, v.vy, v.vz);
+        if (speed > 0.001) {
+          const dir = new THREE.Vector3(v.vx / speed, v.vy / speed, v.vz / speed);
+          item.arrow.setDirection(dir);
+          const len = THREE.MathUtils.clamp(speed * 1.35, 0.6, 4.8);
+          item.arrow.setLength(len, len * 0.28, len * 0.18);
+          const col = cLow.clone().lerp(cHigh, THREE.MathUtils.clamp(speed / 3.2, 0, 1));
+          item.arrow.setColor(col);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. SOLVER LAGRANGIANO DE DISPERSÃO (ADVECÇÃO + DIFUSÃO ESTOCÁSTICA)
+    // =========================================================================
+    const MAX_PARTICLES = 12000;
+    const pPositions = new Float32Array(MAX_PARTICLES * 3);
+    const pColors = new Float32Array(MAX_PARTICLES * 3);
+    const pAge = new Float32Array(MAX_PARTICLES);
+    const pMaxAge = new Float32Array(MAX_PARTICLES);
+    const pActive = new Uint8Array(MAX_PARTICLES);
+
+    // Inicializa todas fora de cena
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      pPositions[i * 3 + 1] = -999;
+    }
+
+    const particleGeo = new THREE.BufferGeometry();
+    particleGeo.setAttribute("position", new THREE.BufferAttribute(pPositions, 3));
+    particleGeo.setAttribute("color", new THREE.BufferAttribute(pColors, 3));
+
+    const particleMat = new THREE.PointsMaterial({
+      size: 0.58,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const particleSystem = new THREE.Points(particleGeo, particleMat);
+    scene.add(particleSystem);
+
+    // Marcador visual da fonte de emissão (emissário submarino / ponto de derramamento)
+    const sourcePos = new THREE.Vector3(-12, -1.2, -6);
+    const sourceMarker = new THREE.Mesh(
+      new THREE.SphereGeometry(0.65, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    );
+    sourceMarker.position.copy(sourcePos);
+    scene.add(sourceMarker);
+
+    let cursorIdx = 0;
+    function spawnParticles(count, spread = 0.8) {
+      for (let n = 0; n < count; n++) {
+        const i = cursorIdx;
+        cursorIdx = (cursorIdx + 1) % MAX_PARTICLES;
+
+        // Distribuição Gaussiana aproximada (Box-Muller simplificado)
+        const rx = ((Math.random() + Math.random() + Math.random()) / 3 - 0.5) * 2 * spread;
+        const ry = ((Math.random() + Math.random()) / 2 - 0.5) * spread * 0.6;
+        const rz = ((Math.random() + Math.random() + Math.random()) / 3 - 0.5) * 2 * spread;
+
+        pPositions[i * 3] = sourcePos.x + rx;
+        pPositions[i * 3 + 1] = Math.min(-0.15, sourcePos.y + ry);
+        pPositions[i * 3 + 2] = sourcePos.z + rz;
+
+        pAge[i] = 0;
+        pMaxAge[i] = 14 + Math.random() * 12;
+        pActive[i] = 1;
+      }
+    }
+
+    // Raycasting para clicar na superfície e reposicionar a fonte
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    const clickPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1.0);
+
+    function moveSourceByClick(event) {
+      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hit = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(clickPlane, hit)) {
+        if (Math.abs(hit.x) <= HALF && Math.abs(hit.z) <= HALF) {
+          sourcePos.set(hit.x, -1.0, hit.z);
+          sourceMarker.position.copy(sourcePos);
+          spawnParticles(180, 1.1);
+        }
+      }
+    }
+
+    // Integração numérica Euler-Maruyama: dX = u(X,t)dt + sqrt(2*D)*dW
+    const cFresh = new THREE.Color(0xef4444);   // Alta concentração (vermelho)
+    const cMidPlume = new THREE.Color(0xeab308); // Média (amarelo)
+    const cDiluted = new THREE.Color(0x22c55e);  // Diluída (verde)
+    const cTrace = new THREE.Color(0x0ea5e9);    // Traço (azul)
+    const tempColor = new THREE.Color();
+
+    function stepParticles(dt, t) {
+      const sigma = Math.sqrt(2 * params.diffusion * dt);
+      let activeCount = 0;
+
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        if (!pActive[i]) continue;
+
+        pAge[i] += dt;
+        if (pAge[i] >= pMaxAge[i]) {
+          pActive[i] = 0;
+          pPositions[i * 3 + 1] = -999;
+          continue;
+        }
+
+        let x = pPositions[i * 3];
+        let y = pPositions[i * 3 + 1];
+        let z = pPositions[i * 3 + 2];
+
+        const v = getVelocityField(x, y, z, t);
+
+        // Ruído branco aproximado para difusão turbulenta
+        const wx = (Math.random() - 0.5) * 2.45;
+        const wy = (Math.random() - 0.5) * 1.4;
+        const wz = (Math.random() - 0.5) * 2.45;
+
+        x += v.vx * dt + sigma * wx;
+        y += v.vy * dt + sigma * wy * 0.4;
+        z += v.vz * dt + sigma * wz;
+
+        // Condições de contorno (superfície, fundo batimétrico e bordas laterais)
+        if (y > -0.1) y = -0.1;
+        const bed = getBathymetry(x, z) + 0.15;
+        if (y < bed) y = bed;
+
+        if (Math.abs(x) > HALF || Math.abs(z) > HALF) {
+          pActive[i] = 0;
+          pPositions[i * 3 + 1] = -999;
+          continue;
+        }
+
+        pPositions[i * 3] = x;
+        pPositions[i * 3 + 1] = y;
+        pPositions[i * 3 + 2] = z;
+
+        // Mapeamento de cor por idade/diluição relativa
+        const lifeRatio = pAge[i] / pMaxAge[i];
+        if (lifeRatio < 0.25) {
+          tempColor.lerpColors(cFresh, cMidPlume, lifeRatio / 0.25);
+        } else if (lifeRatio < 0.6) {
+          tempColor.lerpColors(cMidPlume, cDiluted, (lifeRatio - 0.25) / 0.35);
+        } else {
+          tempColor.lerpColors(cDiluted, cTrace, (lifeRatio - 0.6) / 0.4);
+        }
+
+        pColors[i * 3] = tempColor.r;
+        pColors[i * 3 + 1] = tempColor.g;
+        pColors[i * 3 + 2] = tempColor.b;
+        activeCount++;
+      }
+
+      particleGeo.attributes.position.needsUpdate = true;
+      particleGeo.attributes.color.needsUpdate = true;
+      return activeCount;
+    }
+
+    // Animação suave das ondas na superfície
+    const surfPos = surfaceGeo.attributes.position;
+    function updateOceanSurface(t) {
+      for (let i = 0; i < surfPos.count; i++) {
+        const x = surfPos.getX(i);
+        const z = surfPos.getZ(i);
+        const wave = 0.16 * Math.sin(x * 0.3 + t * 1.8) + 0.12 * Math.cos(z * 0.35 + t * 1.4);
+        surfPos.setY(i, wave);
+      }
+      surfPos.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 6. BINDING DA INTERFACE (HUD) E LOOP PRINCIPAL
+    // =========================================================================
+    function bindSlider(id, valId, key) {
+      const el = document.getElementById(id);
+      const label = document.getElementById(valId);
+      el.addEventListener("input", () => {
+        params[key] = parseFloat(el.value);
+        label.textContent = key === "emitRate" ? params[key].toFixed(0) : params[key].toFixed(2);
+      });
+    }
+
+    bindSlider("ctrl-vortex", "val-vortex", "vortex");
+    bindSlider("ctrl-shear", "val-shear", "shear");
+    bindSlider("ctrl-diff", "val-diff", "diffusion");
+    bindSlider("ctrl-emit", "val-emit", "emitRate");
+
+    document.getElementById("btn-pulse").addEventListener("click", () => {
+      spawnParticles(900, 1.6);
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        pActive[i] = 0;
+        pPositions[i * 3 + 1] = -999;
+      }
+      particleGeo.attributes.position.needsUpdate = true;
+    });
+
+    document.getElementById("btn-vectors").addEventListener("click", () => {
+      params.showVectors = !params.showVectors;
+      vectorGroup.visible = params.showVectors;
+    });
+
+    const pauseBtn = document.getElementById("btn-pause");
+    pauseBtn.addEventListener("click", () => {
+      params.paused = !params.paused;
+      pauseBtn.textContent = params.paused ? "Continuar" : "Pausar";
+    });
+
+    // Pulso inicial para abrir a maquete já com dados visíveis
+    spawnParticles(1200, 1.5);
+
+    const statsEl = document.getElementById("stats");
+    let simTime = 0;
+    let lastFrame = performance.now();
+    let emitAccumulator = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastFrame) / 1000, 0.05);
+      lastFrame = now;
+
+      if (!params.paused) {
+        simTime += dt;
+        emitAccumulator += params.emitRate * dt;
+        if (emitAccumulator >= 1) {
+          const toSpawn = Math.floor(emitAccumulator);
+          spawnParticles(toSpawn, 0.7);
+          emitAccumulator -= toSpawn;
+        }
+
+        const active = stepParticles(dt, simTime);
+        updateOceanSurface(simTime);
+        updateVectorFieldVisuals(simTime);
+        statsEl.textContent = `Partículas ativas: ${active.toLocaleString("pt-BR")} | t: ${simTime.toFixed(1)}s | dt: ${dt.toFixed(3)}s`;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate(performance.now());
+  </script>
+</body>
+</html>

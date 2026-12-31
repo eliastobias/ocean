@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VisionScan Pro // Rastreamento Biométrico &amp; Exportação 3D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #040d14;
+    color: #c8e6f5;
+    font-family: 'Segoe UI', Consolas, Monaco, monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    background: linear-gradient(90deg, #071926 0%, #0d2b40 100%);
+    border-bottom: 1px solid #1c4e6e;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+  }
+  .title-area h1 {
+    font-size: 1.1rem;
+    letter-spacing: 1px;
+    color: #38bdf8;
+    text-transform: uppercase;
+  }
+  .title-area p {
+    font-size: 0.75rem;
+    color: #7dd3fc;
+    opacity: 0.8;
+  }
+  .controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+  .control-group label {
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .control-group span {
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  input[type="range"] {
+    accent-color: #00f5d4;
+    width: 90px;
+    cursor: pointer;
+  }
+  button {
+    background: #0f3a54;
+    color: #00f5d4;
+    border: 1px solid #00f5d4;
+    padding: 6px 9px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: bold;
+    transition: all 0.2s;
+  }
+  button:hover, button.active {
+    background: #00f5d4;
+    color: #040d14;
+  }
+  button.btn-audio {
+    background: #1e293b;
+    color: #f59e0b;
+    border-color: #f59e0b;
+  }
+  button.btn-audio.active {
+    background: #f59e0b;
+    color: #040d14;
+  }
+  button.btn-voice {
+    background: #1e1b4b;
+    color: #a78bfa;
+    border-color: #a78bfa;
+  }
+  button.btn-voice.active {
+    background: #a78bfa;
+    color: #040d14;
+  }
+  button.btn-csv {
+    background: #064e3b;
+    color: #34d399;
+    border-color: #34d399;
+  }
+  button.btn-csv:hover {
+    background: #34d399;
+    color: #040d14;
+  }
+  main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - 58px);
+  }
+  #sim-container {
+    flex: 2;
+    position: relative;
+    border-right: 1px solid #1c4e6e;
+    background: radial-gradient(circle at center, #071926 0%, #02080d 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  .video-wrapper {
+    position: relative;
+    width: 640px;
+    height: 480px;
+    max-width: 100%;
+    max-height: 100%;
+    border: 1px solid #00f5d4;
+    border-radius: 6px;
+    box-shadow: 0 0 25px rgba(0, 245, 212, 0.15);
+    overflow: hidden;
+    background: #010508;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .video-wrapper.alert-pulse {
+    border-color: #f59e0b;
+    box-shadow: 0 0 35px rgba(245, 158, 11, 0.45);
+  }
+  .video-wrapper.system-paused {
+    border-color: #ef4444;
+    box-shadow: 0 0 30px rgba(239, 68, 68, 0.35);
+  }
+  video, canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  video {
+    z-index: 1;
+  }
+  canvas {
+    z-index: 2;
+    pointer-events: none;
+  }
+  .mirrored {
+    transform: scaleX(-1);
+  }
+  #telemetry-panel {
+    flex: 1;
+    min-width: 350px;
+    max-width: 450px;
+    background: #06131d;
+    display: flex;
+    flex-direction: column;
+    padding: 15px;
+    gap: 12px;
+    overflow-y: auto;
+  }
+  .hud-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .hud-card {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 6px;
+    padding: 10px;
+  }
+  .hud-card .label {
+    font-size: 0.7rem;
+    color: #7dd3fc;
+    text-transform: uppercase;
+  }
+  .hud-card .value {
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: #00f5d4;
+    margin-top: 4px;
+  }
+  .hud-card .sub {
+    font-size: 0.68rem;
+    color: #64748b;
+    margin-top: 2px;
+  }
+  .chart-box {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 6px;
+    padding: 10px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 155px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.76rem;
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .overlay-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(4, 13, 20, 0.85);
+    border: 1px solid #1c4e6e;
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    pointer-events: none;
+    line-height: 1.4;
+    z-index: 5;
+  }
+  .scanline {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0, 245, 212, 0.04) 50%, rgba(0, 245, 212, 0.04));
+    background-size: 100% 4px;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .commands-box {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 6px;
+    padding: 9px 10px;
+    font-size: 0.68rem;
+    color: #94a3b8;
+  }
+  .commands-box .cmd-title {
+    color: #38bdf8;
+    font-weight: bold;
+    margin-bottom: 6px;
+    font-size: 0.74rem;
+    text-transform: uppercase;
+  }
+  .commands-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 8px;
+  }
+  .commands-grid div span {
+    color: #f59e0b;
+    font-weight: bold;
+  }
+  .commands-grid div.active-cmd {
+    color: #00f5d4;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>VisionScan Pro // Rastreamento &amp; Telemetria 3D</h1>
+    <p>21 Marcadores (x, y, z) em CSV + 9 Gestos + Alertas Sonoros &amp; Voz PT-BR</p>
+  </div>
+  <div class="controls">
+    <div class="control-group">
+      <label>Confiança Mín. <span id="val-conf">50%</span></label>
+      <input type="range" id="ctrl-conf" min="0.2" max="0.9" step="0.05" value="0.5">
+    </div>
+    <button id="btn-audio" class="btn-audio active">Sons: ON</button>
+    <button id="btn-voice" class="btn-voice active">Voz PT-BR: ON</button>
+    <button id="btn-mirror" class="active">Espelho: ON</button>
+    <button id="btn-skeleton" class="active">Marcadores: ON</button>
+    <button id="btn-indices" class="active">Índices: ON</button>
+    <button id="btn-pause">Pausar</button>
+    <button id="btn-csv" class="btn-csv">Baixar CSV (0)</button>
+  </div>
+</header>
+
+<main>
+  <div id="sim-container">
+    <div class="overlay-badge">
+      <div><strong>MODO:</strong> Hand Landmarker (72 Colunas CSV: Telemetria + P0..P20 x,y,z)</div>
+      <div><strong>MOTOR:</strong> WebAssembly + GPU | <strong>COMANDO ATIVO:</strong> <span id="active-action-badge" style="color:#f59e0b;">NENHUM</span></div>
+      <div id="status-msg" style="color:#00f5d4; margin-top:2px;">Inicializando câmera e modelo neural...</div>
+    </div>
+
+    <div class="video-wrapper" id="video-wrapper">
+      <video id="webcam" class="mirrored" width="640" height="480" autoplay playsinline></video>
+      <canvas id="canvas" width="640" height="480"></canvas>
+      <div class="scanline"></div>
+    </div>
+  </div>
+
+  <div id="telemetry-panel">
+    <div class="hud-grid">
+      <div class="hud-card">
+        <div class="label">Mãos Detectadas</div>
+        <div class="value" id="hud-hands">0</div>
+        <div class="sub" id="hud-handedness">Lateralidade: Nenhuma</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Taxa / Inferência</div>
+        <div class="value" id="hud-fps">0 FPS</div>
+        <div class="sub" id="hud-latency">Latência IA: 0.0 ms</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Abertura Pinça</div>
+        <div class="value" id="hud-pinch">0.0%</div>
+        <div class="sub">Distância Pontos 4 e 8</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Gesto / Comando</div>
+        <div class="value" id="hud-gesture" style="font-size: 1.02rem;">AGUARDANDO</div>
+        <div class="sub" id="hud-audio-status">Voz e Som: Prontos</div>
+      </div>
+    </div>
+
+    <div class="commands-box">
+      <div class="cmd-title">Dicionário de Gestos &amp; Comandos</div>
+      <div class="commands-grid" id="cmd-list">
+        <div data-g="MÃO ABERTA"><span>MÃO ABERTA:</span> Retomar</div>
+        <div data-g="PUNHO FECHADO"><span>PUNHO FECHADO:</span> Pausar Log</div>
+        <div data-g="PINÇA ATIVA"><span>PINÇA ATIVA:</span> Marcar Evento</div>
+        <div data-g="JOINHA"><span>JOINHA 👍:</span> Confirmar OK</div>
+        <div data-g="NEGATIVO"><span>NEGATIVO 👎:</span> Alerta Erro</div>
+        <div data-g="OK"><span>GESTO OK 👌:</span> Alternar Marcadores</div>
+        <div data-g="ROCK"><span>ROCK 🤘:</span> Exportar CSV</div>
+        <div data-g="APONTANDO"><span>APONTANDO ☝️:</span> Sonar Ping</div>
+        <div data-g="SINAL DE PAZ"><span>PAZ ✌️:</span> Espelhar Tela</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-header">
+        <span>HISTÓRICO DE ABERTURA DA PINÇA (%)</span>
+        <span style="color:#00f5d4;">0% - 100%</span>
+      </div>
+      <svg id="pinch-chart"></svg>
+    </div>
+
+    <div class="chart-box" style="min-height: 145px; flex: 0.7;">
+      <div class="chart-header">
+        <span>EXTENSÃO DOS DEDOS (ÍNDICE ARTICULAR)</span>
+        <span style="color:#f59e0b;">5 DEDOS</span>
+      </div>
+      <svg id="fingers-chart"></svg>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+  import { FilesetResolver, HandLandmarker } from "./js/vision_bundle.js";
+
+  const video = document.getElementById("webcam");
+  const canvas = document.getElementById("canvas");
+  const videoWrapper = document.getElementById("video-wrapper");
+  const ctx = canvas.getContext("2d");
+  const statusMsg = document.getElementById("status-msg");
+  const actionBadge = document.getElementById("active-action-badge");
+
+  const state = {
+    paused: false,
+    recordingPaused: false,
+    mirrored: true,
+    showSkeleton: true,
+    showIndices: true,
+    audioEnabled: true,
+    voiceEnabled: true,
+    minConfidence: 0.5,
+    startTime: performance.now(),
+    lastFrameTime: performance.now(),
+    lastLogTime: 0,
+    lastSoundTime: 0,
+    lastCommandTime: 0,
+    lastSpokenGesture: "",
+    lastSpeechTime: 0,
+    fps: 0,
+    inferenceMs: 0,
+    handsCount: 0,
+    handedness: "Nenhuma",
+    pinchPercent: 0,
+    gesture: "AGUARDANDO",
+    stableGesture: "AGUARDANDO",
+    candidateGesture: "AGUARDANDO",
+    candidateFrames: 0,
+    fingerValues: [0, 0, 0, 0, 0],
+    latestLandmarks: null,
+    history: [],
+    maxHistory: 100,
+    csvLogs: []
+  };
+
+  let handLandmarker = null;
+  let audioCtx = null;
+  let ptVoice = null;
+
+  // ==========================================================================
+  // DESENHO DOS MARCADORES, CONEXÕES E ÍNDICES (0 A 20) LEGÍVEIS
+  // ==========================================================================
+  const HAND_CONNECTIONS_FALLBACK = [
+    [0,1],[1,2],[2,3],[3,4],
+    [0,5],[5,6],[6,7],[7,8],
+    [5,9],[9,10],[10,11],[11,12],
+    [9,13],[13,14],[14,15],[15,16],
+    [13,17],[17,18],[18,19],[19,20],
+    [0,17]
+  ];
+
+  function drawHandLandmarksAndSkeleton(landmarks) {
+    const w = canvas.width;
+    const h = canvas.height;
+    const connections = HandLandmarker.HAND_CONNECTIONS || HAND_CONNECTIONS_FALLBACK;
+
+    const getScreenPos = (pt) => ({
+      x: (state.mirrored ? (1 - pt.x) : pt.x) * w,
+      y: pt.y * h
+    });
+
+    ctx.save();
+
+    ctx.strokeStyle = "#00FF00";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+
+    for (const conn of connections) {
+      const startIdx = Array.isArray(conn) ? conn[0] : conn.start;
+      const endIdx = Array.isArray(conn) ? conn[1] : conn.end;
+      const p1 = landmarks[startIdx];
+      const p2 = landmarks[endIdx];
+      if (p1 && p2) {
+        const s1 = getScreenPos(p1);
+        const s2 = getScreenPos(p2);
+        ctx.beginPath();
+        ctx.moveTo(s1.x, s1.y);
+        ctx.lineTo(s2.x, s2.y);
+        ctx.stroke();
+      }
+    }
+
+    ctx.font = "bold 12px Consolas, Monaco, monospace";
+    ctx.textBaseline = "middle";
+
+    for (let i = 0; i < landmarks.length; i++) {
+      const pos = getScreenPos(landmarks[i]);
+      const isTip = [4, 8, 12, 16, 20].includes(i);
+
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, isTip ? 5.5 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = isTip ? "#f59e0b" : "#FF0000";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+
+      if (state.showIndices) {
+        const label = String(i);
+        const offsetX = 8;
+        const offsetY = -7;
+        const tx = Math.min(w - 22, Math.max(4, pos.x + offsetX));
+        const ty = Math.min(h - 10, Math.max(10, pos.y + offsetY));
+
+        const textW = ctx.measureText(label).width;
+        ctx.fillStyle = "rgba(4, 13, 20, 0.82)";
+        ctx.fillRect(tx - 2, ty - 7, textW + 4, 14);
+
+        ctx.fillStyle = isTip ? "#f59e0b" : "#00f5d4";
+        ctx.fillText(label, tx, ty);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // ==========================================================================
+  // SÍNTESE DE VOZ EM PORTUGUÊS (WEB SPEECH API)
+  // ==========================================================================
+  function loadPortugueseVoice() {
+    if (!("speechSynthesis" in window)) return;
+    const voices = window.speechSynthesis.getVoices();
+    ptVoice =
+      voices.find(v => v.lang === "pt-BR" && v.name.includes("Google")) ||
+      voices.find(v => v.lang === "pt-BR" && v.name.includes("Microsoft")) ||
+      voices.find(v => v.lang.toLowerCase().startsWith("pt"));
+  }
+
+  if ("speechSynthesis" in window) {
+    loadPortugueseVoice();
+    window.speechSynthesis.onvoiceschanged = loadPortugueseVoice;
+  }
+
+  const gestureSpeechMap = {
+    "PINÇA ATIVA": "Pinça ativa. Evento marcado.",
+    "PUNHO FECHADO": "Punho fechado. Gravação pausada.",
+    "MÃO ABERTA": "Mão aberta. Gravação ativa.",
+    "JOINHA": "Joinha. Confirmado.",
+    "NEGATIVO": "Negativo. Atenção.",
+    "OK": "Gesto O K. Alternando marcadores.",
+    "ROCK": "Gesto Rock. Exportando C S V.",
+    "APONTANDO": "Apontando.",
+    "SINAL DE PAZ": "Sinal de paz. Invertendo espelho."
+  };
+
+  function speakGesture(gesture) {
+    if (!state.voiceEnabled || !("speechSynthesis" in window)) return;
+    const phrase = gestureSpeechMap[gesture];
+    if (!phrase) return;
+
+    const now = performance.now();
+    if (gesture === state.lastSpokenGesture && now - state.lastSpeechTime < 2200) return;
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(phrase);
+    utterance.lang = "pt-BR";
+    if (ptVoice) utterance.voice = ptVoice;
+    utterance.rate = 1.15;
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+
+    state.lastSpokenGesture = gesture;
+    state.lastSpeechTime = now;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  // ==========================================================================
+  // SINTETIZADOR WEB AUDIO API (ALERTAS SONOROS POR GESTO)
+  // ==========================================================================
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playTone(freq, type, duration, delay = 0, gainPeak = 0.16) {
+    if (!state.audioEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  // ==========================================================================
+  // REGISTRO DE TELEMETRIA E COORDENADAS 3D (x, y, z) DOS 21 PONTOS
+  // ==========================================================================
+  function recordTelemetryFrame(now, customLabel = null) {
+    const coords = [];
+    for (let i = 0; i < 21; i++) {
+      const pt = state.latestLandmarks?.[i];
+      if (pt) {
+        coords.push(
+          pt.x.toFixed(5),
+          pt.y.toFixed(5),
+          pt.z.toFixed(5)
+        );
+      } else {
+        coords.push("", "", "");
+      }
+    }
+
+    state.csvLogs.push({
+      id: state.csvLogs.length + 1,
+      timestamp: new Date().toISOString(),
+      elapsed: ((now - state.startTime) / 1000).toFixed(2),
+      hands: state.handsCount,
+      handedness: state.handedness,
+      pinch: state.pinchPercent.toFixed(1),
+      gesture: customLabel || state.gesture,
+      latency: state.inferenceMs.toFixed(2),
+      fps: state.fps,
+      coords: coords
+    });
+
+    document.getElementById("btn-csv").textContent = `Baixar CSV (${state.csvLogs.length})`;
+  }
+
+  function executeGestureCommand(gesture) {
+    const now = performance.now();
+    if (now - state.lastCommandTime < 1200) return;
+    state.lastCommandTime = now;
+
+    if (gesture === "PUNHO FECHADO") {
+      state.recordingPaused = true;
+      videoWrapper.classList.add("system-paused");
+      actionBadge.textContent = "GRAVAÇÃO CSV PAUSADA";
+      actionBadge.style.color = "#ef4444";
+    } else if (gesture === "MÃO ABERTA") {
+      state.recordingPaused = false;
+      videoWrapper.classList.remove("system-paused");
+      actionBadge.textContent = "GRAVAÇÃO CSV ATIVA";
+      actionBadge.style.color = "#00f5d4";
+    } else if (gesture === "PINÇA ATIVA") {
+      recordTelemetryFrame(now, "MARCADOR_PINCA");
+      actionBadge.textContent = `EVENTO #${state.csvLogs.length} MARCADO`;
+      actionBadge.style.color = "#34d399";
+    } else if (gesture === "OK") {
+      state.showSkeleton = !state.showSkeleton;
+      const btn = document.getElementById("btn-skeleton");
+      btn.textContent = state.showSkeleton ? "Marcadores: ON" : "Marcadores: OFF";
+      btn.classList.toggle("active", state.showSkeleton);
+      actionBadge.textContent = state.showSkeleton ? "MARCADORES ATIVADOS" : "MARCADORES OCULTOS";
+      actionBadge.style.color = "#38bdf8";
+    } else if (gesture === "SINAL DE PAZ") {
+      state.mirrored = !state.mirrored;
+      video.classList.toggle("mirrored", state.mirrored);
+      const btn = document.getElementById("btn-mirror");
+      btn.textContent = state.mirrored ? "Espelho: ON" : "Espelho: OFF";
+      btn.classList.toggle("active", state.mirrored);
+      actionBadge.textContent = state.mirrored ? "ESPELHO LIGADO" : "ESPELHO DESLIGADO";
+      actionBadge.style.color = "#38bdf8";
+    } else if (gesture === "ROCK") {
+      actionBadge.textContent = "EXPORTANDO CSV...";
+      actionBadge.style.color = "#34d399";
+      exportCSV();
+    } else if (gesture === "JOINHA") {
+      actionBadge.textContent = "STATUS: OK CONFIRMADO";
+      actionBadge.style.color = "#34d399";
+    } else if (gesture === "NEGATIVO") {
+      actionBadge.textContent = "ALERTA: NEGATIVO DETECTADO";
+      actionBadge.style.color = "#ef4444";
+    } else if (gesture === "APONTANDO") {
+      actionBadge.textContent = "SONAR PING EMITIDO";
+      actionBadge.style.color = "#00f5d4";
+    }
+  }
+
+  function triggerGestureAlert(gesture) {
+    const now = performance.now();
+    if (now - state.lastSoundTime < 450) return;
+    state.lastSoundTime = now;
+
+    const validGestures = Object.keys(gestureSpeechMap);
+    if (!validGestures.includes(gesture)) return;
+
+    executeGestureCommand(gesture);
+
+    if (state.audioEnabled) {
+      if (gesture === "PINÇA ATIVA") {
+        playTone(1200, "sine", 0.10, 0, 0.15);
+        playTone(1500, "sine", 0.14, 0.08, 0.15);
+      } else if (gesture === "PUNHO FECHADO") {
+        playTone(220, "sawtooth", 0.18, 0, 0.12);
+        playTone(180, "sawtooth", 0.20, 0.12, 0.12);
+      } else if (gesture === "MÃO ABERTA") {
+        playTone(523.25, "triangle", 0.14, 0, 0.14);
+        playTone(659.25, "triangle", 0.14, 0.06, 0.14);
+        playTone(783.99, "triangle", 0.18, 0.12, 0.14);
+      } else if (gesture === "JOINHA") {
+        playTone(659.25, "sine", 0.12, 0, 0.16);
+        playTone(987.77, "sine", 0.20, 0.09, 0.16);
+      } else if (gesture === "NEGATIVO") {
+        playTone(311.13, "sawtooth", 0.16, 0, 0.13);
+        playTone(233.08, "sawtooth", 0.22, 0.12, 0.13);
+      } else if (gesture === "OK") {
+        playTone(1046.5, "sine", 0.10, 0, 0.14);
+        playTone(1318.5, "sine", 0.12, 0.07, 0.14);
+      } else if (gesture === "ROCK") {
+        playTone(440, "square", 0.10, 0, 0.10);
+        playTone(659.25, "square", 0.10, 0.08, 0.10);
+        playTone(880, "square", 0.18, 0.16, 0.12);
+      } else if (gesture === "APONTANDO" || gesture === "SINAL DE PAZ") {
+        playTone(880, "sine", 0.28, 0, 0.15);
+      }
+    }
+
+    if (state.voiceEnabled) {
+      speakGesture(gesture);
+    }
+
+    const audioSub = document.getElementById("hud-audio-status");
+    audioSub.textContent = "Gesto: " + gesture;
+    flashBorder();
+  }
+
+  function flashBorder() {
+    videoWrapper.classList.add("alert-pulse");
+    setTimeout(() => videoWrapper.classList.remove("alert-pulse"), 250);
+  }
+
+  function updateAudioStatusLabel() {
+    const audioSub = document.getElementById("hud-audio-status");
+    if (state.audioEnabled && state.voiceEnabled) audioSub.textContent = "Voz e Som: Ativos";
+    else if (state.voiceEnabled) audioSub.textContent = "Apenas Voz PT-BR";
+    else if (state.audioEnabled) audioSub.textContent = "Apenas Alertas Sonoros";
+    else audioSub.textContent = "Áudio: Silenciado";
+  }
+
+  // ==========================================================================
+  // CONTROLES DA INTERFACE
+  // ==========================================================================
+  document.getElementById("ctrl-conf").addEventListener("input", async (e) => {
+    state.minConfidence = parseFloat(e.target.value);
+    document.getElementById("val-conf").textContent = Math.round(state.minConfidence * 100) + "%";
+    if (handLandmarker) {
+      await handLandmarker.setOptions({
+        minHandDetectionConfidence: state.minConfidence,
+        minHandPresenceConfidence: state.minConfidence
+      });
+    }
+  });
+
+  document.getElementById("btn-audio").addEventListener("click", (e) => {
+    state.audioEnabled = !state.audioEnabled;
+    if (state.audioEnabled) {
+      initAudio();
+      playTone(880, "sine", 0.14, 0, 0.14);
+    }
+    e.target.textContent = state.audioEnabled ? "Sons: ON" : "Sons: OFF";
+    e.target.classList.toggle("active", state.audioEnabled);
+    updateAudioStatusLabel();
+  });
+
+  document.getElementById("btn-voice").addEventListener("click", (e) => {
+    state.voiceEnabled = !state.voiceEnabled;
+    if (state.voiceEnabled && "speechSynthesis" in window) {
+      loadPortugueseVoice();
+      window.speechSynthesis.cancel();
+      const testUtterance = new SpeechSynthesisUtterance("Voz ativada");
+      testUtterance.lang = "pt-BR";
+      if (ptVoice) testUtterance.voice = ptVoice;
+      testUtterance.rate = 1.15;
+      window.speechSynthesis.speak(testUtterance);
+    } else if (!state.voiceEnabled && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    e.target.textContent = state.voiceEnabled ? "Voz PT-BR: ON" : "Voz PT-BR: OFF";
+    e.target.classList.toggle("active", state.voiceEnabled);
+    updateAudioStatusLabel();
+  });
+
+  document.getElementById("btn-mirror").addEventListener("click", (e) => {
+    state.mirrored = !state.mirrored;
+    video.classList.toggle("mirrored", state.mirrored);
+    e.target.textContent = state.mirrored ? "Espelho: ON" : "Espelho: OFF";
+    e.target.classList.toggle("active", state.mirrored);
+  });
+
+  document.getElementById("btn-skeleton").addEventListener("click", (e) => {
+    state.showSkeleton = !state.showSkeleton;
+    e.target.textContent = state.showSkeleton ? "Marcadores: ON" : "Marcadores: OFF";
+    e.target.classList.toggle("active", state.showSkeleton);
+  });
+
+  document.getElementById("btn-indices").addEventListener("click", (e) => {
+    state.showIndices = !state.showIndices;
+    e.target.textContent = state.showIndices ? "Índices: ON" : "Índices: OFF";
+    e.target.classList.toggle("active", state.showIndices);
+  });
+
+  document.getElementById("btn-pause").addEventListener("click", (e) => {
+    state.paused = !state.paused;
+    e.target.textContent = state.paused ? "Continuar" : "Pausar";
+  });
+
+  document.getElementById("btn-csv").addEventListener("click", exportCSV);
+
+  window.addEventListener("pointerdown", () => {
+    initAudio();
+    loadPortugueseVoice();
+  }, { once: true });
+
+  // ==========================================================================
+  // EXPORTAÇÃO CSV COM TODAS AS 63 COORDENADAS (P0_x, P0_y, P0_z ... P20_z)
+  // ==========================================================================
+  function exportCSV() {
+    if (state.csvLogs.length === 0) return;
+
+    const baseHeaders = [
+      "Frame_ID",
+      "Data_Hora_ISO",
+      "Tempo_Execucao_s",
+      "Maos_Detectadas",
+      "Lateralidade",
+      "Abertura_Pinca_Pct",
+      "Gesto_Detectado",
+      "Latencia_IA_ms",
+      "FPS"
+    ];
+
+    const landmarkHeaders = [];
+    for (let i = 0; i < 21; i++) {
+      landmarkHeaders.push(`P${i}_x`, `P${i}_y`, `P${i}_z`);
+    }
+
+    const headers = [...baseHeaders, ...landmarkHeaders];
+    const csvRows = [headers.join(",")];
+
+    for (const row of state.csvLogs) {
+      const baseValues = [
+        row.id,
+        row.timestamp,
+        row.elapsed,
+        row.hands,
+        `"${row.handedness}"`,
+        row.pinch,
+        `"${row.gesture}"`,
+        row.latency,
+        row.fps
+      ];
+      csvRows.push([...baseValues, ...row.coords].join(","));
+    }
+
+    const blob = new Blob(["\uFEFF" + csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `telemetria_3d_maos_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function analyzeHand(landmarks) {
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const wrist = landmarks[0];
+    const palmSize = Math.max(0.05, dist(wrist, landmarks[9]));
+
+    const pinchDist = dist(landmarks[4], landmarks[8]);
+    const pinchNorm = Math.min(100, Math.max(0, ((pinchDist / palmSize - 0.2) / 1.1) * 100));
+
+    const thumbExt = Math.min(100, Math.max(0, ((dist(landmarks[4], landmarks[17]) / palmSize - 0.5) / 0.8) * 100));
+    const indexExt = Math.min(100, Math.max(0, ((dist(landmarks[8], wrist) / palmSize - 0.8) / 1.1) * 100));
+    const middleExt = Math.min(100, Math.max(0, ((dist(landmarks[12], wrist) / palmSize - 0.8) / 1.15) * 100));
+    const ringExt = Math.min(100, Math.max(0, ((dist(landmarks[16], wrist) / palmSize - 0.8) / 1.1) * 100));
+    const pinkyExt = Math.min(100, Math.max(0, ((dist(landmarks[20], wrist) / palmSize - 0.7) / 1.0) * 100));
+
+    const fingers = [thumbExt, indexExt, middleExt, ringExt, pinkyExt];
+
+    const thumbOpen = thumbExt > 58;
+    const indexOpen = indexExt > 55;
+    const middleOpen = middleExt > 55;
+    const ringOpen = ringExt > 55;
+    const pinkyOpen = pinkyExt > 55;
+
+    const fourFingersClosed = !indexOpen && !middleOpen && !ringOpen && !pinkyOpen;
+    const threeLastOpen = middleOpen && ringOpen && pinkyOpen;
+
+    const thumbTipY = landmarks[4].y;
+    const thumbIpY = landmarks[3].y;
+    const indexMcpY = landmarks[5].y;
+    const pinkyMcpY = landmarks[17].y;
+
+    let gesture = "MÃO PARCIAL";
+
+    if (pinchNorm < 20 && threeLastOpen) {
+      gesture = "OK";
+    } else if (pinchNorm < 18 && middleOpen) {
+      gesture = "PINÇA ATIVA";
+    } else if (indexOpen && pinkyOpen && !middleOpen && !ringOpen) {
+      gesture = "ROCK";
+    } else if (thumbOpen && fourFingersClosed && thumbTipY < thumbIpY - 0.03 && thumbTipY < indexMcpY) {
+      gesture = "JOINHA";
+    } else if (thumbOpen && fourFingersClosed && thumbTipY > thumbIpY + 0.03 && thumbTipY > pinkyMcpY) {
+      gesture = "NEGATIVO";
+    } else if (indexOpen && middleOpen && ringOpen && pinkyOpen) {
+      gesture = "MÃO ABERTA";
+    } else if (!thumbOpen && fourFingersClosed) {
+      gesture = "PUNHO FECHADO";
+    } else if (indexOpen && middleOpen && !ringOpen && !pinkyOpen) {
+      gesture = "SINAL DE PAZ";
+    } else if (indexOpen && !middleOpen && !ringOpen && !pinkyOpen) {
+      gesture = "APONTANDO";
+    }
+
+    return { pinchNorm, fingers, gesture };
+  }
+
+  function updateTelemetry() {
+    document.getElementById("hud-hands").textContent = state.handsCount;
+    document.getElementById("hud-handedness").textContent = "Lateralidade: " + state.handedness;
+    document.getElementById("hud-fps").textContent = state.fps + " FPS";
+    document.getElementById("hud-latency").textContent = "Latência IA: " + state.inferenceMs.toFixed(1) + " ms";
+    document.getElementById("hud-pinch").textContent = state.pinchPercent.toFixed(1) + "%";
+    document.getElementById("hud-gesture").textContent = state.gesture;
+
+    document.querySelectorAll("#cmd-list div").forEach(el => {
+      el.classList.toggle("active-cmd", el.dataset.g === state.gesture);
+    });
+
+    renderPinchChart();
+    renderFingersChart();
+  }
+
+  function renderPinchChart() {
+    const svg = document.getElementById("pinch-chart");
+    const rect = svg.getBoundingClientRect();
+    const w = rect.width || 320;
+    const h = rect.height || 140;
+
+    if (state.history.length < 2) return;
+
+    let pathD = "";
+    let areaD = `M 0 ${h} `;
+
+    state.history.forEach((val, idx) => {
+      const x = (idx / (state.maxHistory - 1)) * w;
+      const y = h - (val / 100) * (h - 10) - 5;
+      pathD += (idx === 0 ? `M ` : `L `) + `${x.toFixed(1)} ${y.toFixed(1)} `;
+      areaD += `L ${x.toFixed(1)} ${y.toFixed(1)} `;
+    });
+    areaD += `L ${((state.history.length - 1) / (state.maxHistory - 1)) * w} ${h} Z`;
+
+    let gridHtml = "";
+    for (let pct = 25; pct <= 75; pct += 25) {
+      const gy = h - (pct / 100) * h;
+      gridHtml += `<line x1="0" y1="${gy}" x2="${w}" y2="${gy}" stroke="#163d57" stroke-dasharray="3,3" />`;
+      gridHtml += `<text x="4" y="${gy - 3}" fill="#64748b" font-size="9">${pct}%</text>`;
+    }
+
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="visionGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#00f5d4" stop-opacity="0.45"/>
+          <stop offset="100%" stop-color="#0284c7" stop-opacity="0.05"/>
+        </linearGradient>
+      </defs>
+      ${gridHtml}
+      <path d="${areaD}" fill="url(#visionGrad)" />
+      <path d="${pathD}" fill="none" stroke="#00f5d4" stroke-width="2" />
+    `;
+  }
+
+  function renderFingersChart() {
+    const svg = document.getElementById("fingers-chart");
+    const rect = svg.getBoundingClientRect();
+    const w = rect.width || 320;
+    const h = rect.height || 110;
+
+    const labels = ["POL", "IND", "MÉD", "ANE", "MÍN"];
+    const barSlot = w / labels.length;
+    const barWidth = Math.min(34, barSlot * 0.55);
+
+    let barsHtml = `<line x1="0" y1="${h * 0.5}" x2="${w}" y2="${h * 0.5}" stroke="#163d57" stroke-dasharray="2,2" />`;
+
+    state.fingerValues.forEach((val, idx) => {
+      const x = idx * barSlot + (barSlot - barWidth) / 2;
+      const barH = Math.max(3, (val / 100) * (h - 22));
+      const y = h - 16 - barH;
+
+      barsHtml += `
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barH.toFixed(1)}" rx="2" fill="${val > 55 ? '#00f5d4' : '#f59e0b'}" />
+        <text x="${(x + barWidth / 2).toFixed(1)}" y="${h - 3}" fill="#7dd3fc" font-size="10" text-anchor="middle">${labels[idx]}</text>
+      `;
+    });
+
+    svg.innerHTML = barsHtml;
+  }
+
+  async function iniciar() {
+    try {
+      const vision = await FilesetResolver.forVisionTasks("./js");
+      handLandmarker = await HandLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: "./hand_landmarker.task",
+          delegate: "GPU"
+        },
+        runningMode: "VIDEO",
+        numHands: 2,
+        minHandDetectionConfidence: state.minConfidence,
+        minHandPresenceConfidence: state.minConfidence
+      });
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480 }
+      });
+      video.srcObject = stream;
+      video.addEventListener("loadeddata", () => {
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+        statusMsg.textContent = "Sistema ativo — Gravando 63 coordenadas (x,y,z) no CSV";
+        requestAnimationFrame(preverWebcam);
+      });
+    } catch (err) {
+      statusMsg.style.color = "#f59e0b";
+      statusMsg.textContent = "Erro ao iniciar câmera ou modelo: " + err.message;
+    }
+  }
+
+  let ultimoTempo = -1;
+  function preverWebcam(now) {
+    if (!state.paused && video.currentTime !== ultimoTempo) {
+      const dt = now - state.lastFrameTime;
+      state.lastFrameTime = now;
+      state.fps = Math.round(1000 / Math.max(1, dt));
+      ultimoTempo = video.currentTime;
+
+      const t0 = performance.now();
+      const resultados = handLandmarker.detectForVideo(video, t0);
+      state.inferenceMs = performance.now() - t0;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (resultados.landmarks && resultados.landmarks.length > 0) {
+        state.handsCount = resultados.landmarks.length;
+        state.latestLandmarks = resultados.landmarks[0];
+
+        const rawHand = resultados.handednesses?.[0]?.[0]?.categoryName || "Unknown";
+        if (rawHand === "Left") state.handedness = state.mirrored ? "Direita" : "Esquerda";
+        else if (rawHand === "Right") state.handedness = state.mirrored ? "Esquerda" : "Direita";
+        else state.handedness = "Detectada";
+
+        const metrics = analyzeHand(resultados.landmarks[0]);
+        state.pinchPercent = metrics.pinchNorm;
+        state.fingerValues = metrics.fingers;
+        state.gesture = metrics.gesture;
+
+        if (metrics.gesture === state.candidateGesture) {
+          state.candidateFrames++;
+          if (state.candidateFrames === 5 && state.stableGesture !== metrics.gesture) {
+            state.stableGesture = metrics.gesture;
+            triggerGestureAlert(metrics.gesture);
+          }
+        } else {
+          state.candidateGesture = metrics.gesture;
+          state.candidateFrames = 1;
+        }
+
+        if (state.showSkeleton) {
+          for (const pontos of resultados.landmarks) {
+            drawHandLandmarksAndSkeleton(pontos);
+          }
+        }
+      } else {
+        state.handsCount = 0;
+        state.handedness = "Nenhuma";
+        state.pinchPercent = 0;
+        state.fingerValues = [0, 0, 0, 0, 0];
+        state.latestLandmarks = null;
+        state.gesture = "AGUARDANDO";
+        state.stableGesture = "AGUARDANDO";
+        state.candidateGesture = "AGUARDANDO";
+        state.candidateFrames = 0;
+      }
+
+      state.history.push(state.pinchPercent);
+      if (state.history.length > state.maxHistory) state.history.shift();
+
+      if (!state.recordingPaused && state.handsCount > 0 && now - state.lastLogTime >= 250) {
+        state.lastLogTime = now;
+        recordTelemetryFrame(now);
+      }
+
+      updateTelemetry();
+    }
+
+    requestAnimationFrame(preverWebcam);
+  }
+
+  iniciar();
+</script>
+</body>
+</html>

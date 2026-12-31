@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VisionScan Pro // Rastreamento Biométrico & Telemetria</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #040d14;
+    color: #c8e6f5;
+    font-family: 'Segoe UI', Consolas, Monaco, monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    background: linear-gradient(90deg, #071926 0%, #0d2b40 100%);
+    border-bottom: 1px solid #1c4e6e;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+  }
+  .title-area h1 {
+    font-size: 1.1rem;
+    letter-spacing: 1px;
+    color: #38bdf8;
+    text-transform: uppercase;
+  }
+  .title-area p {
+    font-size: 0.75rem;
+    color: #7dd3fc;
+    opacity: 0.8;
+  }
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+  .control-group label {
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .control-group span {
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  input[type="range"] {
+    accent-color: #00f5d4;
+    width: 100px;
+    cursor: pointer;
+  }
+  button {
+    background: #0f3a54;
+    color: #00f5d4;
+    border: 1px solid #00f5d4;
+    padding: 6px 11px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: bold;
+    transition: all 0.2s;
+  }
+  button:hover, button.active {
+    background: #00f5d4;
+    color: #040d14;
+  }
+  button.btn-audio {
+    background: #1e293b;
+    color: #f59e0b;
+    border-color: #f59e0b;
+  }
+  button.btn-audio.active {
+    background: #f59e0b;
+    color: #040d14;
+  }
+  button.btn-csv {
+    background: #064e3b;
+    color: #34d399;
+    border-color: #34d399;
+  }
+  button.btn-csv:hover {
+    background: #34d399;
+    color: #040d14;
+  }
+  main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - 58px);
+  }
+  #sim-container {
+    flex: 2;
+    position: relative;
+    border-right: 1px solid #1c4e6e;
+    background: radial-gradient(circle at center, #071926 0%, #02080d 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  .video-wrapper {
+    position: relative;
+    width: 640px;
+    height: 480px;
+    max-width: 100%;
+    max-height: 100%;
+    border: 1px solid #00f5d4;
+    border-radius: 6px;
+    box-shadow: 0 0 25px rgba(0, 245, 212, 0.15);
+    overflow: hidden;
+    background: #010508;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .video-wrapper.alert-pulse {
+    border-color: #f59e0b;
+    box-shadow: 0 0 35px rgba(245, 158, 11, 0.45);
+  }
+  video, canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .mirrored {
+    transform: scaleX(-1);
+  }
+  #telemetry-panel {
+    flex: 1;
+    min-width: 340px;
+    max-width: 440px;
+    background: #06131d;
+    display: flex;
+    flex-direction: column;
+    padding: 15px;
+    gap: 15px;
+    overflow-y: auto;
+  }
+  .hud-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .hud-card {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 6px;
+    padding: 10px;
+  }
+  .hud-card .label {
+    font-size: 0.7rem;
+    color: #7dd3fc;
+    text-transform: uppercase;
+  }
+  .hud-card .value {
+    font-size: 1.35rem;
+    font-weight: bold;
+    color: #00f5d4;
+    margin-top: 4px;
+  }
+  .hud-card .sub {
+    font-size: 0.68rem;
+    color: #64748b;
+    margin-top: 2px;
+  }
+  .chart-box {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 6px;
+    padding: 10px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 185px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.78rem;
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .overlay-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(4, 13, 20, 0.85);
+    border: 1px solid #1c4e6e;
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    pointer-events: none;
+    line-height: 1.4;
+    z-index: 5;
+  }
+  .scanline {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0, 245, 212, 0.04) 50%, rgba(0, 245, 212, 0.04));
+    background-size: 100% 4px;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .sound-legend {
+    background: #091d2c;
+    border: 1px solid #163d57;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 0.7rem;
+    color: #94a3b8;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 10px;
+  }
+  .sound-legend span {
+    color: #f59e0b;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>VisionScan Pro // Rastreamento &amp; Telemetria Manual</h1>
+    <p>Detecção Articular por IA (MediaPipe WebAssembly) + Alertas Acústicos por Gesto</p>
+  </div>
+  <div class="controls">
+    <div class="control-group">
+      <label>Confiança Mín. <span id="val-conf">50%</span></label>
+      <input type="range" id="ctrl-conf" min="0.2" max="0.9" step="0.05" value="0.5">
+    </div>
+    <button id="btn-audio" class="btn-audio active">Áudio: ON</button>
+    <button id="btn-mirror" class="active">Espelho: ON</button>
+    <button id="btn-skeleton" class="active">Malha: ON</button>
+    <button id="btn-pause">Pausar</button>
+    <button id="btn-csv" class="btn-csv">Baixar CSV (0)</button>
+  </div>
+</header>
+
+<main>
+  <div id="sim-container">
+    <div class="overlay-badge">
+      <div><strong>MODO:</strong> Hand Landmarker (21 Pontos / Mão)</div>
+      <div><strong>MOTOR:</strong> WebAssembly + GPU Delegate | <strong>ÁUDIO:</strong> WebAudio Synth</div>
+      <div id="status-msg" style="color:#00f5d4; margin-top:2px;">Inicializando câmera e modelo neural...</div>
+    </div>
+
+    <div class="video-wrapper" id="video-wrapper">
+      <video id="webcam" class="mirrored" width="640" height="480" autoplay playsinline></video>
+      <canvas id="canvas" class="mirrored" width="640" height="480"></canvas>
+      <div class="scanline"></div>
+    </div>
+  </div>
+
+  <div id="telemetry-panel">
+    <div class="hud-grid">
+      <div class="hud-card">
+        <div class="label">Mãos Detectadas</div>
+        <div class="value" id="hud-hands">0</div>
+        <div class="sub" id="hud-handedness">Lateralidade: Nenhuma</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Taxa / Inferência</div>
+        <div class="value" id="hud-fps">0 FPS</div>
+        <div class="sub" id="hud-latency">Latência IA: 0.0 ms</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Abertura Pinça</div>
+        <div class="value" id="hud-pinch">0.0%</div>
+        <div class="sub">Distância Polegar-Indicador</div>
+      </div>
+      <div class="hud-card">
+        <div class="label">Estado / Gesto</div>
+        <div class="value" id="hud-gesture" style="font-size: 1.05rem;">AGUARDANDO</div>
+        <div class="sub" id="hud-audio-status">Sinal Sonoro: Pronto</div>
+      </div>
+    </div>
+
+    <div class="sound-legend">
+      <div><span>PINÇA ATIVA:</span> Pulso Agudo (1200Hz)</div>
+      <div><span>PUNHO FECHADO:</span> Alerta Grave (220Hz)</div>
+      <div><span>MÃO ABERTA:</span> Acorde Ascendente</div>
+      <div><span>APONTANDO / PAZ:</span> Ping Sonar (880Hz)</div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-header">
+        <span>HISTÓRICO DE ABERTURA DA PINÇA (%)</span>
+        <span style="color:#00f5d4;">0% - 100%</span>
+      </div>
+      <svg id="pinch-chart"></svg>
+    </div>
+
+    <div class="chart-box" style="min-height: 155px; flex: 0.75;">
+      <div class="chart-header">
+        <span>EXTENSÃO DOS DEDOS (ÍNDICE ARTICULAR)</span>
+        <span style="color:#f59e0b;">5 DEDOS</span>
+      </div>
+      <svg id="fingers-chart"></svg>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+  import { FilesetResolver, HandLandmarker, DrawingUtils } from "./js/vision_bundle.mjs";
+
+  const video = document.getElementById("webcam");
+  const canvas = document.getElementById("canvas");
+  const videoWrapper = document.getElementById("video-wrapper");
+  const ctx = canvas.getContext("2d");
+  const drawingUtils = new DrawingUtils(ctx);
+  const statusMsg = document.getElementById("status-msg");
+
+  const state = {
+    paused: false,
+    mirrored: true,
+    showSkeleton: true,
+    audioEnabled: true,
+    minConfidence: 0.5,
+    startTime: performance.now(),
+    lastFrameTime: performance.now(),
+    lastLogTime: 0,
+    lastSoundTime: 0,
+    fps: 0,
+    inferenceMs: 0,
+    handsCount: 0,
+    handedness: "Nenhuma",
+    pinchPercent: 0,
+    gesture: "AGUARDANDO",
+    stableGesture: "AGUARDANDO",
+    candidateGesture: "AGUARDANDO",
+    candidateFrames: 0,
+    fingerValues: [0, 0, 0, 0, 0],
+    history: [],
+    maxHistory: 100,
+    csvLogs: []
+  };
+
+  let handLandmarker = null;
+  let audioCtx = null;
+
+  // ==========================================================================
+  // SINTETIZADOR WEB AUDIO API (ALERTAS SONOROS POR GESTO)
+  // ==========================================================================
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playTone(freq, type, duration, delay = 0, gainPeak = 0.2) {
+    if (!state.audioEnabled) return;
+    initAudio();
+    const now = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function triggerGestureAlert(gesture) {
+    if (!state.audioEnabled) return;
+    const now = performance.now();
+    if (now - state.lastSoundTime < 350) return; // Evita repetição excessiva
+    state.lastSoundTime = now;
+
+    const audioSub = document.getElementById("hud-audio-status");
+
+    if (gesture === "PINÇA ATIVA") {
+      // Pulso duplo agudo de confirmação
+      playTone(1200, "sine", 0.12, 0, 0.22);
+      playTone(1500, "sine", 0.16, 0.09, 0.22);
+      audioSub.textContent = "Som: Pulso Pinça";
+      flashBorder();
+    } else if (gesture === "PUNHO FECHADO") {
+      // Alerta grave de bloqueio/parada
+      playTone(220, "sawtooth", 0.22, 0, 0.16);
+      playTone(180, "sawtooth", 0.25, 0.14, 0.16);
+      audioSub.textContent = "Som: Alerta Punho";
+      flashBorder();
+    } else if (gesture === "MÃO ABERTA") {
+      // Acorde harmônico ascendente
+      playTone(523.25, "triangle", 0.18, 0, 0.18);    // Dó5
+      playTone(659.25, "triangle", 0.18, 0.07, 0.18); // Mi5
+      playTone(783.99, "triangle", 0.24, 0.14, 0.18); // Sol5
+      audioSub.textContent = "Som: Mão Aberta";
+      flashBorder();
+    } else if (gesture === "APONTANDO" || gesture === "SINAL DE PAZ") {
+      // Ping estilo sonar (mesmo timbre do HydroScan)
+      playTone(880, "sine", 0.35, 0, 0.2);
+      audioSub.textContent = "Som: Ping Sonar";
+      flashBorder();
+    }
+  }
+
+  function flashBorder() {
+    videoWrapper.classList.add("alert-pulse");
+    setTimeout(() => videoWrapper.classList.remove("alert-pulse"), 250);
+  }
+
+  // ==========================================================================
+  // CONTROLES DA INTERFACE
+  // ==========================================================================
+  document.getElementById("ctrl-conf").addEventListener("input", async (e) => {
+    state.minConfidence = parseFloat(e.target.value);
+    document.getElementById("val-conf").textContent = Math.round(state.minConfidence * 100) + "%";
+    if (handLandmarker) {
+      await handLandmarker.setOptions({
+        minHandDetectionConfidence: state.minConfidence,
+        minHandPresenceConfidence: state.minConfidence
+      });
+    }
+  });
+
+  document.getElementById("btn-audio").addEventListener("click", (e) => {
+    state.audioEnabled = !state.audioEnabled;
+    if (state.audioEnabled) {
+      initAudio();
+      playTone(880, "sine", 0.15, 0, 0.15);
+    }
+    e.target.textContent = state.audioEnabled ? "Áudio: ON" : "Áudio: OFF";
+    e.target.classList.toggle("active", state.audioEnabled);
+    document.getElementById("hud-audio-status").textContent = state.audioEnabled ? "Sinal Sonoro: Ativo" : "Sinal Sonoro: Mudo";
+  });
+
+  document.getElementById("btn-mirror").addEventListener("click", (e) => {
+    state.mirrored = !state.mirrored;
+    video.classList.toggle("mirrored", state.mirrored);
+    canvas.classList.toggle("mirrored", state.mirrored);
+    e.target.textContent = state.mirrored ? "Espelho: ON" : "Espelho: OFF";
+    e.target.classList.toggle("active", state.mirrored);
+  });
+
+  document.getElementById("btn-skeleton").addEventListener("click", (e) => {
+    state.showSkeleton = !state.showSkeleton;
+    e.target.textContent = state.showSkeleton ? "Malha: ON" : "Malha: OFF";
+    e.target.classList.toggle("active", state.showSkeleton);
+  });
+
+  document.getElementById("btn-pause").addEventListener("click", (e) => {
+    state.paused = !state.paused;
+    e.target.textContent = state.paused ? "Continuar" : "Pausar";
+  });
+
+  document.getElementById("btn-csv").addEventListener("click", exportCSV);
+
+  // Desbloqueia áudio no primeiro clique em qualquer lugar da página
+  window.addEventListener("pointerdown", initAudio, { once: true });
+
+  function exportCSV() {
+    if (state.csvLogs.length === 0) return;
+
+    const headers = [
+      "Frame_ID",
+      "Data_Hora_ISO",
+      "Tempo_Execucao_s",
+      "Maos_Detectadas",
+      "Lateralidade",
+      "Abertura_Pinca_Pct",
+      "Gesto_Detectado",
+      "Latencia_IA_ms",
+      "FPS"
+    ];
+
+    const csvRows = [headers.join(",")];
+    for (const row of state.csvLogs) {
+      csvRows.push([
+        row.id,
+        row.timestamp,
+        row.elapsed,
+        row.hands,
+        `"${row.handedness}"`,
+        row.pinch,
+        `"${row.gesture}"`,
+        row.latency,
+        row.fps
+      ].join(","));
+    }
+
+    const blob = new Blob(["\uFEFF" + csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `telemetria_maos_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function analyzeHand(landmarks) {
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const wrist = landmarks[0];
+    const palmSize = Math.max(0.05, dist(wrist, landmarks[9]));
+
+    const pinchDist = dist(landmarks[4], landmarks[8]);
+    const pinchNorm = Math.min(100, Math.max(0, ((pinchDist / palmSize - 0.2) / 1.1) * 100));
+
+    const thumbExt = Math.min(100, Math.max(0, ((dist(landmarks[4], landmarks[17]) / palmSize - 0.5) / 0.8) * 100));
+    const indexExt = Math.min(100, Math.max(0, ((dist(landmarks[8], wrist) / palmSize - 0.8) / 1.1) * 100));
+    const middleExt = Math.min(100, Math.max(0, ((dist(landmarks[12], wrist) / palmSize - 0.8) / 1.15) * 100));
+    const ringExt = Math.min(100, Math.max(0, ((dist(landmarks[16], wrist) / palmSize - 0.8) / 1.1) * 100));
+    const pinkyExt = Math.min(100, Math.max(0, ((dist(landmarks[20], wrist) / palmSize - 0.7) / 1.0) * 100));
+
+    const fingers = [thumbExt, indexExt, middleExt, ringExt, pinkyExt];
+    const extendedCount = fingers.filter(v => v > 55).length;
+
+    let gesture = "MÃO PARCIAL";
+    if (pinchNorm < 18 && middleExt > 55) gesture = "PINÇA ATIVA";
+    else if (extendedCount >= 4) gesture = "MÃO ABERTA";
+    else if (extendedCount === 0) gesture = "PUNHO FECHADO";
+    else if (indexExt > 60 && middleExt < 45 && ringExt < 45) gesture = "APONTANDO";
+    else if (indexExt > 60 && middleExt > 60 && ringExt < 45) gesture = "SINAL DE PAZ";
+
+    return { pinchNorm, fingers, gesture };
+  }
+
+  function updateTelemetry() {
+    document.getElementById("hud-hands").textContent = state.handsCount;
+    document.getElementById("hud-handedness").textContent = "Lateralidade: " + state.handedness;
+    document.getElementById("hud-fps").textContent = state.fps + " FPS";
+    document.getElementById("hud-latency").textContent = "Latência IA: " + state.inferenceMs.toFixed(1) + " ms";
+    document.getElementById("hud-pinch").textContent = state.pinchPercent.toFixed(1) + "%";
+    document.getElementById("hud-gesture").textContent = state.gesture;
+
+    renderPinchChart();
+    renderFingersChart();
+  }
+
+  function renderPinchChart() {
+    const svg = document.getElementById("pinch-chart");
+    const rect = svg.getBoundingClientRect();
+    const w = rect.width || 320;
+    const h = rect.height || 150;
+
+    if (state.history.length < 2) return;
+
+    let pathD = "";
+    let areaD = `M 0 ${h} `;
+
+    state.history.forEach((val, idx) => {
+      const x = (idx / (state.maxHistory - 1)) * w;
+      const y = h - (val / 100) * (h - 10) - 5;
+      pathD += (idx === 0 ? `M ` : `L `) + `${x.toFixed(1)} ${y.toFixed(1)} `;
+      areaD += `L ${x.toFixed(1)} ${y.toFixed(1)} `;
+    });
+    areaD += `L ${((state.history.length - 1) / (state.maxHistory - 1)) * w} ${h} Z`;
+
+    let gridHtml = "";
+    for (let pct = 25; pct <= 75; pct += 25) {
+      const gy = h - (pct / 100) * h;
+      gridHtml += `<line x1="0" y1="${gy}" x2="${w}" y2="${gy}" stroke="#163d57" stroke-dasharray="3,3" />`;
+      gridHtml += `<text x="4" y="${gy - 3}" fill="#64748b" font-size="9">${pct}%</text>`;
+    }
+
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="visionGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#00f5d4" stop-opacity="0.45"/>
+          <stop offset="100%" stop-color="#0284c7" stop-opacity="0.05"/>
+        </linearGradient>
+      </defs>
+      ${gridHtml}
+      <path d="${areaD}" fill="url(#visionGrad)" />
+      <path d="${pathD}" fill="none" stroke="#00f5d4" stroke-width="2" />
+    `;
+  }
+
+  function renderFingersChart() {
+    const svg = document.getElementById("fingers-chart");
+    const rect = svg.getBoundingClientRect();
+    const w = rect.width || 320;
+    const h = rect.height || 115;
+
+    const labels = ["POL", "IND", "MÉD", "ANE", "MÍN"];
+    const barSlot = w / labels.length;
+    const barWidth = Math.min(34, barSlot * 0.55);
+
+    let barsHtml = `<line x1="0" y1="${h * 0.5}" x2="${w}" y2="${h * 0.5}" stroke="#163d57" stroke-dasharray="2,2" />`;
+
+    state.fingerValues.forEach((val, idx) => {
+      const x = idx * barSlot + (barSlot - barWidth) / 2;
+      const barH = Math.max(3, (val / 100) * (h - 22));
+      const y = h - 16 - barH;
+
+      barsHtml += `
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barH.toFixed(1)}" rx="2" fill="${val > 55 ? '#00f5d4' : '#f59e0b'}" />
+        <text x="${(x + barWidth / 2).toFixed(1)}" y="${h - 3}" fill="#7dd3fc" font-size="10" text-anchor="middle">${labels[idx]}</text>
+      `;
+    });
+
+    svg.innerHTML = barsHtml;
+  }
+
+  async function iniciar() {
+    try {
+      const vision = await FilesetResolver.forVisionTasks("./js");
+      handLandmarker = await HandLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: "./hand_landmarker.task",
+          delegate: "GPU"
+        },
+        runningMode: "VIDEO",
+        numHands: 2,
+        minHandDetectionConfidence: state.minConfidence,
+        minHandPresenceConfidence: state.minConfidence
+      });
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480 }
+      });
+      video.srcObject = stream;
+      video.addEventListener("loadeddata", () => {
+        statusMsg.textContent = "Sistema ativo — Clique na tela para ativar o áudio e faça gestos";
+        requestAnimationFrame(preverWebcam);
+      });
+    } catch (err) {
+      statusMsg.style.color = "#f59e0b";
+      statusMsg.textContent = "Erro ao iniciar câmera ou modelo: " + err.message;
+    }
+  }
+
+  let ultimoTempo = -1;
+  function preverWebcam(now) {
+    if (!state.paused && video.currentTime !== ultimoTempo) {
+      const dt = now - state.lastFrameTime;
+      state.lastFrameTime = now;
+      state.fps = Math.round(1000 / Math.max(1, dt));
+      ultimoTempo = video.currentTime;
+
+      const t0 = performance.now();
+      const resultados = handLandmarker.detectForVideo(video, t0);
+      state.inferenceMs = performance.now() - t0;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (resultados.landmarks && resultados.landmarks.length > 0) {
+        state.handsCount = resultados.landmarks.length;
+
+        const rawHand = resultados.handednesses?.[0]?.[0]?.categoryName || "Unknown";
+        if (rawHand === "Left") state.handedness = state.mirrored ? "Direita" : "Esquerda";
+        else if (rawHand === "Right") state.handedness = state.mirrored ? "Esquerda" : "Direita";
+        else state.handedness = "Detectada";
+
+        const metrics = analyzeHand(resultados.landmarks[0]);
+        state.pinchPercent = metrics.pinchNorm;
+        state.fingerValues = metrics.fingers;
+        state.gesture = metrics.gesture;
+
+        // Filtro de estabilidade (4 frames seguidos) antes de disparar o som
+        if (metrics.gesture === state.candidateGesture) {
+          state.candidateFrames++;
+          if (state.candidateFrames === 4 && state.stableGesture !== metrics.gesture) {
+            state.stableGesture = metrics.gesture;
+            triggerGestureAlert(metrics.gesture);
+          }
+        } else {
+          state.candidateGesture = metrics.gesture;
+          state.candidateFrames = 1;
+        }
+
+        if (state.showSkeleton) {
+          for (const pontos of resultados.landmarks) {
+            drawingUtils.drawConnectors(pontos, HandLandmarker.HAND_CONNECTIONS, {
+              color: "#00f5d4",
+              lineWidth: 2.5
+            });
+            drawingUtils.drawLandmarks(pontos, {
+              color: "#f59e0b",
+              lineWidth: 1,
+              radius: 3
+            });
+          }
+        }
+      } else {
+        state.handsCount = 0;
+        state.handedness = "Nenhuma";
+        state.pinchPercent = 0;
+        state.fingerValues = [0, 0, 0, 0, 0];
+        state.gesture = "AGUARDANDO";
+        state.stableGesture = "AGUARDANDO";
+        state.candidateGesture = "AGUARDANDO";
+        state.candidateFrames = 0;
+      }
+
+      state.history.push(state.pinchPercent);
+      if (state.history.length > state.maxHistory) state.history.shift();
+
+      if (state.handsCount > 0 && now - state.lastLogTime >= 250) {
+        state.lastLogTime = now;
+        state.csvLogs.push({
+          id: state.csvLogs.length + 1,
+          timestamp: new Date().toISOString(),
+          elapsed: ((now - state.startTime) / 1000).toFixed(2),
+          hands: state.handsCount,
+          handedness: state.handedness,
+          pinch: state.pinchPercent.toFixed(1),
+          gesture: state.gesture,
+          latency: state.inferenceMs.toFixed(2),
+          fps: state.fps
+        });
+        document.getElementById("btn-csv").textContent = `Baixar CSV (${state.csvLogs.length})`;
+      }
+
+      updateTelemetry();
+    }
+
+    requestAnimationFrame(preverWebcam);
+  }
+
+  iniciar();
+</script>
+</body>
+</html>
